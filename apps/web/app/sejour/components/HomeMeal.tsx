@@ -78,7 +78,7 @@ export function HomeMeal({
   const finishedPlate = bitesLeft === 0;
   const playerTurns = turns.filter((t) => t.who === "you").length;
   const minTurnsRequired = 3;
-  const canLeaveTable = readyForBed && playerTurns >= minTurnsRequired;
+  const canLeaveTable = (finishedPlate && playerTurns >= minTurnsRequired) || (readyForBed && playerTurns >= minTurnsRequired);
 
   return (
     <section aria-label="Eating together">
@@ -168,9 +168,23 @@ export function HomeMeal({
             memory={memory}
             notes={notes}
             onNotes={onNotes}
-            context={`MEAL. Day ${day}. Dinner at the table, eating ${dishFr} (${dishEn}). Words around the table: ${words.map((w) => w.fr).join(", ")}.`}
+            context={`MEAL. Day ${day}. Dinner at the table, eating ${dishFr} (${dishEn}). Plate status: ${
+              finishedPlate ? "empty (finished eating)" : `${bitesLeft} bite(s) left`
+            }. Words around the table: ${words.map((w) => w.fr).join(", ")}.${
+              finishedPlate && playerTurns >= 2 ? " They have finished eating and chatted — feel free to wish them bonne nuit and call bedtime when ready." : ""
+            }`}
             canEnd={canLeaveTable}
-            endLabel="Finish dinner"
+            blockedEndReason={
+              !finishedPlate
+                ? `Tap your plate above to finish your dinner (${totalBites - bitesLeft}/${totalBites} bites eaten) while chatting!`
+                : `Chat a little more with Madame Rousseau at the table (${playerTurns}/${minTurnsRequired} turns) before excusing yourself for the night.`
+            }
+            onRestart={(archived) => {
+              setTurns(archived);
+              setBitesLeft(totalBites);
+              setReadyForBed(false);
+            }}
+            endLabel="🌙 Finish dinner & head upstairs →"
             actionPrompt="✅ You've finished your dinner and chatted with Madame Rousseau! Ready to head upstairs for the night:"
             onReply={onReply}
             onEnd={(history) => onDone(history.length ? history : turns)}

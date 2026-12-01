@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { HelpOverrides } from "@/app/api/sejour/help/route";
 import { ITEM_BY_ID, ITEMS, itemIcon, STAPLES, type ShopItem } from "@/app/epicerie/data/items";
 import { PaymentTray, Purse } from "@/app/epicerie/components/Money";
 import { eurosInWords } from "@/app/epicerie/lib/money-words";
-import { formatEuros, linesTotal, mergeLines, pay, sumCoins, type Line, type Turn } from "@/app/epicerie/lib/shop";
+import { formatEuros, linesTotal, makeChange, mergeLines, pay, sortPurse, sumCoins, type Line, type Turn } from "@/app/epicerie/lib/shop";
 import { hear, type TalkReply, type TalkTurn } from "../lib/voice";
 import { basketCovers, type Recipe } from "../world/recipes";
 import { Conversation, type PaymentEvent } from "./Conversation";
@@ -87,6 +88,7 @@ export function Supermarche({
   const [purse, setPurse] = useState<number[]>(initialPurse);
   const [stage, setStage] = useState<"aisles" | "checkout">("aisles");
   const [paid, setPaid] = useState(false);
+  const [shortAttempts, setShortAttempts] = useState(0);
   const [payNotice, setPayNotice] = useState<string | null>(null);
   const [cashierTurns, setCashierTurns] = useState<TalkTurn[]>([]);
   const [paymentEvent, setPaymentEvent] = useState<PaymentEvent | null>(null);
@@ -95,6 +97,7 @@ export function Supermarche({
   const selectedItem = ITEM_BY_ID[selectedId] ?? ALL_SUPERMARCHE_ITEMS[0];
   const currentAisle = AISLES.find((a) => a.id === aisleId) ?? AISLES[0];
   const basketTotal = linesTotal(basket);
+  const walletTotal = sumCoins(purse);
   const basketCount = basket.reduce((sum, l) => sum + l.qty, 0);
   const gotRecipeItems = basketCovers(basket, recipe.lines);
 
@@ -128,9 +131,13 @@ export function Supermarche({
     const offered = sumCoins(coins);
     const result = pay(purse, coins, basketTotal);
     if (!result.ok) {
+      const nextShort = shortAttempts + 1;
+      setShortAttempts(nextShort);
       const missing = basketTotal - offered;
       setPayNotice(
-        `❌ Vous avez posé ${eurosInWords(offered)}, ce n'est pas assez ! Le total est de ${eurosInWords(basketTotal)} (il manque ${eurosInWords(missing)}).`,
+        basketTotal > walletTotal
+          ? `❌ Votre panier (${eurosInWords(basketTotal)}) dépasse votre porte-monnaie (${eurosInWords(walletTotal)}) ! Retirez un article ci-dessus ou cliquez sur 🆘 Help.`
+          : `❌ Vous avez posé ${eurosInWords(offered)}, ce n'est pas assez ! Le total est de ${eurosInWords(basketTotal)} (il manque ${eurosInWords(missing)}).`,
       );
       setPaymentEvent({
         id: Date.now(),
@@ -139,11 +146,14 @@ export function Supermarche({
           basketTotal,
         )} total (missing ${formatEuros(missing)}). Push the ${formatEuros(offered)} back, call bill, and tell them in French how much they put down (${formatEuros(
           offered,
-        )}) and that the total is ${formatEuros(basketTotal)} so ${formatEuros(missing)} is still missing!]`,
+        )}) and that the total is ${formatEuros(basketTotal)} so ${formatEuros(missing)} is still missing!${
+          basketTotal > walletTotal ? ` Mention they can put an item back if they don't have enough cash!` : ""
+        }]`,
         updatedContext: buildCheckoutContext(false, `Customer just tried to pay only ${formatEuros(offered)} on a ${formatEuros(basketTotal)} basket.`),
       });
       return true;
     }
+    setShortAttempts(0);
     setPurse(result.purse);
     setPaid(true);
     const change = sumCoins(result.change);
@@ -396,13 +406,27 @@ export function Supermarche({
                 {basket.map((line) => {
                   const item = ITEM_BY_ID[line.itemId];
                   return (
-                    <span key={line.itemId} className="rounded-full bg-amber-100/80 px-3 py-1 font-medium">
-                      {line.qty} × {item?.word ?? line.itemId} ({eurosInWords((item?.price ?? 0) * line.qty)})
+                    <span key={line.itemId} className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/80 px-3 py-1 font-medium">
+                      <span>
+                        {line.qty} × {item?.word ?? line.itemId} ({eurosInWords((item?.price ?? 0) * line.qty)})
+                      </span>
+                      {!paid ? (
+                        <button
+                          type="button"
+                          onClick={() => removeFromBasket(line.itemId)}
+                          className="ml-1 rounded-full bg-white/80 px-1.5 text-[12px] font-bold hover:bg-white"
+                          title={`Remove one ${item?.word ?? line.itemId}`}
+                        >
+                          −
+                        </button>
+                      ) : null}
                     </span>
                   );
                 })}
               </div>
-              <p className="mt-2 text-[16px] font-bold">Total à payer : {eurosInWords(basketTotal)}</p>
+              <p className="mt-2 text-[16px] font-bold">
+                Total à payer : {eurosInWords(basketTotal)} · Porte-monnaie : {eurosInWords(walletTotal)}
+              </p>
             </div>
 
             {!paid && basketTotal > 0 ? (
@@ -443,7 +467,52 @@ export function Supermarche({
               listening={listening}
               context={buildCheckoutContext(paid)}
               paymentEvent={paymentEvent}
-              canEnd={paid}
+              shortAttempts={shortAttempts}
+              remainingDueCents={paid ? 0 : basketTotal}
+              walletCents={walletTotal}
+              helpSceneState={{
+                scene: "supermarche",
+                npcName: knownIds.includes("caissiere") ? "Élodie" : "the cashier",
+                basket: basket.map((l) => ({
+                  id: l.itemId,
+                  label: ITEM_BY_ID[l.itemId]?.fr ?? l.itemId,
+                  qty: l.qty,
+                  unitPriceCents: ITEM_BY_ID[l.itemId]?.price ?? 0,
+                })),
+                catalog: ALL_SUPERMARCHE_ITEMS.map((it) => ({
+                  id: it.id,
+                  label: it.fr,
+                  priceCents: it.price,
+                })),
+                totalCents: basketTotal,
+                paidCents: paid ? basketTotal : 0,
+                remainingDueCents: paid ? 0 : basketTotal,
+                walletCents: walletTotal,
+              }}
+              onHelpOverrides={(ov: HelpOverrides) => {
+                if (ov.topUpCents && ov.topUpCents > 0) {
+                  setPurse((curr) => sortPurse([...curr, ...makeChange(ov.topUpCents!)]));
+                }
+                if (ov.setBasket !== undefined) {
+                  setBasket(
+                    ov.setBasket
+                      .filter((b) => Boolean(ITEM_BY_ID[b.id]) && b.qty > 0)
+                      .map((b) => ({ itemId: b.id, qty: b.qty })),
+                  );
+                }
+                if (ov.markPaid || ov.unlockExit) {
+                  setPaid(true);
+                  setPayNotice("✅ Réglé à la caisse !");
+                }
+              }}
+              onRestart={(archived) => {
+                setCashierTurns(archived);
+                setPaid(false);
+                setShortAttempts(0);
+                setPayNotice(null);
+                setPaymentEvent(null);
+              }}
+              canEnd={paid || basketTotal === 0}
               blockedEndReason={`Your basket total is ${eurosInWords(basketTotal)}. Tap your coins/notes in the Payment Tray above and press "Hand over" to pay at the checkout before leaving!`}
               blockedActionLabel="💶 Scroll to Payment Tray ↑"
               onBlockedAction={() => payTrayRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}

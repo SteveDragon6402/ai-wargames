@@ -6,10 +6,12 @@ export function StreakClose({
   streak,
   previousStreak,
   examReady,
+  onKeepPlaying,
 }: {
   streak: number;
   previousStreak: number;
   examReady: boolean;
+  onKeepPlaying?: () => void;
 }) {
   const [shown, setShown] = useState(previousStreak);
 
@@ -23,13 +25,12 @@ export function StreakClose({
     return () => window.clearTimeout(id);
   }, [previousStreak, streak]);
 
-  async function leave() {
-    await fetch("/api/auth/me", { method: "DELETE" }).catch(() => null);
-    window.location.href = "/";
-  }
-
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#231b12] px-6 text-[#fbf7ee]" role="dialog" aria-label="Day complete">
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#231b12] px-6 text-[#fbf7ee]"
+      role="dialog"
+      aria-label="Day complete"
+    >
       <div className="w-full max-w-md text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.22em] text-amber-200">Day complete</p>
         <p
@@ -40,15 +41,27 @@ export function StreakClose({
         </p>
         <h1 className="mt-3 font-serif text-3xl">{streak === 1 ? "day in a row" : "days in a row"}</h1>
         <p className="mt-3 text-[15px] text-[#e7d7c0]">
-          {examReady ? "The week exam is waiting when you come back." : "Madame will have the coffee on tomorrow."}
+          {examReady
+            ? "Your weekly DELF A1 checkpoint exam is ready on the Course Hub!"
+            : "Madame will have the coffee on tomorrow. Your session is saved on this browser."}
         </p>
-        <button
-          type="button"
-          onClick={() => void leave()}
-          className="mt-8 w-full rounded-xl bg-[#f4e7cf] px-6 py-4 text-lg font-bold text-[#231b12]"
-        >
-          Log off
-        </button>
+        <div className="mt-8 flex flex-col gap-3">
+          <a
+            href={examReady ? "/home" : "/course/vocab"}
+            className="w-full rounded-xl bg-[#f4e7cf] px-6 py-4 text-lg font-bold text-[#231b12] hover:bg-white transition"
+          >
+            {examReady ? "Continue to Course Hub & Weekly Exam →" : "Continue to Post-Day Vocab / Course Hub →"}
+          </a>
+          {onKeepPlaying ? (
+            <button
+              type="button"
+              onClick={onKeepPlaying}
+              className="w-full rounded-xl border border-[#f4e7cf]/35 px-6 py-3 text-sm font-semibold text-[#f4e7cf] hover:bg-white/10 transition"
+            >
+              Stay in Saint-Aubin (Next Morning)
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

@@ -183,16 +183,36 @@ export function Review({
 
   useEffect(() => {
     if (!data) return;
+    if (data.error) {
+      setSawBottom(true);
+      return;
+    }
+    const checkViewport = () => {
+      if (
+        typeof window !== "undefined" &&
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48
+      ) {
+        setSawBottom(true);
+      }
+    };
+    checkViewport();
     const node = endRef.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setSawBottom(true);
-      },
-      { threshold: 0 },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    const observer = node
+      ? new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) setSawBottom(true);
+          },
+          { threshold: 0 },
+        )
+      : null;
+    if (node && observer) observer.observe(node);
+    window.addEventListener("scroll", checkViewport, { passive: true });
+    window.addEventListener("resize", checkViewport, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("scroll", checkViewport);
+      window.removeEventListener("resize", checkViewport);
+    };
   }, [data]);
 
   const canContinue = data !== null && sawBottom;

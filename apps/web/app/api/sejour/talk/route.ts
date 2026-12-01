@@ -37,6 +37,7 @@ interface Body {
   unlocked?: UnlockId[];
   knownFrench?: string[];
   notes?: string[];
+  helpDirective?: string;
 }
 
 function makeSpeakTool(participants: Participant[]): Anthropic.Tool {
@@ -290,8 +291,34 @@ When lunch has had a little time, end_chat. Call speak last.`,
         ADD_PHRASE,
         {
           name: "serve",
-          description: "Put the bakery items they ordered on the counter, by item id.",
+          description: "Put NEW bakery items they just ordered onto the counter, by item id. Do NOT call serve again for items already on the counter, and NEVER call serve on a thank-you turn after PAID is YES.",
           input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+        },
+        {
+          name: "put_back",
+          description: "Take items back off the counter (1 removed per id listed, or ['all'] to clear all) when the customer asks to put something back or doesn't have enough money.",
+          input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+        },
+        {
+          name: "set_counter",
+          description: "Set the EXACT items and quantities currently on the counter (replaces whatever was on the counter). Use this whenever the customer clarifies or reduces their order (e.g. 'just 2 baguettes' or 'put the extras back') so the till total matches your words!",
+          input_schema: {
+            type: "object",
+            properties: {
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "string" },
+                    qty: { type: "integer", minimum: 0, maximum: 12 },
+                  },
+                  required: ["id", "qty"],
+                },
+              },
+            },
+            required: ["items"],
+          },
         },
         { name: "bill", description: "Ask for payment at the till.", input_schema: { type: "object", properties: {} } },
         STAGE_TOOL,
@@ -303,7 +330,9 @@ French is the language of the shop. You catch a tourist word now and then, bread
 
 Until you say "Martine", the screen shows ???.
 
-When they order, serve those ids and call bill. Prices are the French words in the list. Money counts when the context says it was paid.
+When they order, call serve (or set_counter for exact quantities) and call bill. Do NOT re-serve items that are already on the counter unless they ask for another one, and NEVER call serve after PAID is YES.
+If they don't have enough money or ask you to put items away, warmly offer or agree in French (« Pas de souci, j'en remets de côté ! ») and MUST call set_counter or put_back so the counter total actually updates!
+Prices are the French words in the list. Money counts when the context says PAID: YES.
 
 What you sell:
 ${catalogue}${multiNote}
@@ -319,8 +348,34 @@ Call speak last.`,
         ADD_PHRASE,
         {
           name: "serve",
-          description: "Hand over the medicine they asked for or need for the symptoms described, by item id.",
+          description: "Place medicine on the counter for the symptoms described, by item id. Do NOT call serve again after PAID is YES.",
           input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+        },
+        {
+          name: "put_back",
+          description: "Take medicine back off the counter if the customer asks to remove an item or cannot afford all of them.",
+          input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+        },
+        {
+          name: "set_counter",
+          description: "Set the exact items and quantities on the pharmacy counter.",
+          input_schema: {
+            type: "object",
+            properties: {
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "string" },
+                    qty: { type: "integer", minimum: 0, maximum: 12 },
+                  },
+                  required: ["id", "qty"],
+                },
+              },
+            },
+            required: ["items"],
+          },
         },
         { name: "bill", description: "Open the till for payment.", input_schema: { type: "object", properties: {} } },
         speakTool,
@@ -331,7 +386,7 @@ French is how you work. You know a few English words for pain, a cough, thank yo
 
 Until you say "Moreau", the screen shows ???.
 
-They have come because Madame Rousseau is unwell. The message says how she is. When something on the list fits, serve those ids and call bill. Prices are the French words in the list. Money counts when the context says it was paid.
+They have come because Madame Rousseau is unwell. The message says how she is. When something on the list fits, serve those ids and call bill. If they ask to put an item back or are short on money, call put_back or set_counter so the bill updates. Never call serve after PAID is YES. Prices are the French words in the list. Money counts when the context says PAID: YES.
 
 Medicines:
 ${catalogue}${multiNote}
@@ -348,8 +403,34 @@ Call speak last.`,
         ADD_PHRASE,
         {
           name: "serve",
-          description: "Bring the dishes or drinks they ordered, by menu id.",
+          description: "Bring the dishes or drinks they ordered, by menu id. Never call serve when presenting the bill or after PAID is YES.",
           input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+        },
+        {
+          name: "put_back",
+          description: "Remove a dish/drink from the order if they change their mind before eating or if an item was added by mistake.",
+          input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+        },
+        {
+          name: "set_counter",
+          description: "Set the exact dishes and quantities on the customer's order/bill.",
+          input_schema: {
+            type: "object",
+            properties: {
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "string" },
+                    qty: { type: "integer", minimum: 0, maximum: 12 },
+                  },
+                  required: ["id", "qty"],
+                },
+              },
+            },
+            required: ["items"],
+          },
         },
         { name: "bill", description: "Put the bill on the table.", input_schema: { type: "object", properties: {} } },
         STAGE_TOOL,
@@ -359,7 +440,7 @@ Call speak last.`,
 
 Until you say "${place.waiter}", the screen shows ???.
 
-When they want something on the menu, serve that id. When they want the bill, call bill. Prices are the French words on the menu. Money counts when the context says it was paid.
+When they want something on the menu, serve that id (do NOT re-serve dishes already brought to the table unless they ask for another, and if they only ask for free tap water 'eau', also ask what dish they'd like to eat!). If they cancel or adjust an item, call put_back or set_counter. When they want the bill, call bill. Prices are the French words on the menu. Money counts when the context says PAID: YES.
 
 Menu:
 ${menu}${multiNote}
@@ -512,6 +593,9 @@ export async function POST(req: NextRequest) {
     .slice(-24);
   let tutorVisit = "";
   const directorNotes: string[] = [];
+  if (typeof body?.helpDirective === "string" && body.helpDirective.trim()) {
+    directorNotes.push(`[HIGH-PRIORITY DIRECTOR OVERRIDE]: ${body.helpDirective.trim().slice(0, 500)}`);
+  }
   if (bundle) {
     const courseDay = bundle.course.currentDay;
     const domainCoverage = computeDomainCoverage(bundle.vocab);
@@ -639,6 +723,8 @@ A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, 
   let invited: OutingId | null = null;
   let stage: StageCall | null = null;
   const served: string[] = [];
+  const putBack: string[] = [];
+  let counterSet: { id: string; qty: number }[] | null = null;
   let billed = false;
   const settled: string[] = [];
   const allowedHandouts = new Set<string>(HANDOUT_IDS);
@@ -674,6 +760,8 @@ A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, 
           invited,
           stage,
           served,
+          putBack,
+          counterSet,
           billed,
           settled,
         });
@@ -735,9 +823,31 @@ A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, 
         left = true;
         reply("You are wrapping up after this line.");
       } else if (call.name === "serve") {
-        const ids = Array.isArray(input.ids) ? input.ids.map((id) => String(id)).slice(0, 6) : [];
-        served.push(...ids);
-        reply(ids.length ? "Brought." : "Say which items.");
+        const ids = Array.isArray(input.ids) ? input.ids.map((id) => String(id)).slice(0, 12) : [];
+        if (/PAID:\s*YES/i.test(context)) {
+          reply("The order is already paid in full — do not serve new items unless they place a brand-new order.");
+        } else {
+          served.push(...ids);
+          reply(ids.length ? "Placed on counter/table." : "Say which items.");
+        }
+      } else if (call.name === "put_back") {
+        const ids = Array.isArray(input.ids) ? input.ids.map((id) => String(id)).slice(0, 12) : [];
+        putBack.push(...ids);
+        reply(ids.length ? `Put back: ${ids.join(", ")}. Counter updated.` : "Say which item ids to put back.");
+      } else if (call.name === "set_counter") {
+        const rawItems = Array.isArray(input.items) ? input.items : [];
+        counterSet = rawItems
+          .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object"))
+          .map((entry) => ({
+            id: String(entry.id ?? ""),
+            qty: Math.max(0, Math.min(12, Math.round(Number(entry.qty) || 0))),
+          }))
+          .filter((entry) => entry.id.length > 0);
+        reply(
+          counterSet.length
+            ? `Counter set to: ${counterSet.map((i) => `${i.qty}x ${i.id}`).join(", ")}.`
+            : "Counter cleared.",
+        );
       } else if (call.name === "bill") {
         billed = true;
         reply("The bill is on the counter/table.");
@@ -807,7 +917,7 @@ A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, 
         messages.push({ role: "user", content: results });
         continue;
       }
-      if (billed && served.length === 0 && /nothing yet|nothing\./i.test(context)) {
+      if (billed && served.length === 0 && putBack.length === 0 && counterSet === null && /nothing yet|nothing\./i.test(context)) {
         const searchPool = `${said} ${combinedLine}`.toLowerCase();
         if (role === "baker") {
           for (const item of BAKERY_ITEMS) {
@@ -847,6 +957,8 @@ A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, 
         invited,
         stage,
         served,
+        putBack,
+        counterSet,
         billed,
         settled,
       });

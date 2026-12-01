@@ -92,16 +92,25 @@ export function Sejour() {
       ]
     : [];
 
+  const morningPlayerTurns = hostTurns.filter((t) => t.who === "you").length;
+  const morningSuggestedOrReadyPlaces: PlaceId[] =
+    morningPlayerTurns >= 2
+      ? unlockedPlaces
+      : [...new Set([...mentioned, ...stay.save.offered.filter((p): p is PlaceId => PLACES.includes(p as PlaceId))])].filter(
+          (placeId) => stay.save.unlocked.includes(placeId),
+        );
+
   const morningActions: ConversationAction[] = [
-    ...mentioned.filter((placeId) => stay.save.unlocked.includes(placeId)).map((placeId) => {
+    ...morningSuggestedOrReadyPlaces.map((placeId) => {
       const info = PLACE_INFO[placeId];
       return {
         id: `place-${placeId}`,
-        label: `Go to ${info.label}`,
-        primary: false,
+        label: `Go to ${info.label} →`,
+        primary: morningSuggestedOrReadyPlaces.length === 1,
         onClick: () => {
           const current = hostTurns;
           setHostTurns([]);
+          setMentioned([]);
           stay.pickPlace(placeId, current);
         },
       };
@@ -114,11 +123,12 @@ export function Sejour() {
               knownIds.includes(stay.save.pendingInvite.friendId)
                 ? (PERSON_BY_ID[stay.save.pendingInvite.friendId]?.name ?? "them")
                 : "them"
-            } at ${PLACE_INFO[stay.save.pendingInvite.outing].label}`,
+            } at ${PLACE_INFO[stay.save.pendingInvite.outing].label} →`,
             primary: false,
             onClick: () => {
               const current = hostTurns;
               setHostTurns([]);
+              setMentioned([]);
               stay.pickOutingInvite(stay.save.pendingInvite!, current);
             },
           },
@@ -183,6 +193,7 @@ export function Sejour() {
           streak={stay.dayClose.streak}
           previousStreak={stay.dayClose.previousStreak}
           examReady={stay.dayClose.examReady}
+          onKeepPlaying={stay.dismissDayClose}
         />
       ) : null}
       {stay.listenConfirm ? (
@@ -277,6 +288,7 @@ export function Sejour() {
             context="ARRIVAL. First evening at your house in Saint-Aubin, rue des Tilleuls."
             actions={arrivalActions}
             actionPrompt="🌙 Ready to turn in for the night? Press the button to go upstairs:"
+            onRestart={(archived) => setHostTurns(archived)}
             onReply={onHostReply}
           />
 
@@ -379,6 +391,8 @@ export function Sejour() {
                 : ""
             }`}
             actions={morningActions}
+            actionPrompt={morningActions.length > 0 ? "☀️ Ready to head into Saint-Aubin? Choose where to go:" : undefined}
+            onRestart={(archived) => setHostTurns(archived)}
             onReply={onHostReply}
           />
         </section>
@@ -639,6 +653,7 @@ export function Sejour() {
                   ? "🔔 The bell rings! You can move to the next person whenever you're ready:"
                   : "🔔 Final bell of the evening! Head home when you're ready:"
               }
+              onRestart={(archived) => setFriendTurns(archived)}
               onReply={(reply, history) => {
                 setFriendTurns(history);
                 if (reply.phrases.length) stay.absorbPhrases(reply.phrases, person.name);

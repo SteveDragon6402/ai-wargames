@@ -57,7 +57,7 @@ export type Phase =
   | "vocab"
   | "review";
 
-type AfterReview = "morning" | "grammar" | "homemeal" | "cooking" | "next-friend" | "vocab" | "night";
+type AfterReview = "morning" | "grammar" | "walk" | "event_sick" | "event_family" | "homemeal" | "cooking" | "next-friend" | "vocab" | "night";
 
 function loadFromLocalStorage(): Save {
   if (typeof window === "undefined") return emptySave();
@@ -126,6 +126,7 @@ export function useSejour() {
   const [villageNote, setVillageNote] = useState("");
   const [dayClose, setDayClose] = useState<null | { streak: number; previousStreak: number; examReady: boolean }>(null);
   const [grammarDone, setGrammarDone] = useState(false);
+  const [courseAuthenticated, setCourseAuthenticated] = useState(false);
   const [courseReady, setCourseReady] = useState(false);
   const [saveReady, setSaveReady] = useState(false);
   const booted = useRef(false);
@@ -159,10 +160,23 @@ export function useSejour() {
       .finally(() => setSaveReady(true));
 
     fetch("/api/course/today")
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) return null;
+        setCourseAuthenticated(true);
+        return res.json();
+      })
       .then((data) => {
+        if (!data) return;
         if (typeof data?.day === "number") setCourseDay(data.day);
         setGrammarDone(Boolean(data?.dayEntry?.grammarDoneAt));
+        const unlockedPlaces = data?.course?.unlockedPlaces as PlaceId[] | undefined;
+        if (Array.isArray(unlockedPlaces) && unlockedPlaces.length > 0) {
+          setSave((curr) => ({
+            ...curr,
+            teacherUnlocked: unlockedPlaces,
+            unlocked: [...new Set([...curr.unlocked, ...unlockedPlaces])],
+          }));
+        }
       })
       .catch(() => {})
       .finally(() => setCourseReady(true));
@@ -170,23 +184,35 @@ export function useSejour() {
 
   const openErrand = useCallback(
     (errand: string) => {
-      const clear = (curr: Save) => ({ ...curr, errand: "" });
       if (errand === "event_sick" || errand === "event_family") {
         setActiveEvent(errand === "event_sick" ? "sick" : "family");
-        setSave(clear);
+        setSave((curr) => {
+          const topped = errand === "event_sick" ? topUpWallet(curr.wallet, "pharmacie", null) : { wallet: curr.wallet, added: 0 };
+          if (topped.added > 0) setCashAddedNote(topped.added);
+          return { ...curr, wallet: topped.wallet, errand: "" };
+        });
         setPhase(errand);
         return;
       }
       if (isOuting(errand)) {
         setTargetOuting(save.pendingInvite?.outing === errand ? save.pendingInvite : { friendId: "paul", outing: errand });
-        setSave(clear);
+        setSave((curr) => {
+          const topped = topUpWallet(curr.wallet, errand, null);
+          if (topped.added > 0) setCashAddedNote(topped.added);
+          return { ...curr, wallet: topped.wallet, errand: "" };
+        });
         setPhase("walk");
         return;
       }
       if (isPlace(errand)) {
+        const nextDish = errand === "epicerie" || errand === "supermarche" ? suggestRecipe(save.cooked) : null;
         setTargetPlace(errand);
-        if (errand === "epicerie" || errand === "supermarche") setRecipe(suggestRecipe(save.cooked));
-        setSave(clear);
+        if (nextDish) setRecipe(nextDish);
+        setSave((curr) => {
+          const topped = topUpWallet(curr.wallet, errand, nextDish);
+          if (topped.added > 0) setCashAddedNote(topped.added);
+          return { ...curr, wallet: topped.wallet, errand: "" };
+        });
         setPhase("walk");
       }
     },
@@ -197,12 +223,12 @@ export function useSejour() {
     if (!loaded || !courseReady || !saveReady || booted.current) return;
     booted.current = true;
     if (!save.errand) return;
-    if (!grammarDone) {
+    if (courseAuthenticated && !grammarDone) {
       window.location.replace("/course/grammar");
       return;
     }
     openErrand(save.errand);
-  }, [loaded, courseReady, saveReady, grammarDone, save.errand, openErrand]);
+  }, [loaded, courseReady, saveReady, courseAuthenticated, grammarDone, save.errand, openErrand]);
 
   useEffect(() => subscribeReadingAssist(() => {
     setSave((curr) => (curr.readText ? curr : { ...curr, readText: true }));
@@ -342,17 +368,24 @@ export function useSejour() {
       setActiveEvent(null);
       const topped = topUpWallet(save.wallet, place, nextDish);
       setCashAddedNote(topped.added);
+      const needsMorningGrammar = courseAuthenticated && !grammarDone;
       setSave((curr) => ({
         ...remember(curr, "rousseau", hostHistory),
         wallet: topped.wallet,
-        errand: place,
+        errand: needsMorningGrammar ? place : "",
       }));
-      setReviewLines(hostHistory.map((turn) => ({ role: turn.who === "you" ? "you" : "gerard", text: turn.text })));
-      setReviewScene("host");
-      setAfterReview("grammar");
-      setPhase("review");
+      if (hostHistory.some((turn) => turn.who === "you")) {
+        setReviewLines(hostHistory.map((turn) => ({ role: turn.who === "you" ? "you" : "gerard", text: turn.text })));
+        setReviewScene("host");
+        setAfterReview(needsMorningGrammar ? "grammar" : "walk");
+        setPhase("review");
+      } else if (needsMorningGrammar) {
+        window.location.assign("/course/grammar");
+      } else {
+        setPhase("walk");
+      }
     },
-    [save, setPhase],
+    [courseAuthenticated, grammarDone, save, setPhase],
   );
 
   const pickOutingInvite = useCallback(
@@ -362,18 +395,25 @@ export function useSejour() {
       setActiveEvent(null);
       const topped = topUpWallet(save.wallet, invite.outing, null);
       setCashAddedNote(topped.added);
+      const needsMorningGrammar = courseAuthenticated && !grammarDone;
       setSave((curr) => ({
         ...remember(curr, "rousseau", hostHistory),
         wallet: topped.wallet,
-        pendingInvite: invite,
-        errand: invite.outing,
+        pendingInvite: needsMorningGrammar ? invite : null,
+        errand: needsMorningGrammar ? invite.outing : "",
       }));
-      setReviewLines(hostHistory.map((turn) => ({ role: turn.who === "you" ? "you" : "gerard", text: turn.text })));
-      setReviewScene("host");
-      setAfterReview("grammar");
-      setPhase("review");
+      if (hostHistory.some((turn) => turn.who === "you")) {
+        setReviewLines(hostHistory.map((turn) => ({ role: turn.who === "you" ? "you" : "gerard", text: turn.text })));
+        setReviewScene("host");
+        setAfterReview(needsMorningGrammar ? "grammar" : "walk");
+        setPhase("review");
+      } else if (needsMorningGrammar) {
+        window.location.assign("/course/grammar");
+      } else {
+        setPhase("walk");
+      }
     },
-    [save, setPhase],
+    [courseAuthenticated, grammarDone, save, setPhase],
   );
 
   const practiceSpecificLesson = useCallback(
@@ -396,23 +436,30 @@ export function useSejour() {
       setTargetPlace(null);
       setTargetOuting(null);
       const errand = ev === "sick" ? "event_sick" : "event_family";
+      const needsMorningGrammar = courseAuthenticated && !grammarDone;
       if (ev === "sick") {
         const topped = topUpWallet(save.wallet, "pharmacie", null);
         setCashAddedNote(topped.added);
         setSave((curr) => ({
           ...remember(curr, "rousseau", hostHistory),
           wallet: topped.wallet,
-          errand,
+          errand: needsMorningGrammar ? errand : "",
         }));
       } else {
-        setSave((curr) => ({ ...remember(curr, "rousseau", hostHistory), errand }));
+        setSave((curr) => ({ ...remember(curr, "rousseau", hostHistory), errand: needsMorningGrammar ? errand : "" }));
       }
-      setReviewLines(hostHistory.map((turn) => ({ role: turn.who === "you" ? "you" : "gerard", text: turn.text })));
-      setReviewScene("host");
-      setAfterReview("grammar");
-      setPhase("review");
+      if (hostHistory.some((turn) => turn.who === "you")) {
+        setReviewLines(hostHistory.map((turn) => ({ role: turn.who === "you" ? "you" : "gerard", text: turn.text })));
+        setReviewScene("host");
+        setAfterReview(needsMorningGrammar ? "grammar" : errand);
+        setPhase("review");
+      } else if (needsMorningGrammar) {
+        window.location.assign("/course/grammar");
+      } else {
+        setPhase(errand);
+      }
     },
-    [save.wallet, setPhase],
+    [courseAuthenticated, grammarDone, save.wallet, setPhase],
   );
 
   const skipCurrentLesson = useCallback((lessonId: string) => {
@@ -822,6 +869,14 @@ export function useSejour() {
         });
       return;
     }
+    if (afterReview === "walk") {
+      setPhase("walk");
+      return;
+    }
+    if (afterReview === "event_sick" || afterReview === "event_family") {
+      setPhase(afterReview);
+      return;
+    }
     if (afterReview === "vocab") {
       setSave((curr) => ({ ...curr, errand: "" }));
       setPhase("vocab");
@@ -841,10 +896,24 @@ export function useSejour() {
       return;
     }
     // End of day -> advance day and wake up next morning
-    setSave((curr) => ({ ...curr, errand: "", drill: [] }));
-    const playerLines = reviewLines.filter((line) => line.role === "you").map((line) => line.text);
-    void finishStay(playerLines);
+    const allRecentPlayerLines = [
+      ...reviewLines.filter((line) => line.role === "you").map((line) => line.text),
+      ...Object.values(save.memories)
+        .flat()
+        .filter((t) => t.who === "you")
+        .slice(-24)
+        .map((t) => t.text),
+      ...save.phrases.slice(-12).map((p) => p.fr),
+    ];
+    setSave((curr) => ({ ...curr, day: curr.day + 1, errand: "", drill: [] }));
+    setMorningHostTurns(0);
+    setPhase("morning");
+    void finishStay(allRecentPlayerLines);
   }, [afterReview, finishStay, reviewLines, save, setPhase]);
+
+  const dismissDayClose = useCallback(() => {
+    setDayClose(null);
+  }, []);
 
   const rememberNotes = useCallback((id: string, lines: string[]) => {
     if (!id || !lines.length) return;
@@ -944,6 +1013,7 @@ export function useSejour() {
     confirmListeningOff,
     villageNote,
     dayClose,
+    dismissDayClose,
     toggleListening,
     chooseAddress,
     markMet,

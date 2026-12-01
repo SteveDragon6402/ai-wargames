@@ -1,10 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { HelpOverrides } from "@/app/api/sejour/help/route";
 import { PaymentTray, Purse } from "@/app/epicerie/components/Money";
 import { eurosInWords } from "@/app/epicerie/lib/money-words";
-import { formatEuros, pay, sumCoins } from "@/app/epicerie/lib/shop";
+import { formatEuros, makeChange, pay, sortPurse, sumCoins } from "@/app/epicerie/lib/shop";
 import { BAKERY_BY_ID, BAKERY_ITEMS, type BakeryItem } from "../data/bakery";
+import {
+  applyCounterUpdate,
+  expandCounterLines,
+  formatCounterSummary,
+  groupCounterIds,
+  reconcilePaidWithTotal,
+} from "../lib/counter";
 import type { TalkReply, TalkTurn } from "../lib/voice";
 import { Conversation, type PaymentEvent } from "./Conversation";
 
@@ -20,7 +28,17 @@ interface BakeryProps {
   onDone: (turns: TalkTurn[], bought: BakeryItem[], purse: number[]) => void;
 }
 
-export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, listening, knownIds = [], onMeet, onPhrase, onDone }: BakeryProps) {
+export function Bakery({
+  purse: initialPurse,
+  memory,
+  notes = [],
+  onNotes,
+  listening,
+  knownIds = [],
+  onMeet,
+  onPhrase,
+  onDone,
+}: BakeryProps) {
   const [pointed, setPointed] = useState<string | null>(null);
   const [counter, setCounter] = useState<string[]>([]);
   const [paidCents, setPaidCents] = useState(0);
@@ -28,23 +46,59 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
   const [turns, setTurns] = useState<TalkTurn[]>([]);
   const [paidNote, setPaidNote] = useState("");
   const [shortNote, setShortNote] = useState("");
+  const [shortAttempts, setShortAttempts] = useState(0);
+  const [forceExitUnlocked, setForceExitUnlocked] = useState(false);
   const [paymentEvent, setPaymentEvent] = useState<PaymentEvent | null>(null);
   const payTrayRef = useRef<HTMLDivElement>(null);
 
   const pointedItem = pointed ? BAKERY_BY_ID[pointed] : null;
   const total = counter.reduce((sum, id) => sum + (BAKERY_BY_ID[id]?.price ?? 0), 0);
   const remainingDue = Math.max(0, total - paidCents);
-  const paid = total > 0 && remainingDue === 0;
-  const showPayTray = total > 0 && remainingDue > 0;
+  const walletTotal = sumCoins(purse);
+  const paid = forceExitUnlocked || (total > 0 && remainingDue === 0);
+  const showPayTray = !forceExitUnlocked && total > 0 && remainingDue > 0;
+  const counterSummaryFr = formatCounterSummary(counter, (id) => BAKERY_BY_ID[id]);
+  const groupedCounter = groupCounterIds(counter);
+  const cannotAffordCounter = remainingDue > walletTotal && remainingDue > 0;
+
+  function applyNewCounter(nextCounter: string[], currentPurse = purse, currentPaid = paidCents) {
+    const nextTotal = nextCounter.reduce((sum, id) => sum + (BAKERY_BY_ID[id]?.price ?? 0), 0);
+    const reconciled = reconcilePaidWithTotal(currentPurse, currentPaid, nextTotal);
+    setCounter(nextCounter);
+    setPurse(reconciled.purse);
+    setPaidCents(reconciled.paidCents);
+    if (nextTotal > 0 && reconciled.paidCents >= nextTotal) {
+      setShortNote("");
+      setPaidNote(
+        `✅ Paid in full (${eurosInWords(nextTotal)})${
+          reconciled.refundedCents > 0 ? ` — ${formatEuros(reconciled.refundedCents)} returned to your purse` : ""
+        }. The warm bread is in your bag!`,
+      );
+    } else if (nextTotal === 0) {
+      setShortNote("");
+      setPaidNote("");
+    } else if (nextTotal - reconciled.paidCents <= sumCoins(reconciled.purse)) {
+      setShortNote("");
+    }
+  }
 
   function onReply(reply: TalkReply, history: TalkTurn[]) {
     setTurns(history);
     if (reply.phrases.length) onPhrase(reply.phrases, "Boulangerie");
-    if (reply.served.length) {
-      const valid = reply.served.filter((id) => Boolean(BAKERY_BY_ID[id]));
-      if (valid.length) {
-        setCounter((prev) => [...prev, ...valid]);
-      }
+    if (reply.served.length || reply.putBack.length || reply.counterSet !== null) {
+      const lastYou = [...history]
+        .reverse()
+        .find((t) => t.who === "you" && !t.text.startsWith("["))?.text ?? "";
+      const nextCounter = applyCounterUpdate({
+        currentIds: counter,
+        served: reply.served,
+        putBack: reply.putBack,
+        counterSet: reply.counterSet,
+        isValidId: (id) => Boolean(BAKERY_BY_ID[id]),
+        alreadyPaidInFull: paid,
+        lastPlayerSaid: lastYou,
+      });
+      applyNewCounter(nextCounter);
     }
   }
 
@@ -52,18 +106,25 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
     setPointed((curr) => (curr === id ? null : id));
   }
 
-  function buildContext(nextPaidCents: number, extraNote = ""): string {
-    const rem = Math.max(0, total - nextPaidCents);
-    const isPaid = total > 0 && rem === 0;
+  function buildContext(nextPaidCents: number, extraNote = "", nextCounter = counter, nextPurse = purse): string {
+    const nextTotal = nextCounter.reduce((sum, id) => sum + (BAKERY_BY_ID[id]?.price ?? 0), 0);
+    const rem = Math.max(0, nextTotal - nextPaidCents);
+    const isPaid = forceExitUnlocked || (nextTotal > 0 && rem === 0);
+    const summary = formatCounterSummary(nextCounter, (id) => BAKERY_BY_ID[id]) || "nothing yet";
+    const purseTotalNow = sumCoins(nextPurse);
+    const overBudgetHint =
+      !isPaid && rem > purseTotalNow
+        ? ` IMPORTANT: The customer only has ${formatEuros(purseTotalNow)} in their purse and CANNOT afford the ${formatEuros(rem)} remaining! Warmly offer in French to put some items back (« Voulez-vous que j'en remette de côté ? ») and call set_counter or put_back as soon as they agree!`
+        : "";
     return `Boulangerie de Saint-Aubin. ${
       pointedItem ? `Customer is pointing at ${pointedItem.fr} (id: ${pointedItem.id}) in the display case.` : "Customer is not pointing at anything."
-    } On the counter so far: ${counter.map((id) => BAKERY_BY_ID[id]?.fr ?? id).join(", ") || "nothing yet"}. Total bill: ${formatEuros(
-      total,
-    )}. Amount paid so far: ${formatEuros(nextPaidCents)}. Remaining due: ${formatEuros(rem)}. PAID: ${
+    } On the counter so far: ${summary}. Total bill: ${formatEuros(nextTotal)}. Amount paid so far: ${formatEuros(
+      nextPaidCents,
+    )}. Remaining due: ${formatEuros(rem)}. Customer's purse holds: ${formatEuros(purseTotalNow)}. PAID: ${
       isPaid
-        ? `YES (paid in full: ${formatEuros(total)})`
+        ? `YES (paid in full: ${formatEuros(nextTotal)} — do NOT call serve again; warmly wish them bonne journée!)`
         : `NO (still owes ${formatEuros(rem)} — do NOT accept verbal claims of payment and do NOT let them leave with only a partial payment!)`
-    }.${extraNote ? ` ${extraNote}` : ""} Remember: the customer cannot take items themselves — when they order or point and ask for something, YOU must call serve with the item id and call bill so they can pay.`;
+    }.${overBudgetHint}${extraNote ? ` ${extraNote}` : ""} Remember: when they order, call serve (or set_counter if adjusting quantity) and call bill. If they ask to put items back, MUST call set_counter or put_back so the counter total updates!`;
   }
 
   function handOver(coins: number[]): boolean {
@@ -72,11 +133,22 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
     const result = pay(purse, coins, remainingDue);
     if (!result.ok) {
       if (result.reason === "short") {
+        const nextShortCount = shortAttempts + 1;
+        setShortAttempts(nextShortCount);
         const missing = remainingDue - offered;
+        const cantAfford = remainingDue > walletTotal;
         setShortNote(
-          `❌ You put down ${eurosInWords(offered)}, which is not enough! The total due is ${eurosInWords(remainingDue)} (short by ${eurosInWords(missing)}).`,
+          cantAfford
+            ? `❌ You put down ${eurosInWords(offered)}, and the counter total is ${eurosInWords(remainingDue)} — more than the ${eurosInWords(walletTotal)} in your purse! Ask Martine in French to put some items back (« Pouvez-vous en remettre de côté ? ») or click 🆘 Help.`
+            : `❌ You put down ${eurosInWords(offered)}, which is not enough! The total due is ${eurosInWords(remainingDue)} (short by ${eurosInWords(missing)}).`,
         );
         setPaidNote("");
+        const offerPutBackInstruction =
+          cantAfford || nextShortCount >= 2
+            ? ` Since the customer has come up short ${nextShortCount > 1 ? `${nextShortCount} times` : "and doesn't have enough cash in their purse"} (purse only holds ${formatEuros(
+                walletTotal,
+              )}) and has [${counterSummaryFr}] on the counter, warmly offer in French to put some items back on the shelf (« Vous n'avez pas assez ? Voulez-vous que j'en remette de côté ? »), and call set_counter or put_back as soon as they say how many they want!`
+            : "";
         setPaymentEvent({
           id: Date.now(),
           shown: `[Put down ${eurosInWords(offered)} — short of ${eurosInWords(remainingDue)}]`,
@@ -84,8 +156,11 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
             remainingDue,
           )} due (missing ${formatEuros(missing)}). Push the ${formatEuros(offered)} back, call bill, and tell them in French how much they put down (${formatEuros(
             offered,
-          )}) and that the total is ${formatEuros(remainingDue)} so ${formatEuros(missing)} is still missing!]`,
-          updatedContext: buildContext(paidCents, `Customer just tried to pay only ${formatEuros(offered)} on a ${formatEuros(remainingDue)} bill.`),
+          )}) and that the total is ${formatEuros(remainingDue)} so ${formatEuros(missing)} is still missing!${offerPutBackInstruction}]`,
+          updatedContext: buildContext(
+            paidCents,
+            `Customer just tried to pay only ${formatEuros(offered)} on a ${formatEuros(remainingDue)} bill (short attempt #${nextShortCount}).`,
+          ),
         });
         return true;
       }
@@ -94,6 +169,7 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
     const nextPaid = total;
     setPurse(result.purse);
     setPaidCents(nextPaid);
+    setShortAttempts(0);
     setShortNote("");
     const back = result.change.reduce((sum, c) => sum + c, 0);
     setPaidNote(
@@ -104,15 +180,53 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
       shown: `[Handed over ${eurosInWords(result.paid)}${back ? ` · received ${formatEuros(back)} change` : ""}]`,
       prompt: `[The customer handed over ${formatEuros(result.paid)} to pay the ${formatEuros(remainingDue)} bill.${
         back ? ` You gave them ${formatEuros(back)} in change.` : " Exact change."
-      } The total of ${formatEuros(total)} is now PAID IN FULL. Thank them warmly in French, mention the amount/change if any, and wish them bonne journée!]`,
-      updatedContext: buildContext(nextPaid),
+      } The total of ${formatEuros(total)} is now PAID IN FULL. Do NOT call serve again! Thank them warmly in French, mention the change if any, and wish them bonne journée!]`,
+      updatedContext: buildContext(nextPaid, "", counter, result.purse),
     });
     return true;
+  }
+
+  function handleRestart(archived: TalkTurn[]) {
+    setTurns(archived);
+    setPointed(null);
+    setCounter([]);
+    setPaidCents(0);
+    setPurse(initialPurse);
+    setPaidNote("");
+    setShortNote("");
+    setShortAttempts(0);
+    setForceExitUnlocked(false);
+    setPaymentEvent(null);
+  }
+
+  function handleHelpOverrides(overrides: HelpOverrides) {
+    let nextPurse = [...purse];
+    let nextCounter = [...counter];
+    let nextPaid = paidCents;
+
+    if (overrides.topUpCents && overrides.topUpCents > 0) {
+      nextPurse = sortPurse([...nextPurse, ...makeChange(overrides.topUpCents)]);
+    }
+    if (overrides.setCounter !== undefined) {
+      nextCounter = expandCounterLines(
+        overrides.setCounter.filter((c) => Boolean(BAKERY_BY_ID[c.id])),
+      );
+    }
+    const nextTotal = nextCounter.reduce((sum, id) => sum + (BAKERY_BY_ID[id]?.price ?? 0), 0);
+    if (overrides.markPaid && nextTotal > 0) {
+      nextPaid = nextTotal;
+    }
+    if (overrides.unlockExit) {
+      setForceExitUnlocked(true);
+    }
+    applyNewCounter(nextCounter, nextPurse, nextPaid);
   }
 
   const boughtItems = counter
     .map((id) => BAKERY_BY_ID[id])
     .filter((item): item is BakeryItem => Boolean(item));
+
+  const countsById = Object.fromEntries(groupedCounter.map((g) => [g.id, g.qty]));
 
   return (
     <section aria-label="La Boulangerie">
@@ -127,10 +241,10 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
           {paid ? (
             <button
               type="button"
-              className="ep-button ep-primary"
-              onClick={() => onDone(turns, boughtItems, purse)}
+              className="ep-button ep-primary shadow-sm ring-2 ring-emerald-600/40"
+              onClick={() => onDone(turns, boughtItems.length ? boughtItems : [BAKERY_ITEMS[0]!], purse)}
             >
-              🥖 Bring the bread home
+              🥖 Bring the bread home →
             </button>
           ) : null}
         </div>
@@ -142,17 +256,17 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {BAKERY_ITEMS.map((item) => {
             const active = pointed === item.id;
-            const onCounter = counter.includes(item.id);
+            const qtyOnCounter = countsById[item.id] ?? 0;
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={active}
                 onClick={() => pointAtItem(item.id)}
-                className={`flex items-center gap-2 rounded-lg border p-2 text-left transition ${
+                className={`relative flex items-center gap-2 rounded-lg border p-2 text-left transition ${
                   active
                     ? "border-[var(--ep-ink)] bg-amber-100/90 ring-2 ring-amber-800/30"
-                    : onCounter
+                    : qtyOnCounter > 0
                       ? "border-amber-700/50 bg-white/90"
                       : "border-black/15 bg-white/60 hover:bg-white/90"
                 }`}
@@ -172,6 +286,11 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
                     {eurosInWords(item.price)}
                   </p>
                 </div>
+                {qtyOnCounter > 0 ? (
+                  <span className="rounded-full bg-amber-900 px-2 py-0.5 text-[11px] font-bold text-amber-50">
+                    ×{qtyOnCounter}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -182,7 +301,7 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
             {counter.length ? (
               <span>
                 Placed on the counter:{" "}
-                <strong>{counter.map((id) => BAKERY_BY_ID[id]?.fr).join(", ")}</strong> ({eurosInWords(total)})
+                <strong>{counterSummaryFr}</strong> ({eurosInWords(total)})
               </span>
             ) : pointedItem ? (
               <span>
@@ -192,6 +311,11 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
               <span>Tap an item in the display case to point at it, then order in French.</span>
             )}
           </div>
+          {cannotAffordCounter ? (
+            <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-[12px] font-semibold text-amber-950">
+              Purse: {eurosInWords(walletTotal)} — ask Martine to put some back!
+            </span>
+          ) : null}
         </div>
 
         {shortNote ? (
@@ -201,8 +325,15 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
         ) : null}
 
         {paidNote ? (
-          <div className="mt-3 rounded-lg border border-emerald-700/30 bg-emerald-50 p-3 text-[15px]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-emerald-700 bg-emerald-50 p-3 text-[15px]">
             <p className="font-semibold text-emerald-950">{paidNote}</p>
+            <button
+              type="button"
+              className="ep-button ep-primary"
+              onClick={() => onDone(turns, boughtItems.length ? boughtItems : [BAKERY_ITEMS[0]!], purse)}
+            >
+              🥖 Bring the bread home →
+            </button>
           </div>
         ) : null}
 
@@ -238,20 +369,54 @@ export function Bakery({ purse: initialPurse, memory, notes = [], onNotes, liste
             onNotes={onNotes}
             context={buildContext(paidCents)}
             paymentEvent={paymentEvent}
+            shortAttempts={shortAttempts}
+            remainingDueCents={remainingDue}
+            walletCents={walletTotal}
+            helpSceneState={{
+              scene: "boulangerie",
+              npcName: knownIds.includes("martine") ? "Martine" : "the baker",
+              counter: groupedCounter.map(({ id, qty }) => ({
+                id,
+                label: BAKERY_BY_ID[id]?.fr ?? id,
+                qty,
+                unitPriceCents: BAKERY_BY_ID[id]?.price ?? 0,
+              })),
+              catalog: BAKERY_ITEMS.map((item) => ({
+                id: item.id,
+                label: item.fr,
+                priceCents: item.price,
+              })),
+              totalCents: total,
+              paidCents,
+              remainingDueCents: remainingDue,
+              walletCents: walletTotal,
+            }}
+            onHelpOverrides={handleHelpOverrides}
+            onRestart={handleRestart}
             canEnd={paid}
             blockedEndReason={
-              counter.length > 0
-                ? `You owe ${eurosInWords(remainingDue)} for ${counter.map((id) => BAKERY_BY_ID[id]?.fr).join(", ")}. Tap the coins/notes in the Payment Tray above and press "Hand it over" to pay the full ${eurosInWords(remainingDue)} before leaving!`
-                : "Order bread or a pastry in French first so Martine places it on the counter, then pay the full amount with your coins/notes before leaving."
+              cannotAffordCounter
+                ? `The counter total (${eurosInWords(remainingDue)}) is more than the ${eurosInWords(walletTotal)} in your purse! Ask Martine in French to put some items back (« Pouvez-vous en remettre de côté ? ») or click 🆘 Help.`
+                : counter.length > 0
+                  ? `You owe ${eurosInWords(remainingDue)} for ${counterSummaryFr}. Tap the coins/notes in the Payment Tray above and press "Hand it over" to pay the full ${eurosInWords(remainingDue)} before leaving!`
+                  : "Order bread or a pastry in French first so Martine places it on the counter, then pay the full amount with your coins/notes before leaving."
             }
-            blockedActionLabel={showPayTray ? "💶 Scroll to Payment Tray ↑" : undefined}
+            blockedActionLabel={showPayTray && !cannotAffordCounter ? "💶 Scroll to Payment Tray ↑" : undefined}
             onBlockedAction={
-              showPayTray ? () => payTrayRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }) : undefined
+              showPayTray && !cannotAffordCounter
+                ? () => payTrayRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+                : undefined
             }
             endLabel="🥖 Bring the bread home →"
             actionPrompt="✅ Bread is paid for and in your bag! Press here to head home:"
             onReply={onReply}
-            onEnd={(history) => onDone(history.length ? history : turns, boughtItems, purse)}
+            onEnd={(history) =>
+              onDone(
+                history.length ? history : turns,
+                boughtItems.length ? boughtItems : [BAKERY_ITEMS[0]!],
+                purse,
+              )
+            }
           />
         </div>
       </div>

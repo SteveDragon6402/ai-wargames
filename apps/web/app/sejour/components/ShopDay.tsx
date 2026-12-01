@@ -1,15 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { STAPLES, itemIcon } from "@/app/epicerie/data/items";
+import type { HelpOverrides } from "@/app/api/sejour/help/route";
+import { ITEM_BY_ID, ITEMS, STAPLES, itemIcon } from "@/app/epicerie/data/items";
 import { Scene } from "@/app/epicerie/components/Scene";
 import { Composer } from "@/app/epicerie/components/Composer";
 import { PaymentTray, Purse } from "@/app/epicerie/components/Money";
 import { eurosInWords } from "@/app/epicerie/lib/money-words";
-import { formatEuros, linesTotal, mergeLines, pay, sumCoins, type Line, type Turn } from "@/app/epicerie/lib/shop";
+import {
+  formatEuros,
+  linesTotal,
+  makeChange,
+  mergeLines,
+  pay,
+  sortPurse,
+  sumCoins,
+  type Line,
+  type Turn,
+} from "@/app/epicerie/lib/shop";
 import type { GestureId } from "@/app/epicerie/lib/gerard";
+import { detectStuckConversation } from "../lib/counter";
 import { hear, stopHearing } from "../lib/voice";
 import { lineMentionsName } from "./Conversation";
+import { HelpPanel } from "./HelpPanel";
 import { Wait } from "./Wait";
 import type { Recipe } from "../world/recipes";
 
@@ -48,6 +61,7 @@ export function ShopDay({
   onDone,
 }: ShopDayProps) {
   const [transcript, setTranscript] = useState<Turn[]>([]);
+  const [archivedTurns, setArchivedTurns] = useState<Turn[]>([]);
   const [counter, setCounter] = useState<Line[]>([]);
   const [till, setTill] = useState<number | null>(null);
   const [basket, setBasket] = useState<Line[]>([]);
@@ -55,6 +69,11 @@ export function ShopDay({
   const [pointed, setPointed] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [expression, setExpression] = useState<Turn["expression"]>("neutral");
+  const [shortAttempts, setShortAttempts] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpDirective, setHelpDirective] = useState("");
+  const [forceCanLeave, setForceCanLeave] = useState(false);
+  const [restartedBanner, setRestartedBanner] = useState(false);
   const alive = useRef(true);
   const payRef = useRef<HTMLDivElement>(null);
 
@@ -76,9 +95,12 @@ export function ShopDay({
   const [payWarning, setPayWarning] = useState<string | null>(null);
 
   const effectiveTill = till;
-  const canLeaveShop = basket.length > 0 && counter.length === 0;
+  const walletTotal = sumCoins(purse);
+  const canLeaveShop = forceCanLeave || (basket.length > 0 && counter.length === 0);
 
-  const errand = `They are staying with Madame Rousseau. They have not ordered anything. A greeting is not an order: say your name if you have not met, and wait for them to name one item or point at it. Do not set the counter, do not say a price, and do not ask them to pay until then. Butter, oil and bay are on the crate if they ask.`;
+  const baseErrand = `They are staying with Madame Rousseau. They have not ordered anything. A greeting is not an order: say your name if you have not met, and wait for them to name one item or point at it. Do not set the counter, do not say a price, and do not ask them to pay until then. Butter, oil and bay are on the crate if they ask.${
+    helpDirective ? ` [DIRECTOR NOTE: ${helpDirective}]` : ""
+  }`;
 
   const gerardKnown =
     knownIds.includes("gerard") ||
@@ -88,6 +110,7 @@ export function ShopDay({
     stopHearing();
     setBusy(true);
     setError(null);
+    setRestartedBanner(false);
     const history = snapshot.transcript;
     setTranscript([...history, turn]);
     let reply: Reply = {};
@@ -104,7 +127,7 @@ export function ShopDay({
           notes: [],
           visits: 0,
           address,
-          errand,
+          errand: baseErrand,
         }),
       });
       reply = (await response.json()) as Reply;
@@ -159,13 +182,13 @@ export function ShopDay({
       )
     ) {
       setPayWarning(
-        `Saying you paid in chat does not hand over money! Tap the coins/notes in the Payment Tray (${eurosInWords(effectiveTill ?? 0)}) and press "Hand over".`,
+        `Saying you paid in chat does not hand over money! Tap the coins/notes in the Payment Tray (${eurosInWords(effectiveTill ?? linesTotal(counter))}) and press "Hand it over".`,
       );
       payRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     } else if (!canLeaveShop && /\b(leave|go home|head home|ready to go|au revoir|bonne journée|je pars)\b/i.test(trimmed)) {
       setPayWarning(
         counter.length > 0
-          ? `You still have unpaid items on the counter (${eurosInWords(effectiveTill ?? 0)})! Pay with your coins/notes on the Payment Tray before leaving.`
+          ? `You still have unpaid items on the counter (${eurosInWords(effectiveTill ?? linesTotal(counter))})! Pay with your coins/notes on the Payment Tray before leaving.`
           : "Ask Gérard for the items on your shopping list and pay at the counter before heading home!",
       );
     } else {
@@ -180,14 +203,23 @@ export function ShopDay({
     const result = pay(purse, coins, due);
     if (!result.ok) {
       if (result.reason === "short" && due !== null) {
+        const nextShort = shortAttempts + 1;
+        setShortAttempts(nextShort);
         const missing = due - result.paid;
+        const cantAfford = due > walletTotal;
         setPayWarning(
-          `You put down ${eurosInWords(result.paid)}, which is short! The total due is ${eurosInWords(due)} (missing ${eurosInWords(missing)}).`,
+          cantAfford
+            ? `The counter total (${eurosInWords(due)}) is higher than the ${eurosInWords(walletTotal)} in your purse! Ask Gérard in French to put some items back (« Pouvez-vous en reprendre ? ») or click 🆘 Help.`
+            : `You put down ${eurosInWords(result.paid)}, which is short! The total due is ${eurosInWords(due)} (missing ${eurosInWords(missing)}).`,
         );
         void ask(
           {
             role: "event",
-            text: `You put down ${eurosInWords(result.paid)}. The total is ${eurosInWords(due)} (short by ${eurosInWords(missing)}). It is not enough, and he pushes the ${eurosInWords(result.paid)} back and tells you the price.`,
+            text: `You put down ${eurosInWords(result.paid)}. The total is ${eurosInWords(due)} (short by ${eurosInWords(missing)}). ${
+              cantAfford || nextShort >= 2
+                ? `The customer only has ${eurosInWords(walletTotal)} in their purse and has come up short — push the ${eurosInWords(result.paid)} back and gruffly offer in French to take an item back off the counter (« Voulez-vous que j'en remette sur l'étagère ? ») and use take_back when they agree.`
+                : `It is not enough, and he pushes the ${eurosInWords(result.paid)} back and tells you the price.`
+            }`,
           },
           { counter, till: due, basket, purse, transcript },
         );
@@ -195,6 +227,7 @@ export function ShopDay({
       return true;
     }
     setPayWarning(null);
+    setShortAttempts(0);
     const nextBasket = mergeLines(basket, counter);
     const next = { counter: [] as Line[], till: null, basket: nextBasket, purse: result.purse, transcript };
     setBasket(nextBasket);
@@ -212,11 +245,67 @@ export function ShopDay({
     return true;
   }
 
+  function handleRestart() {
+    stopHearing();
+    setArchivedTurns((prev) => [...prev, ...transcript]);
+    setTranscript([]);
+    setCounter([]);
+    setTill(null);
+    setBasket([]);
+    setPurse(initialPurse);
+    setPointed(null);
+    setText("");
+    setPayWarning(null);
+    setShortAttempts(0);
+    setForceCanLeave(false);
+    setRestartedBanner(true);
+  }
+
+  function handleHelpOverrides(overrides: HelpOverrides) {
+    let nextPurse = [...purse];
+    let nextCounter = [...counter];
+    let nextBasket = [...basket];
+
+    if (overrides.topUpCents && overrides.topUpCents > 0) {
+      nextPurse = sortPurse([...nextPurse, ...makeChange(overrides.topUpCents)]);
+    }
+    if (overrides.setCounter !== undefined) {
+      nextCounter = overrides.setCounter
+        .filter((c) => Boolean(ITEM_BY_ID[c.id]) && c.qty > 0)
+        .map((c) => ({ itemId: c.id, qty: c.qty }));
+      setTill(nextCounter.length ? linesTotal(nextCounter) : null);
+    }
+    if (overrides.setBasket !== undefined) {
+      nextBasket = overrides.setBasket
+        .filter((b) => Boolean(ITEM_BY_ID[b.id]) && b.qty > 0)
+        .map((b) => ({ itemId: b.id, qty: b.qty }));
+    }
+    if (overrides.markPaid) {
+      if (nextCounter.length > 0) {
+        nextBasket = mergeLines(nextBasket, nextCounter);
+        nextCounter = [];
+      }
+      setTill(null);
+      setPayWarning(null);
+    }
+    if (overrides.unlockExit) {
+      if (nextBasket.length === 0) {
+        nextBasket = recipe.lines.map((l) => ({ itemId: l.itemId, qty: l.qty }));
+      }
+      nextCounter = [];
+      setTill(null);
+      setForceCanLeave(true);
+    }
+    setPurse(nextPurse);
+    setCounter(nextCounter);
+    setBasket(nextBasket);
+  }
+
   function tryLeaveShop() {
     if (!canLeaveShop) {
       setPayWarning(
         counter.length > 0
-          ? `You cannot leave without paying! Tap your coins/notes in the Payment Tray (${eurosInWords(effectiveTill ?? 0)}) and press "Hand over".`
+          ? `You cannot leave without paying! Tap your coins/notes in the Payment Tray (${eurosInWords(effectiveTill ?? linesTotal(counter))}) and press "Hand it over".`
           : "Order at least one item from Gérard in French and pay at the counter before heading home.",
       );
       if (counter.length > 0) {
@@ -224,10 +313,25 @@ export function ShopDay({
       }
       return;
     }
-    onDone(transcript, basket, purse);
+    const combined = [...archivedTurns, ...transcript];
+    onDone(combined, basket.length ? basket : recipe.lines, purse);
   }
 
   const last = [...transcript].reverse().find((turn) => turn.role === "gerard");
+  const simpleHistory = transcript
+    .filter((t) => t.role === "you" || t.role === "gerard")
+    .map((t) => ({ who: t.role === "you" ? ("you" as const) : ("them" as const), text: t.text }));
+
+  const counterTotal = effectiveTill ?? linesTotal(counter);
+  const stuckCheck = detectStuckConversation({
+    history: simpleHistory,
+    canEnd: canLeaveShop,
+    shortAttempts,
+    remainingDue: counterTotal,
+    walletTotal,
+  });
+
+  const allItems = [...ITEMS, ...STAPLES];
 
   return (
     <section aria-label="L'Épicerie" data-voice="gerard">
@@ -246,6 +350,57 @@ export function ShopDay({
         <p className="mb-3 rounded-lg bg-white/60 px-3 py-2 text-[14px] text-[var(--ep-ink-soft)]">
           🧺 <strong>L&apos;Épicerie (Traditional Grocer):</strong> Click any item on the shelves or crate to point at it, then speak to the grocer in French so he puts it on the counter and rings you up.
         </p>
+
+        {restartedBanner ? (
+          <div className="mb-3 rounded-lg border border-sky-800/30 bg-sky-50 px-3 py-2 text-[13px] text-sky-950">
+            🔄 Restarted interaction fresh — your earlier lines are saved and will still appear in your Review!
+          </div>
+        ) : null}
+
+        {helpOpen ? (
+          <div className="mb-3">
+            <HelpPanel
+              open={helpOpen}
+              onClose={() => setHelpOpen(false)}
+              sceneState={{
+                scene: "epicerie",
+                npcName: gerardKnown ? "Gérard" : "the grocer",
+                context: `Shopping list for ${recipe.fr}: ${recipe.note.join(", ")}.`,
+                counter: counter.map((l) => ({
+                  id: l.itemId,
+                  label: ITEM_BY_ID[l.itemId]?.fr ?? l.itemId,
+                  qty: l.qty,
+                  unitPriceCents: ITEM_BY_ID[l.itemId]?.price ?? 0,
+                })),
+                basket: basket.map((l) => ({
+                  id: l.itemId,
+                  label: ITEM_BY_ID[l.itemId]?.fr ?? l.itemId,
+                  qty: l.qty,
+                  unitPriceCents: ITEM_BY_ID[l.itemId]?.price ?? 0,
+                })),
+                catalog: allItems.map((it) => ({
+                  id: it.id,
+                  label: it.fr,
+                  priceCents: it.price,
+                })),
+                totalCents: counterTotal,
+                paidCents: 0,
+                remainingDueCents: counterTotal,
+                walletCents: walletTotal,
+                canEnd: canLeaveShop,
+                blockedReason:
+                  counter.length > 0
+                    ? `Unpaid items on counter (${eurosInWords(counterTotal)})`
+                    : "Need to buy groceries from your list first.",
+              }}
+              history={simpleHistory}
+              onUsePhrase={(fr) => setText(fr)}
+              onInjectDirective={(d) => setHelpDirective(d)}
+              onApplyOverrides={handleHelpOverrides}
+              onRestartInteraction={handleRestart}
+            />
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -269,6 +424,22 @@ export function ShopDay({
                   🔊 Hear again
                 </button>
               ) : null}
+              {simpleHistory.filter((t) => t.who === "you").length >= 2 ? (
+                <button
+                  type="button"
+                  className="ep-button text-[13px]"
+                  onClick={handleRestart}
+                >
+                  ↺ Restart
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={`ep-button text-[13px] ${stuckCheck.stuck ? "ring-2 ring-indigo-600 font-semibold" : ""}`}
+                onClick={() => setHelpOpen((prev) => !prev)}
+              >
+                🆘 Help
+              </button>
             </div>
             <p className="sj-line">
               {last ? (listening ? "[listening mode — words hidden]" : last.text) : "The bell over the door rings."}
@@ -279,6 +450,27 @@ export function ShopDay({
             {busy ? <Wait>He&apos;s thinking.</Wait> : null}
             {last?.action ? <p className="sj-you">{last.action}</p> : null}
             {error ? <p className="sj-error">{error}</p> : null}
+            {stuckCheck.stuck && !canLeaveShop ? (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-indigo-800/40 bg-indigo-50/95 p-3 text-[14px] text-indigo-950">
+                <span>🔄 {stuckCheck.reason}</span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="rounded-lg border border-indigo-900/30 bg-white px-2.5 py-1 text-[13px] font-semibold"
+                    onClick={handleRestart}
+                  >
+                    🔄 Start over
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-lg bg-indigo-900 px-2.5 py-1 text-[13px] font-semibold text-white"
+                    onClick={() => setHelpOpen(true)}
+                  >
+                    🆘 Help Agent
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {payWarning ? (
               <div className="mt-2 rounded-xl border-2 border-amber-700 bg-amber-100/95 p-3 text-[14px] font-medium text-amber-950 ring-4 ring-amber-400/30">
                 💶 {payWarning}
@@ -301,7 +493,7 @@ export function ShopDay({
                   purse={purse}
                   busy={busy}
                   onHandOver={handOver}
-                  title={`Pay at the counter (${eurosInWords(effectiveTill)}) — tap coins/notes, then press Hand over`}
+                  title={`Pay at the counter (${eurosInWords(effectiveTill)}) — tap coins/notes, then press Hand it over`}
                 />
               </div>
             ) : null}

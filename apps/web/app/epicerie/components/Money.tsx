@@ -112,10 +112,16 @@ export function PaymentTray({ till, purse, busy, onHandOver, title = "He's waiti
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Your purse">
-        {groupCoins(left).map(({ value, count }) => (
-          <Money key={value} value={value} count={count} label={`Put down ${coinLabel(value)}`} onClick={() => setOffered((current) => [...current, value])} disabled={busy} />
-        ))}
+      <div className="mt-3">
+        <p className="mb-1.5 flex items-baseline justify-between text-[13px] text-[var(--ep-ink-soft)]">
+          <span>In your purse (tap to put on tray):</span>
+          <span className="font-semibold text-[var(--ep-ink)]">{eurosInWords(sumCoins(left))} remaining</span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2" aria-label="Your purse">
+          {groupCoins(left).map(({ value, count }) => (
+            <Money key={value} value={value} count={count} label={`Put down ${coinLabel(value)}`} onClick={() => setOffered((current) => [...current, value])} disabled={busy} />
+          ))}
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

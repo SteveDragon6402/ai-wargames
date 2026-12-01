@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { HelpOverrides } from "@/app/api/sejour/help/route";
 import { GesturePad } from "@/app/epicerie/components/GesturePad";
 import { GESTURES, type GestureId } from "@/app/epicerie/lib/gerard";
+import { detectStuckConversation } from "../lib/counter";
 import { flagReadingAssist } from "../lib/reading";
 import { hear, hearSequence, stopHearing, talk, type Participant, type TalkReply, type TalkRole, type TalkTurn } from "../lib/voice";
 import type { UnlockId } from "../world/places";
+import { HelpPanel, type SceneHelpState } from "./HelpPanel";
 import { Wait } from "./Wait";
 
 function fold(value: string): string {
@@ -85,11 +88,19 @@ interface ConversationProps {
   blockedEndReason?: string;
   blockedActionLabel?: string;
   onBlockedAction?: () => void;
-  /** Contextual action buttons shown both next to the NPC name header and in a highlighted callout below the chat. */
+  /** Contextual action buttons shown below the chat. */
   actions?: ConversationAction[];
   actionPrompt?: string;
   /** Fired by parent shop/restaurant when coins are put down on the PaymentTray so the NPC knows the exact amount handed over. */
   paymentEvent?: PaymentEvent | null;
+  /** Optional rich transaction metadata for stuck detection and the Rescue Agent. */
+  shortAttempts?: number;
+  remainingDueCents?: number;
+  walletCents?: number;
+  helpSceneState?: Partial<SceneHelpState>;
+  onHelpOverrides?: (overrides: HelpOverrides) => void;
+  /** Called when the student restarts the current interaction (all earlier turns are preserved for Review). */
+  onRestart?: (archivedTurns: TalkTurn[]) => void;
   onReply?: (reply: TalkReply, history: TalkTurn[]) => void;
   onEnd?: (history: TalkTurn[]) => void;
 }
@@ -121,10 +132,17 @@ export function Conversation({
   actions = [],
   actionPrompt,
   paymentEvent,
+  shortAttempts = 0,
+  remainingDueCents = 0,
+  walletCents,
+  helpSceneState,
+  onHelpOverrides,
+  onRestart,
   onReply,
   onEnd,
 }: ConversationProps) {
   const [history, setHistory] = useState<TalkTurn[]>([]);
+  const [archivedTurns, setArchivedTurns] = useState<TalkTurn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(speakFirst);
   const [error, setError] = useState<string | null>(null);
@@ -133,10 +151,16 @@ export function Conversation({
   const [revealArmed, setRevealArmed] = useState(false);
   const [pendingReveal, setPendingReveal] = useState<number | null>(null);
   const [nudgeKind, setNudgeKind] = useState<"leave" | "pay" | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpDirective, setHelpDirective] = useState<string>("");
+  const [forceUnlocked, setForceUnlocked] = useState(false);
+  const [restartedBanner, setRestartedBanner] = useState(false);
+
   const alive = useRef(true);
   const lastPayEventId = useRef<number>(0);
 
   const takesPayment = role === "baker" || role === "waiter" || role === "cashier" || role === "pharmacist";
+  const effectiveCanEnd = canEnd || forceUnlocked;
 
   const roster: Participant[] =
     rawParticipants && rawParticipants.length > 0
@@ -159,6 +183,10 @@ export function Conversation({
     const p = (speakerId ? participantById[speakerId] : undefined) ?? roster[0];
     if (!p) return "???";
     return isNameKnown(p) ? p.name : "???";
+  }
+
+  function combinedForReview(latestHistory: TalkTurn[] = history): TalkTurn[] {
+    return archivedTurns.length > 0 ? [...archivedTurns, ...latestHistory] : latestHistory;
   }
 
   useEffect(() => {
@@ -189,11 +217,12 @@ export function Conversation({
       participants: roster,
       history,
       said: ev.prompt,
-      context: ev.updatedContext ??       context,
+      context: ev.updatedContext ?? context,
       memory,
       notes,
       unlocked,
       knownFrench,
+      helpDirective: helpDirective || undefined,
     });
     if (!alive.current) return;
     setBusy(false);
@@ -214,12 +243,15 @@ export function Conversation({
 
     const next = [...baseHistory, ...newTurns];
     setHistory(next);
-    if (reply.quiet || (reply.left && canEnd)) setClosed(true);
+    // Never close the input form if the player is not yet allowed to end the scene!
+    if ((reply.quiet || reply.left) && effectiveCanEnd) {
+      setClosed(true);
+    }
     if (reply.bedtime || reply.left || reply.suggestedPlaces.length > 0 || reply.settled.length > 0) {
-      if (canEnd) setNudgeKind("leave");
+      if (effectiveCanEnd) setNudgeKind("leave");
       else if (takesPayment) setNudgeKind("pay");
       else setNudgeKind(null);
-    } else if (reply.billed && takesPayment && !canEnd) {
+    } else if (reply.billed && takesPayment && !effectiveCanEnd) {
       setNudgeKind("pay");
     }
 
@@ -236,7 +268,7 @@ export function Conversation({
     }
 
     if (reply.notes.length) onNotes?.(reply.notes);
-    onReply?.(reply, next);
+    onReply?.(reply, archivedTurns.length > 0 ? [...archivedTurns, ...next] : next);
 
     // Speak all NPC lines in sequence using their respective voices
     if (reply.turns.length > 0) {
@@ -254,7 +286,7 @@ export function Conversation({
     }
   }
 
-  async function openLine() {
+  async function openLine(freshContext?: string) {
     setBusy(true);
     const reply = await talk({
       role,
@@ -263,11 +295,12 @@ export function Conversation({
       history: [],
       said: "",
       opening: true,
-      context,
+      context: freshContext ?? context,
       memory,
       notes,
       unlocked,
       knownFrench,
+      helpDirective: helpDirective || undefined,
     });
     if (!alive.current) return;
     setBusy(false);
@@ -278,15 +311,33 @@ export function Conversation({
     applyReply(reply, []);
   }
 
+  async function handleRestartInteraction() {
+    stopHearing();
+    const preserved = [...archivedTurns, ...history];
+    setArchivedTurns(preserved);
+    setHistory([]);
+    setText("");
+    setError(null);
+    setClosed(false);
+    setRevealedTurns({});
+    setNudgeKind(null);
+    setRestartedBanner(true);
+    onRestart?.(preserved);
+    if (speakFirst) {
+      await openLine();
+    }
+  }
+
   async function send(gesture?: GestureId) {
     const said = text.trim();
-    if ((!said && !gesture) || busy || closed) return;
+    if ((!said && !gesture) || busy) return;
     setError(null);
+    setRestartedBanner(false);
     setText("");
-    if (said && !canEnd && takesPayment && looksLikeVerbalPayment(said)) {
+    if (said && !effectiveCanEnd && takesPayment && looksLikeVerbalPayment(said)) {
       setNudgeKind("pay");
     } else if (said && looksLikeReadyToLeave(said)) {
-      setNudgeKind(canEnd ? "leave" : takesPayment ? "pay" : null);
+      setNudgeKind(effectiveCanEnd ? "leave" : takesPayment ? "pay" : null);
     }
     setBusy(true);
     const label = gesture ? `[${GESTURES[gesture]}]` : "";
@@ -305,6 +356,7 @@ export function Conversation({
       notes,
       unlocked,
       knownFrench,
+      helpDirective: helpDirective || undefined,
     });
     if (!alive.current) return;
     setBusy(false);
@@ -317,16 +369,41 @@ export function Conversation({
 
   const lastNpcTurn = [...history].reverse().find((t) => t.who === "them");
   const lastSpeaker = (lastNpcTurn?.speakerId ? participantById[lastNpcTurn.speakerId] : undefined) ?? roster[0];
+  const playerTurnCount = history.filter((t) => t.who === "you").length;
+
+  const stuckCheck = detectStuckConversation({
+    history,
+    canEnd: effectiveCanEnd,
+    shortAttempts,
+    remainingDue: remainingDueCents,
+    walletTotal: walletCents,
+  });
+
   const effectiveActions: ConversationAction[] =
     actions.length > 0
       ? actions
-      : canEnd && onEnd && history.length > 0
-        ? [{ id: "end-scene", label: endLabel, primary: true, onClick: () => onEnd(history) }]
+      : effectiveCanEnd && onEnd && (history.length > 0 || archivedTurns.length > 0 || forceUnlocked)
+        ? [{ id: "end-scene", label: endLabel, primary: true, onClick: () => onEnd(combinedForReview()) }]
         : [];
+
+  const mergedHelpState: SceneHelpState = {
+    scene: helpSceneState?.scene ?? role,
+    npcName: helpSceneState?.npcName ?? title,
+    context: helpSceneState?.context ?? context,
+    counter: helpSceneState?.counter,
+    basket: helpSceneState?.basket,
+    catalog: helpSceneState?.catalog,
+    totalCents: helpSceneState?.totalCents,
+    paidCents: helpSceneState?.paidCents,
+    remainingDueCents: helpSceneState?.remainingDueCents ?? remainingDueCents,
+    walletCents: helpSceneState?.walletCents ?? walletCents,
+    canEnd: effectiveCanEnd,
+    blockedReason: blockedEndReason,
+  };
 
   return (
     <div className="space-y-3" data-voice={lastSpeaker?.character ?? character}>
-      {/* Header: Single speaker or Multi-speaker participant cards + inline next-step buttons next to name */}
+      {/* Header: Single speaker or Multi-speaker participant cards */}
       {roster.length > 1 ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -353,15 +430,24 @@ export function Conversation({
               );
             })}
           </div>
-          {lastNpcTurn ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {lastNpcTurn ? (
+              <button
+                type="button"
+                className="ep-button"
+                onClick={() => void hear(lastSpeaker?.character ?? character, lastNpcTurn.audio || lastNpcTurn.text, "any")}
+              >
+                {hearLabel}
+              </button>
+            ) : null}
             <button
               type="button"
-              className="ep-button"
-              onClick={() => void hear(lastSpeaker?.character ?? character, lastNpcTurn.audio || lastNpcTurn.text, "any")}
+              className="ep-button text-[13px]"
+              onClick={() => setHelpOpen((prev) => !prev)}
             >
-              {hearLabel}
+              🆘 Help
             </button>
-          ) : null}
+          </div>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -372,17 +458,51 @@ export function Conversation({
             ) : null}
             <h1 className="ep-display text-[26px]">{displaySpeakerName(roster[0]?.id)}</h1>
           </div>
-          {lastNpcTurn ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {lastNpcTurn ? (
+              <button
+                type="button"
+                className="ep-button"
+                onClick={() => void hear(character, lastNpcTurn.audio || lastNpcTurn.text, "any")}
+              >
+                {hearLabel}
+              </button>
+            ) : null}
             <button
               type="button"
-              className="ep-button"
-              onClick={() => void hear(character, lastNpcTurn.audio || lastNpcTurn.text, "any")}
+              className={`ep-button text-[13px] ${stuckCheck.stuck ? "ring-2 ring-indigo-600 font-semibold" : ""}`}
+              onClick={() => setHelpOpen((prev) => !prev)}
             >
-              {hearLabel}
+              🆘 Help
             </button>
-          ) : null}
+          </div>
         </div>
       )}
+
+      {restartedBanner ? (
+        <div className="rounded-lg border border-sky-800/30 bg-sky-50 px-3 py-2 text-[13px] text-sky-950">
+          🔄 Started this interaction fresh — your earlier lines ({archivedTurns.filter((t) => t.who === "you").length} turn
+          {archivedTurns.filter((t) => t.who === "you").length === 1 ? "" : "s"}) are saved and will still be graded in your Review!
+        </div>
+      ) : null}
+
+      {helpOpen ? (
+        <HelpPanel
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          sceneState={mergedHelpState}
+          history={history}
+          onUsePhrase={(fr) => setText(fr)}
+          onInjectDirective={(directive) => setHelpDirective(directive)}
+          onApplyOverrides={(overrides) => {
+            if (overrides.unlockExit || overrides.markPaid) {
+              setForceUnlocked(true);
+            }
+            onHelpOverrides?.(overrides);
+          }}
+          onRestartInteraction={() => void handleRestartInteraction()}
+        />
+      ) : null}
 
       {pendingReveal !== null ? (
         <div role="alertdialog" aria-label="Show the words" className="rounded-xl border-2 border-amber-800/40 bg-amber-50 p-4">
@@ -464,8 +584,40 @@ export function Conversation({
       {busy ? <Wait>Listening…</Wait> : null}
       {error ? <p className="sj-error">{error}</p> : null}
 
-      {/* Inline pop-up / callout when payment is required before leaving */}
-      {!canEnd && history.length > 1 && (takesPayment ? nudgeKind === "pay" || blockedEndReason : blockedEndReason) ? (
+      {/* Stuck / Loop Detection Banner */}
+      {stuckCheck.stuck && !effectiveCanEnd ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-indigo-800/40 bg-indigo-50/95 p-3.5 text-indigo-950 shadow-sm"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-bold uppercase tracking-wider text-indigo-900">
+              🔄 Stuck in this interaction?
+            </p>
+            <p className="mt-0.5 text-[14px]">{stuckCheck.reason}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              className="rounded-lg border border-indigo-900/30 bg-white px-3 py-1.5 text-[13px] font-semibold text-indigo-950 hover:bg-indigo-100"
+              onClick={() => void handleRestartInteraction()}
+            >
+              🔄 Start interaction over
+            </button>
+            <button
+              type="button"
+              className="rounded-lg bg-indigo-900 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-indigo-800"
+              onClick={() => setHelpOpen(true)}
+            >
+              🆘 Ask Help Agent
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Inline pop-up / callout when payment or gate requirement is needed before leaving */}
+      {!effectiveCanEnd && history.length > 1 && (takesPayment ? nudgeKind === "pay" || blockedEndReason : blockedEndReason) ? (
         <div
           role="status"
           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3.5 shadow-sm transition ${
@@ -495,21 +647,21 @@ export function Conversation({
         </div>
       ) : null}
 
-      {/* Inline Next-Step Action Card right below the latest reply */}
+      {/* Inline Next-Step Action Card right below the latest reply — ALWAYS prominently highlighted when paid/ready! */}
       {effectiveActions.length > 0 ? (
         <div
           role="region"
           aria-label="Next step actions"
           className={`flex flex-wrap items-center gap-2 ${
-            nudgeKind === "leave" && effectiveActions.length === 1
-              ? "justify-between rounded-xl border-2 border-emerald-700 bg-emerald-50/95 p-3.5"
+            (nudgeKind === "leave" || takesPayment || forceUnlocked) && effectiveActions.length === 1
+              ? "justify-between rounded-xl border-2 border-emerald-700 bg-emerald-50/95 p-3.5 shadow-sm"
               : ""
           }`}
         >
-          {nudgeKind === "leave" && effectiveActions.length === 1 ? (
-            <p className="text-sm font-semibold text-[#231b12]">Ready to go</p>
-          ) : actionPrompt ? (
-            <p className="text-sm text-[#4a3b2a]">{actionPrompt}</p>
+          {actionPrompt ? (
+            <p className="text-sm font-medium text-[#231b12]">{actionPrompt}</p>
+          ) : (nudgeKind === "leave" || takesPayment || forceUnlocked) && effectiveActions.length === 1 ? (
+            <p className="text-sm font-semibold text-[#231b12]">✅ Ready to continue</p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             {effectiveActions.map((act) => (
@@ -527,7 +679,7 @@ export function Conversation({
         </div>
       ) : null}
 
-      {!closed ? (
+      {!closed || !effectiveCanEnd ? (
         <form
           className="space-y-2"
           onSubmit={(event) => {
@@ -550,19 +702,41 @@ export function Conversation({
               }
             }}
           />
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className="ep-button ep-primary" disabled={busy || !text.trim()}>
-              Say it
-            </button>
-            {canEnd && onEnd && history.length > 0 ? (
-              <button type="button" className="ep-button" disabled={busy} onClick={() => onEnd(history)}>
-                {endLabel}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="ep-button ep-primary" disabled={busy || !text.trim()}>
+                Say it
               </button>
-            ) : null}
+              {effectiveCanEnd && onEnd && (history.length > 0 || archivedTurns.length > 0 || forceUnlocked) ? (
+                <button type="button" className="ep-button" disabled={busy} onClick={() => onEnd(combinedForReview())}>
+                  {endLabel}
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {playerTurnCount >= 2 ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="rounded-lg border border-black/20 bg-white/80 px-2.5 py-1.5 text-[13px] font-medium text-[var(--ep-ink)] hover:bg-white"
+                  onClick={() => void handleRestartInteraction()}
+                  title="Start this conversation over fresh (your earlier lines will still be included in Review)"
+                >
+                  ↺ Restart interaction
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="rounded-lg border border-indigo-900/30 bg-indigo-50/90 px-2.5 py-1.5 text-[13px] font-semibold text-indigo-950 hover:bg-indigo-100"
+                onClick={() => setHelpOpen((prev) => !prev)}
+              >
+                🆘 Help
+              </button>
+            </div>
           </div>
         </form>
-      ) : canEnd && onEnd ? (
-        <button type="button" className="ep-button ep-primary" onClick={() => onEnd(history)}>
+      ) : effectiveCanEnd && onEnd ? (
+        <button type="button" className="ep-button ep-primary" onClick={() => onEnd(combinedForReview())}>
           {endLabel}
         </button>
       ) : null}

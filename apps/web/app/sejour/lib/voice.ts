@@ -246,6 +246,8 @@ export interface TalkReply {
   invited: OutingId | null;
   stage: StageCall | null;
   served: string[];
+  putBack: string[];
+  counterSet: { id: string; qty: number }[] | null;
   billed: boolean;
   settled: string[];
   notes: string[];
@@ -265,6 +267,7 @@ export async function talk(body: {
   gesture?: string;
   unlocked?: UnlockId[];
   knownFrench?: string[];
+  helpDirective?: string;
 }): Promise<TalkReply> {
   const empty: TalkReply = {
     line: "",
@@ -280,6 +283,8 @@ export async function talk(body: {
     invited: null,
     stage: null,
     served: [],
+    putBack: [],
+    counterSet: null,
     billed: false,
     settled: [],
     notes: [],
@@ -321,6 +326,15 @@ export async function talk(body: {
       invited: isOuting(data?.invited) ? data.invited : null,
       stage: cleanStageCall(data?.stage),
       served: Array.isArray(data?.served) ? data.served.filter((id): id is string => typeof id === "string") : [],
+      putBack: Array.isArray(data?.putBack) ? data.putBack.filter((id): id is string => typeof id === "string") : [],
+      counterSet: Array.isArray(data?.counterSet)
+        ? data.counterSet
+            .filter(
+              (item): item is { id: string; qty: number } =>
+                Boolean(item && typeof item.id === "string" && typeof item.qty === "number"),
+            )
+            .map((item) => ({ id: item.id, qty: item.qty }))
+        : null,
       billed: Boolean(data?.billed),
       settled: Array.isArray(data?.settled) ? data.settled.filter((id): id is string => typeof id === "string") : [],
       notes: Array.isArray(data?.notes) ? data.notes.filter((line): line is string => typeof line === "string" && line.trim().length > 0) : [],
