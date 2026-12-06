@@ -121,14 +121,23 @@ export default function StartMenuPage() {
             Checking saved browser session…
           </div>
         ) : user ? (
-          <div className="mt-8">
+          <div className="mt-8 space-y-3">
             <a
               href="/home"
               className="block w-full rounded-xl bg-[#231b12] px-5 py-4 text-center text-lg font-bold text-[#fbf7ee]"
             >
-              Start
+              Le Séjour
             </a>
-            <button type="button" onClick={handleLogout} className="mt-4 text-sm font-semibold text-[#6e563a] underline">
+            <a
+              href="/georgia"
+              className="block w-full rounded-xl border-2 border-[#231b12]/25 bg-[#e8f0eb] px-5 py-4 text-center text-lg font-bold text-[#1c2a24]"
+            >
+              Tourist Mode — Georgia
+            </a>
+            <p className="text-center text-[13px] text-[#6e563a]">
+              Same account. French stay or beginner Georgian for a ski trip.
+            </p>
+            <button type="button" onClick={handleLogout} className="mt-2 text-sm font-semibold text-[#6e563a] underline">
               Not {user.name}? Sign out
             </button>
           </div>

@@ -72,3 +72,19 @@ test("resets a game without deleting the other game's data", async () => {
   assert.equal(sejourAfter.save, null);
   assert.ok(epicerieAfter.save !== null);
 });
+
+test("georgia save is additive and independent of french sejour", async () => {
+  await saveGameState("sejour", { version: 2, day: 4 });
+  await saveGameState("georgia", { version: 1, day: 0, unlocked: ["airport"] });
+  clearDbCacheForTesting();
+
+  const sejour = await getGameSave("sejour");
+  const georgia = await getGameSave("georgia");
+  assert.equal((sejour.save as { day: number }).day, 4);
+  assert.equal((georgia.save as { day: number }).day, 0);
+
+  await resetGameSave("georgia");
+  clearDbCacheForTesting();
+  assert.equal((await getGameSave("georgia")).save, null);
+  assert.ok((await getGameSave("sejour")).save !== null);
+});
