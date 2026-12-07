@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { normalizeLatin } from "../lib/answers";
 import { GEORGIA_DAY_PLANS } from "./plan";
 import { getGeorgiaDayFlow } from "./flow";
-import { lessonById } from "./lessons";
+import { GEORGIA_LESSONS, lessonById } from "./lessons";
 import { readingById } from "./readings";
 import { GEORGIA_SCENES, sceneById, sceneForDay } from "./scenes";
 import { vocabForDay } from "./vocab";
@@ -63,4 +64,19 @@ test("days 2–14 keep one AI scene each (immersion loop, not quiz prompts)", ()
     assert.equal(sceneForDay(n).id, sceneId);
     assert.equal(GEORGIA_DAY_PLANS[n - 1]!.sceneId, sceneId);
   }
+});
+
+test("lesson soft hints never spell the full expectLatin answer", () => {
+  const leaks: string[] = [];
+  for (const lesson of GEORGIA_LESSONS) {
+    for (const drill of lesson.drills) {
+      const hint = normalizeLatin(drill.softHint);
+      const target = normalizeLatin(drill.expectLatin);
+      // Hammer / beginner QA: soft hint must not contain the production answer after normalize.
+      if (target.length >= 4 && (hint === target || hint.includes(target))) {
+        leaks.push(`${drill.id}`);
+      }
+    }
+  }
+  assert.deepEqual(leaks, [], `soft hint leaks answer: ${leaks.join(", ")}`);
 });

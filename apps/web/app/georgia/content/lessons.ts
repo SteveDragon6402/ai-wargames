@@ -196,7 +196,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
       {
         id: "d5_two_tea",
         promptEn: "Order two teas. What would you say?",
-        softHint: "ori + chai.",
+        softHint: "Number + the tea word from today's order lines.",
         meaningEn: "You were ordering two teas.",
         expectLatin: "ori chai",
         acceptLatin: ["ori chai tu sheidzleba"],
@@ -318,7 +318,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
       {
         id: "d9_where",
         promptEn: "Ask where the café is.",
-        softHint: "sad aris + kafe.",
+        softHint: "Where-is phrase + the café place word.",
         meaningEn: "You were asking where the café is.",
         expectLatin: "sad aris kafe",
         acceptLatin: ["sad aris cafe", "sad aris"],
@@ -348,7 +348,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
       {
         id: "d10_two",
         promptEn: "Tell them you need two kits.",
-        softHint: "ori komplekti.",
+        softHint: "Number + the kit/set word from today's lines.",
         meaningEn: "You needed two sets.",
         expectLatin: "ori komplekti",
         acceptLatin: ["gvchirdeba ori komplekti"],

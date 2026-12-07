@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GeorgiaHelpResponse } from "@/app/api/georgia/help/route";
 import type { GeorgiaScene } from "../content/scenes";
+import { glossEnForLatin } from "../content/vocab";
 import { hear, stopHearing, talkGeorgia, type GeorgiaTalkTurn } from "../lib/voice";
 
 export interface RoleplayMiss {
@@ -143,7 +144,10 @@ export function Roleplay({
     return {
       diagnosis: "Could not reach help right now.",
       advice: "Try a short hello or thank-you from today's words — soft hint only.",
-      phrasesToTry: scene.allowedLatin.slice(0, 2).map((latin) => ({ latin, en: "from today's list" })),
+      phrasesToTry: scene.allowedLatin.slice(0, 2).map((latin) => ({
+        latin,
+        en: glossEnForLatin(latin) ?? "today's word",
+      })),
     };
   }
 

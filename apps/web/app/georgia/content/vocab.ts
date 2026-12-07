@@ -140,6 +140,21 @@ export function vocabById(id: string): GeorgiaVocabItem | undefined {
   return GEORGIA_VOCAB_ITEMS.find((item) => item.id === id);
 }
 
+/** Best-effort English gloss for a latin phrase (exact, then first-token match). */
+export function glossEnForLatin(latin: string): string | undefined {
+  const needle = latin.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!needle) return undefined;
+  const exact = GEORGIA_VOCAB_ITEMS.find(
+    (item) =>
+      item.latin.toLowerCase() === needle ||
+      item.acceptLatin?.some((form) => form.toLowerCase().replace(/\s+/g, " ") === needle),
+  );
+  if (exact) return exact.en;
+  const first = needle.split(" ")[0] ?? "";
+  if (first.length < 3) return undefined;
+  return GEORGIA_VOCAB_ITEMS.find((item) => item.latin.toLowerCase() === first)?.en;
+}
+
 /** Prior-day core items for SRS injection (newest first preference handled by caller). */
 export function vocabBeforeDay(day: number): GeorgiaVocabItem[] {
   return GEORGIA_VOCAB_ITEMS.filter((item) => item.core && item.day < day && item.day >= 1);

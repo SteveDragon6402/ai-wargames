@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses } from "@/lib/anthropic";
 import { sceneById } from "@/app/georgia/content/scenes";
+import { glossEnForLatin } from "@/app/georgia/content/vocab";
 
 export const maxDuration = 60;
 
@@ -42,7 +43,10 @@ const TOOL: Anthropic.Tool = {
 };
 
 function offlineHelp(allowedLatin: string[] = []): GeorgiaHelpResponse {
-  const phrases = allowedLatin.slice(0, 2).map((latin) => ({ latin, en: "from today's list" }));
+  const phrases = allowedLatin.slice(0, 2).map((latin) => ({
+    latin,
+    en: glossEnForLatin(latin) ?? "today's word",
+  }));
   return {
     diagnosis: "Help is offline for a moment.",
     advice: "Try a short hello or thank-you from today's words — soft hint only.",
