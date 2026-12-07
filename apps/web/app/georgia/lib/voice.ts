@@ -121,8 +121,12 @@ async function playPcm(response: Response, mine: number): Promise<string | null>
   return null;
 }
 
-/** Prefer Mkhedruli for TTS when available. */
+/** Overnight mute: set NEXT_PUBLIC_GEORGIA_VOICE_MUTE=1 (cloud Runtime Secret / env) so Roleplay skips ElevenLabs; unset for morning. */
+const VOICE_MUTED = process.env.NEXT_PUBLIC_GEORGIA_VOICE_MUTE === "1";
+
+/** Prefer Mkhedruli for TTS when available. No-ops when NEXT_PUBLIC_GEORGIA_VOICE_MUTE=1 (incl. auto-play + Hear again). */
 export async function hear(character: string, text: string, fallbackLatin?: string): Promise<string | null> {
+  if (VOICE_MUTED) return null;
   const line = text.trim();
   if (!line) return "Say something.";
   ensureAudio();
