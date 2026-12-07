@@ -145,3 +145,14 @@ test("every scene goal has cueLatin for client-side credit", () => {
   }
   assert.deepEqual(missing, [], `goals missing cueLatin: ${missing.join(", ")}`);
 });
+
+test("required goals never sole-credit bare aq", () => {
+  const leaks: string[] = [];
+  for (const scene of GEORGIA_SCENES) {
+    for (const goal of scene.goals) {
+      if (goal.optional) continue;
+      if ((goal.cueLatin ?? []).includes("aq")) leaks.push(`${scene.id}:${goal.id}`);
+    }
+  }
+  assert.deepEqual(leaks, [], `required goals still cue bare aq: ${leaks.join(", ")}`);
+});
