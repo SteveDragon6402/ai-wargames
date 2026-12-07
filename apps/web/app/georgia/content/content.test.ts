@@ -18,9 +18,9 @@ test("all 14 days have lesson, reading, vocab, one AI scene, and open framing", 
       lesson.examples.every((ex) => ex.usage && ex.ka && ex.latin && ex.en),
       `day ${plan.day} examples need usage + ka/latin/en`,
     );
-    assert.ok(lesson.drills.length >= 1, `day ${plan.day} needs drills`);
+    assert.ok(lesson.drills.length >= 2, `day ${plan.day} needs at least 2 drills`);
     assert.ok(readingById(plan.readingId), `missing reading ${plan.readingId} for day ${plan.day}`);
-    assert.ok(vocabForDay(plan.day).length >= 2, `day ${plan.day} needs vocab`);
+    assert.ok(vocabForDay(plan.day).filter((v) => v.core).length >= 4, `day ${plan.day} needs ≥4 core vocab`);
     const scene = sceneById(plan.sceneId);
     assert.ok(scene, `missing scene ${plan.sceneId} on day ${plan.day}`);
     assert.equal(scene!.day, plan.day, `scene day mismatch for ${plan.sceneId}`);
@@ -40,4 +40,27 @@ test("day 1 is cabin immersion (not quiz multi-scene)", () => {
   assert.equal(scene.role, "cabin_crew");
   assert.ok(scene.allowedLatin.includes("gamarjoba"));
   assert.ok(scene.allowedLatin.includes("tsqali"));
+});
+
+test("days 2–14 keep one AI scene each (immersion loop, not quiz prompts)", () => {
+  const expected: Record<number, string> = {
+    2: "inflight_meal_day2",
+    3: "taxi_day3",
+    4: "hotel_checkin_day4",
+    5: "cafe_day5",
+    6: "english_repair_day6",
+    7: "shop_day7",
+    8: "mountain_taxi_day8",
+    9: "directions_day9",
+    10: "rental_day10",
+    11: "lift_day11",
+    12: "pharmacy_day12",
+    13: "dinner_day13",
+    14: "capstone_day14",
+  };
+  for (const [day, sceneId] of Object.entries(expected)) {
+    const n = Number(day);
+    assert.equal(sceneForDay(n).id, sceneId);
+    assert.equal(GEORGIA_DAY_PLANS[n - 1]!.sceneId, sceneId);
+  }
 });

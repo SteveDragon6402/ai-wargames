@@ -61,8 +61,10 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
 
   // Day 5 — café
   v({ id: "ori_chai", ka: "ორი ჩაი", latin: "ori chai", en: "two teas", domain: "food_drink", day: 5, core: true }),
+  v({ id: "erti_qava_d5", ka: "ერთი ყავა", latin: "erti qava", en: "one coffee", domain: "food_drink", day: 5, core: true, acceptLatin: ["erti kava"] }),
   v({ id: "angarishi", ka: "ანგარიში", latin: "angarishi", en: "the bill", domain: "food_drink", day: 5, core: true, acceptLatin: ["angarishi tu sheidzleba"] }),
   v({ id: "kafe", ka: "კაფე", latin: "kafe", en: "café", domain: "food_drink", day: 5, core: true, acceptLatin: ["cafe"] }),
+  v({ id: "puri_cafe", ka: "პური", latin: "puri", en: "bread", domain: "food_drink", day: 5, core: true }),
 
   // Day 6 — repair / English?
   v({ id: "nela", ka: "ნელა", latin: "nela", en: "slowly", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["nela tu sheidzleba", "nela, tu sheidzleba"] }),
@@ -125,6 +127,8 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   // Day 14 — capstone
   v({ id: "gagimarjos", ka: "გაგიმარჯოს", latin: "gagimarjos", en: "goodbye / take care", domain: "greetings_politeness", day: 14, core: true, acceptLatin: ["nakhvamdis", "naxvamdis"] }),
   v({ id: "check_out", ka: "გაწერა", latin: "gatsereba", en: "check-out", domain: "hotel_stay", day: 14, core: true, acceptLatin: ["checkout", "check out"] }),
+  v({ id: "taksi_d14", ka: "ტაქსი", latin: "taksi", en: "taxi", domain: "taxi_directions", day: 14, core: true, acceptLatin: ["taxi"] }),
+  v({ id: "madloba_d14", ka: "მადლობა", latin: "madloba", en: "thank you", domain: "greetings_politeness", day: 14, core: true }),
   v({ id: "wifi", ka: "ვაი-ფაი", latin: "wifi", en: "wifi", domain: "hotel_stay", day: 14, core: false, acceptLatin: ["wi fi", "wi-fi", "interneti"] }),
 ];
 
