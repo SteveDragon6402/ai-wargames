@@ -138,9 +138,34 @@ export function Georgia() {
                 ))}
               </div>
             ) : null}
-            <a href="/" className="mt-4 inline-block text-[14px] font-semibold text-[#3d6b5a] underline">
-              Back to mode select
-            </a>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <a href="/" className="text-[14px] font-semibold text-[#3d6b5a] underline">
+                Back to mode select
+              </a>
+              {stay.save.day >= 1 ? (
+                <button
+                  type="button"
+                  className="text-[13px] font-semibold text-[#5a7368] underline"
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        "Start over from Day 1? This clears Georgia progress on this device (and your cloud save if signed in).",
+                      )
+                    ) {
+                      return;
+                    }
+                    void stay.resetLocal().then(() => {
+                      setActiveDay(null);
+                      setMisses([]);
+                      setGoalsDone([]);
+                      setPhase("hub");
+                    });
+                  }}
+                >
+                  Start over
+                </button>
+              ) : null}
+            </div>
           </section>
         ) : null}
 
