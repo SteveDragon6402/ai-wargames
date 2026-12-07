@@ -1,17 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { config as loadDotenv } from "dotenv";
-import { resolve } from "node:path";
+import { loadAppEnv } from "@/lib/load-app-env";
 
 const MODELS = ["claude-sonnet-5", "claude-haiku-4-5"];
 const NO_THINKING = { thinking: { type: "disabled" as const } };
 
 function refreshEnv(): void {
-  try {
-    loadDotenv({ path: resolve(process.cwd(), "../../.env"), override: true });
-    loadDotenv({ path: resolve(process.cwd(), ".env"), override: true });
-  } catch {
-    // ignore if .env is not present
-  }
+  loadAppEnv();
 }
 
 interface OpenCompatibleProvider {

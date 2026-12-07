@@ -32,6 +32,7 @@ export async function middleware(req: NextRequest) {
       pathname === "/epicerie" ||
       pathname === "/georgia" ||
       pathname.startsWith("/api/sejour") ||
+      pathname.startsWith("/api/georgia") ||
       pathname.startsWith("/api/epicerie") ||
       pathname.startsWith("/api/save") ||
       pathname.startsWith("/api/track"))
