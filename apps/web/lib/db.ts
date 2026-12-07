@@ -10,12 +10,18 @@ import type {
   TeacherNoteRecord,
   VocabProgressRecord,
 } from "@/app/course/types";
+import type { GeorgiaCourseState } from "@/app/georgia/types";
+import { createInitialGeorgiaCourseState } from "@/app/georgia/types";
+import type { TrackId } from "@/lib/tracks";
+import { defaultTrack, isTrackId } from "@/lib/tracks";
+
+export type GameId = "sejour" | "epicerie" | "georgia";
 
 export interface HistoryEvent {
   id: string;
   timestamp: string;
   userId?: string;
-  game: "sejour" | "epicerie";
+  game: GameId;
   event: string;
   details?: Record<string, unknown>;
 }
@@ -56,9 +62,16 @@ export interface UserLearningBundle {
   saves: {
     sejour?: { save: unknown; updatedAt: string };
     epicerie?: { save: unknown; updatedAt: string };
+    georgia?: { save: unknown; updatedAt: string };
   };
+  /** Which track the learner last opened. Defaults to French Le Séjour. */
+  activeTrack?: TrackId;
   course: CourseState;
+  /** Parallel 14-day Georgia course — optional so existing French bundles stay valid. */
+  georgiaCourse?: GeorgiaCourseState;
   vocab: Record<string, VocabProgressRecord>;
+  /** Georgia SRS map (item ids from georgia vocab). Optional / additive. */
+  georgiaVocab?: Record<string, VocabProgressRecord>;
   errors: GrammarErrorRecord[];
   teacherNotes: TeacherNoteRecord[];
   learnerFacts: Record<string, LearnerFact>;
@@ -74,6 +87,10 @@ export interface LocalDatabaseSchema {
     updatedAt: string;
   };
   epicerie?: {
+    save: unknown;
+    updatedAt: string;
+  };
+  georgia?: {
     save: unknown;
     updatedAt: string;
   };
@@ -288,6 +305,7 @@ export async function getUserBundle(userId: string, timezone = "Europe/Paris"): 
     }
     if (!Array.isArray(existing.course.unlockedEvents)) existing.course.unlockedEvents = [];
     if (!existing.vocab) existing.vocab = {};
+    if (!existing.georgiaVocab) existing.georgiaVocab = {};
     if (!existing.errors) existing.errors = [];
     if (!existing.teacherNotes) existing.teacherNotes = [];
     if (!existing.learnerFacts) existing.learnerFacts = {};
@@ -295,12 +313,19 @@ export async function getUserBundle(userId: string, timezone = "Europe/Paris"): 
     if (!existing.interactions) existing.interactions = [];
     if (!existing.probeLog) existing.probeLog = [];
     if (!existing.saves) existing.saves = {};
+    if (!isTrackId(existing.activeTrack)) existing.activeTrack = defaultTrack();
+    if (!existing.georgiaCourse) {
+      existing.georgiaCourse = createInitialGeorgiaCourseState(userId, "Europe/Tbilisi");
+    }
     return existing;
   }
   const fresh: UserLearningBundle = {
     saves: {},
+    activeTrack: defaultTrack(),
     course: createInitialCourseState(userId, timezone),
+    georgiaCourse: createInitialGeorgiaCourseState(userId, "Europe/Tbilisi"),
     vocab: {},
+    georgiaVocab: {},
     errors: [],
     teacherNotes: [],
     learnerFacts: {},
@@ -313,6 +338,13 @@ export async function getUserBundle(userId: string, timezone = "Europe/Paris"): 
   return fresh;
 }
 
+export async function setActiveTrack(userId: string, track: TrackId): Promise<TrackId> {
+  const bundle = await getUserBundle(userId);
+  bundle.activeTrack = track;
+  await saveUserBundle(userId, bundle);
+  return track;
+}
+
 export async function saveUserBundle(userId: string, bundle: UserLearningBundle): Promise<void> {
   const db = await readDatabase();
   db.userBundles![userId] = bundle;
@@ -320,7 +352,7 @@ export async function saveUserBundle(userId: string, bundle: UserLearningBundle)
 }
 
 export async function getGameSave(
-  game: "sejour" | "epicerie",
+  game: GameId,
   userId?: string,
 ): Promise<{ save: unknown | null; updatedAt: string | null }> {
   const db = await readDatabase();
@@ -336,7 +368,7 @@ export async function getGameSave(
 }
 
 export async function saveGameState(
-  game: "sejour" | "epicerie",
+  game: GameId,
   save: unknown,
   eventDescription?: string,
   eventDetails?: Record<string, unknown>,
@@ -348,6 +380,8 @@ export async function saveGameState(
   if (userId) {
     const bundle = await getUserBundle(userId);
     bundle.saves[game] = { save, updatedAt };
+    if (game === "georgia") bundle.activeTrack = "georgia";
+    if (game === "sejour") bundle.activeTrack = "sejour";
     db.userBundles![userId] = bundle;
   } else {
     db[game] = { save, updatedAt };
@@ -370,7 +404,7 @@ export async function saveGameState(
 }
 
 export async function recordHistoryEvent(
-  game: "sejour" | "epicerie",
+  game: GameId,
   event: string,
   details?: Record<string, unknown>,
   userId?: string,
@@ -388,7 +422,7 @@ export async function recordHistoryEvent(
   await writeDatabase(db);
 }
 
-export async function resetGameSave(game: "sejour" | "epicerie", userId?: string): Promise<void> {
+export async function resetGameSave(game: GameId, userId?: string): Promise<void> {
   const db = await readDatabase();
   if (userId && db.userBundles?.[userId]) {
     delete db.userBundles[userId].saves[game];

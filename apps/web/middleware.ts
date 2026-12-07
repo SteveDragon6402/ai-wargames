@@ -13,7 +13,8 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/invite/") ||
     pathname.startsWith("/sejour/") ||
-    pathname.startsWith("/epicerie/")
+    pathname.startsWith("/epicerie/") ||
+    pathname.startsWith("/georgia/")
   ) {
     return NextResponse.next();
   }
@@ -23,11 +24,17 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Allow direct access to /sejour or /epicerie in local development if needed,
+  // Allow direct access to immersion routes in local development if needed,
   // while protecting /home, /course/*, and /admin/* so login flow always works cleanly.
   if (
     process.env.NODE_ENV === "development" &&
-    (pathname === "/sejour" || pathname === "/epicerie" || pathname.startsWith("/api/sejour") || pathname.startsWith("/api/epicerie") || pathname.startsWith("/api/save"))
+    (pathname === "/sejour" ||
+      pathname === "/epicerie" ||
+      pathname === "/georgia" ||
+      pathname.startsWith("/api/sejour") ||
+      pathname.startsWith("/api/epicerie") ||
+      pathname.startsWith("/api/save") ||
+      pathname.startsWith("/api/track"))
   ) {
     return NextResponse.next();
   }

@@ -1,13 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/session";
-import { getGameSave, resetGameSave, saveGameState } from "@/lib/db";
+import { getGameSave, resetGameSave, saveGameState, type GameId } from "@/lib/db";
 import { parseSave as parseSejourSave } from "@/app/sejour/lib/save";
 import { parseSave as parseEpicerieSave } from "@/app/epicerie/lib/shop";
+import { parseGeorgiaSave } from "@/app/georgia/lib/save";
+
+const GAMES: GameId[] = ["sejour", "epicerie", "georgia"];
+
+function isGameId(value: unknown): value is GameId {
+  return typeof value === "string" && (GAMES as string[]).includes(value);
+}
 
 export async function GET(req: NextRequest) {
   const game = req.nextUrl.searchParams.get("game");
-  if (game !== "sejour" && game !== "epicerie") {
-    return NextResponse.json({ error: "Invalid game parameter. Expected 'sejour' or 'epicerie'." }, { status: 400 });
+  if (!isGameId(game)) {
+    return NextResponse.json(
+      { error: "Invalid game parameter. Expected 'sejour', 'epicerie', or 'georgia'." },
+      { status: 400 },
+    );
   }
 
   const user = await getUserFromRequest(req);
@@ -24,8 +34,11 @@ export async function POST(req: NextRequest) {
   }
 
   const { game, save, event, details } = body;
-  if (game !== "sejour" && game !== "epicerie") {
-    return NextResponse.json({ error: "Invalid game parameter. Expected 'sejour' or 'epicerie'." }, { status: 400 });
+  if (!isGameId(game)) {
+    return NextResponse.json(
+      { error: "Invalid game parameter. Expected 'sejour', 'epicerie', or 'georgia'." },
+      { status: 400 },
+    );
   }
 
   let validatedSave: unknown = null;
@@ -34,6 +47,8 @@ export async function POST(req: NextRequest) {
   } else if (game === "epicerie") {
     const raw = typeof save === "string" ? save : JSON.stringify(save);
     validatedSave = parseEpicerieSave(raw);
+  } else if (game === "georgia") {
+    validatedSave = parseGeorgiaSave(save);
   }
 
   if (!validatedSave) {
@@ -47,8 +62,11 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const game = req.nextUrl.searchParams.get("game");
-  if (game !== "sejour" && game !== "epicerie") {
-    return NextResponse.json({ error: "Invalid game parameter. Expected 'sejour' or 'epicerie'." }, { status: 400 });
+  if (!isGameId(game)) {
+    return NextResponse.json(
+      { error: "Invalid game parameter. Expected 'sejour', 'epicerie', or 'georgia'." },
+      { status: 400 },
+    );
   }
 
   const user = await getUserFromRequest(req);

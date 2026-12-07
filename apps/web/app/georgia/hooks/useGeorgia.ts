@@ -1,0 +1,134 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { emptyGeorgiaSave, parseGeorgiaSave, type GeorgiaPlaceId, type GeorgiaSave, GEORGIA_SAVE_KEY } from "../lib/save";
+import { getGeorgiaDayPlan } from "../content/plan";
+import { vocabForDay } from "../content/vocab";
+import { scenarioById } from "../content/scenarios";
+
+async function persist(save: GeorgiaSave, event?: string, details?: Record<string, unknown>) {
+  try {
+    localStorage.setItem(GEORGIA_SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // ignore quota
+  }
+  try {
+    await fetch("/api/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game: "georgia", save, event, details }),
+    });
+  } catch {
+    // offline / unauth still keeps localStorage
+  }
+}
+
+export function useGeorgia() {
+  const [loaded, setLoaded] = useState(false);
+  const [save, setSave] = useState<GeorgiaSave>(emptyGeorgiaSave());
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let next = emptyGeorgiaSave();
+      try {
+        const res = await fetch("/api/save?game=georgia");
+        if (res.ok) {
+          const data = (await res.json()) as { save?: unknown };
+          const parsed = parseGeorgiaSave(data.save);
+          if (parsed) next = parsed;
+        }
+      } catch {
+        // fall through
+      }
+      try {
+        const raw = localStorage.getItem(GEORGIA_SAVE_KEY);
+        if (raw) {
+          const parsed = parseGeorgiaSave(JSON.parse(raw));
+          if (parsed && parsed.day >= next.day) next = parsed;
+        }
+      } catch {
+        // ignore
+      }
+      if (!cancelled) {
+        setSave(next);
+        setLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** Next playable day: 1..14. After finishing 14, stays on 14 for replay. */
+  const currentDay = Math.min(14, Math.max(1, save.day + 1 > 14 ? 14 : save.day + 1));
+
+  const completeDay = useCallback(
+    async (
+      day: number,
+      payload: {
+        scenariosDone: string[];
+        lessonsDone: string[];
+        readingsDone: string[];
+        gaps: { id: string; note: string }[];
+        drill: { ka: string; latin: string; en: string }[];
+      },
+    ) => {
+      const plan = getGeorgiaDayPlan(day);
+      const phrases = vocabForDay(day).map((item) => ({
+        id: item.id,
+        ka: item.ka,
+        latin: item.latin,
+        en: item.en,
+        day,
+        source: `day${day}`,
+      }));
+
+      const visitBump: Partial<Record<GeorgiaPlaceId, number>> = {};
+      for (const id of payload.scenariosDone) {
+        const place = scenarioById(id)?.place;
+        if (place) visitBump[place] = (save.visits[place] ?? 0) + 1;
+      }
+
+      const next: GeorgiaSave = {
+        ...save,
+        day: Math.max(save.day, day),
+        phrases: [...save.phrases.filter((p) => p.day !== day), ...phrases].slice(0, 200),
+        lessonsDone: Array.from(new Set([...save.lessonsDone, ...payload.lessonsDone])),
+        scenariosDone: Array.from(new Set([...save.scenariosDone, ...payload.scenariosDone])),
+        readingsDone: Array.from(new Set([...save.readingsDone, ...payload.readingsDone])),
+        gaps: payload.gaps.slice(0, 12),
+        drill: payload.drill.slice(0, 24),
+        unlocked: Array.from(new Set([...save.unlocked, ...plan.unlockedPlaces])),
+        mastered: Array.from(
+          new Set([
+            ...save.mastered.filter((id) => !payload.gaps.some((g) => g.id === id || g.id.includes(id))),
+            ...vocabForDay(day)
+              .map((v) => v.id)
+              .filter((id) => !payload.gaps.some((g) => g.id === id || g.id.includes(id))),
+          ]),
+        ).slice(0, 96),
+        visits: { ...save.visits, ...visitBump },
+      };
+      setSave(next);
+      await persist(next, `georgia_day${day}_complete`, { day });
+      return next;
+    },
+    [save],
+  );
+
+  const resetLocal = useCallback(async () => {
+    const fresh = emptyGeorgiaSave();
+    setSave(fresh);
+    await persist(fresh, "georgia_reset");
+  }, []);
+
+  return {
+    loaded,
+    save,
+    currentDay,
+    streak: Math.max(save.day, save.day >= 1 ? save.day : 0),
+    completeDay,
+    resetLocal,
+  };
+}

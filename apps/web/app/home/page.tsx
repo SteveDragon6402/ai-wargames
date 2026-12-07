@@ -21,6 +21,12 @@ export default function CourseHubPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
+    void fetch("/api/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ track: "sejour" }),
+    }).catch(() => {});
+
     fetch("/api/course/today")
       .then(async (res) => {
         if (res.status === 401) {
@@ -98,6 +104,12 @@ export default function CourseHubPage() {
         >
           {label}
         </button>
+        <a
+          href="/georgia"
+          className="mt-5 inline-block text-[14px] font-semibold text-[#3d6b5a] underline"
+        >
+          Tourist Mode — Georgia
+        </a>
       </div>
     </main>
   );
