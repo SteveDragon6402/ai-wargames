@@ -82,7 +82,9 @@ export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onD
       {verdict === "yes" ? <p className="mt-3 text-[16px] text-emerald-900">Got it.</p> : null}
       {verdict === "retry" ? (
         <p className="mt-3 text-[16px] text-amber-950">
-          Read the sign again — answer in English terms from what you see. Try once more.
+          {reading.ask === "latin"
+            ? "Read the sign again — pick the latin that matches. Try once more."
+            : "Read the sign again — answer in English terms from what you see. Try once more."}
         </p>
       ) : null}
       {verdict === "no" ? (

@@ -288,7 +288,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     allowedLatin: ["gamarjoba", "madloba", "gudauri", "gaacheret", "aq", "tsivi", "tovli", "tskheli", "kargi", "tu sheidzleba", "ramdeni khania"],
     goals: [
       { id: "destination", label: "Say Gudauri", note: "Destination clear.", cueLatin: ["gudauri"], vocabId: "gudauri" },
-      { id: "stop", label: "Stop here", note: "gaacheret / aq.", cueLatin: ["gaacheret", "gaacheret aq", "aq"], vocabId: "gaacheret" },
+      { id: "stop", label: "Stop here", note: "gaacheret / aq.", cueLatin: ["gaacheret", "gaacheret aq"], vocabId: "gaacheret" },
       {
         id: "weather_soft",
         label: "Cold/snow/good",
