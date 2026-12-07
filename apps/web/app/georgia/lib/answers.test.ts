@@ -20,6 +20,16 @@ test("georgiaAnswersMatch accepts latin and Mkhedruli", () => {
   assert.equal(georgiaAnswersMatch("hello", spec), false);
 });
 
+test("georgiaAnswersMatch rejects short prefixes (no giveaway)", () => {
+  const spec = { latin: "gamarjoba", acceptLatin: ["tsqali tu sheidzleba"] };
+  assert.equal(georgiaAnswersMatch("g", spec), false);
+  assert.equal(georgiaAnswersMatch("ga", spec), false);
+  assert.equal(georgiaAnswersMatch("gamar", spec), false);
+  // Extra polite words around a complete target are OK.
+  assert.equal(georgiaAnswersMatch("madloba tsqali tu sheidzleba", { latin: "tsqali tu sheidzleba" }), true);
+  assert.equal(georgiaAnswersMatch("tsqali please", { latin: "tsqali" }), true);
+});
+
 test("almost-match catches one letter off", () => {
   const spec = { latin: "madloba" };
   assert.equal(georgiaAnswerIsAlmost("madlba", spec), true);

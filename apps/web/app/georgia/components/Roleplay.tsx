@@ -33,6 +33,7 @@ export function Roleplay({
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
   const [phrases, setPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [helpBusy, setHelpBusy] = useState(false);
   const [help, setHelp] = useState<GeorgiaHelpResponse | null>(null);
   const [helpCount, setHelpCount] = useState(0);
   const [helpDirective, setHelpDirective] = useState("");
@@ -163,6 +164,8 @@ export function Roleplay({
 
   async function askHelp() {
     setHelpOpen(true);
+    setHelpBusy(true);
+    setHelp(null);
     const nextCount = helpCount + 1;
     setHelpCount(nextCount);
     try {
@@ -185,6 +188,8 @@ export function Roleplay({
       setDifficulty("gentle");
     } catch {
       setHelp(fallbackHelp());
+    } finally {
+      setHelpBusy(false);
     }
   }
 
@@ -316,7 +321,7 @@ export function Roleplay({
         })}
       </ul>
 
-      {helpOpen && help ? (
+      {helpOpen ? (
         <div className="mt-4 rounded-xl border border-[#1c2a24]/15 bg-white p-4">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#3d6b5a]">Soft help</p>
@@ -324,24 +329,29 @@ export function Roleplay({
               Close
             </button>
           </div>
-          <p className="mt-2 text-[14px] text-[#31443b]">{help.diagnosis}</p>
-          <p className="mt-2 text-[14px] text-[#1c2a24]">{help.advice}</p>
-          {(help.phrasesToTry ?? []).length ? (
-            <ul className="mt-3 space-y-2">
-              {(help.phrasesToTry ?? []).map((p) => (
-                <li key={p.latin} className="rounded-lg bg-[#f4faf6] px-3 py-2 text-[14px]">
-                  <span className="font-mono font-semibold">{p.latin}</span>
-                  <span className="text-[#5a7368]"> — {p.en}</span>
-                  <button
-                    type="button"
-                    className="ml-2 text-[12px] font-semibold text-[#3d6b5a] underline"
-                    onClick={() => setText(p.latin)}
-                  >
-                    Use
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {helpBusy && !help ? <p className="mt-2 text-[14px] text-[#5a7368]">Looking for a soft nudge…</p> : null}
+          {help ? (
+            <>
+              <p className="mt-2 text-[14px] text-[#31443b]">{help.diagnosis}</p>
+              <p className="mt-2 text-[14px] text-[#1c2a24]">{help.advice}</p>
+              {(help.phrasesToTry ?? []).length ? (
+                <ul className="mt-3 space-y-2">
+                  {(help.phrasesToTry ?? []).map((p) => (
+                    <li key={p.latin} className="flex flex-wrap items-center gap-2 rounded-lg bg-[#f4faf6] px-3 py-2 text-[14px]">
+                      <span className="font-mono font-semibold">{p.latin}</span>
+                      <span className="text-[#5a7368]">— {p.en}</span>
+                      <button
+                        type="button"
+                        className="text-[12px] font-semibold text-[#3d6b5a] underline"
+                        onClick={() => setText(p.latin)}
+                      >
+                        Use
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
           ) : null}
         </div>
       ) : null}

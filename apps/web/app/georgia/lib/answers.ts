@@ -39,6 +39,24 @@ export interface GeorgiaAnswerSpec {
   acceptKa?: string[];
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Whole-phrase match (French-style). "g" must not hit "gamarjoba". Extra words around the phrase OK. */
+function latinPhraseMatch(typed: string, form: string): boolean {
+  if (!typed || !form) return false;
+  if (typed === form) return true;
+  // Require at least 3 chars for substring/phrase hits so single-letter prefixes never pass.
+  if (form.length < 3) return typed === form;
+  const pattern = form
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(escapeRegExp)
+    .join("\\s+");
+  return new RegExp(`(?:^|\\s)${pattern}(?:$|\\s)`).test(typed);
+}
+
 export function georgiaAnswersMatch(typed: string, spec: GeorgiaAnswerSpec): boolean {
   const kaTyped = normalizeKa(typed);
   if (spec.ka && kaTyped && kaTyped === normalizeKa(spec.ka)) return true;
@@ -47,7 +65,7 @@ export function georgiaAnswersMatch(typed: string, spec: GeorgiaAnswerSpec): boo
   const latinTyped = normalizeLatin(typed);
   if (!latinTyped) return false;
   const accepted = [spec.latin, ...(spec.acceptLatin ?? [])].map(normalizeLatin).filter(Boolean);
-  return accepted.some((form) => latinTyped === form || form.startsWith(latinTyped) || latinTyped.startsWith(form));
+  return accepted.some((form) => latinPhraseMatch(latinTyped, form));
 }
 
 function editDistance(a: string, b: string): number {
@@ -81,12 +99,11 @@ export function georgiaAnswerIsAlmost(typed: string, spec: GeorgiaAnswerSpec): b
 }
 
 export function englishGlossMatch(typed: string, answer: string): boolean {
-  const norm = (value: string) => normalizeLatin(value);
-  const given = norm(typed);
+  const given = normalizeLatin(typed);
   if (given.length < 2) return false;
   return answer
     .split("/")
-    .map(norm)
+    .map(normalizeLatin)
     .filter(Boolean)
-    .some((part) => given === part || part.startsWith(given) || given.startsWith(part));
+    .some((part) => latinPhraseMatch(given, part));
 }

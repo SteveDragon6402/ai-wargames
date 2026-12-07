@@ -109,6 +109,27 @@ function tutorDrop(allowed: string[], difficulty: Body["difficulty"], missingGoa
   return `Language tutor whispers once, then leaves: "They're learning tourist Georgian around: ${allowed.slice(0, 12).join(", ")}. ${pace}${miss} Fold it in naturally. No pressure."`;
 }
 
+function plainLine(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u10a0-\u10ff\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Same as Séjour: reject identical NPC lines so the cabin does not loop the opener. */
+function repeatsPriorLine(previous: string, next: string): boolean {
+  const prior = plainLine(previous);
+  const spoken = plainLine(next);
+  if (!prior || !spoken) return false;
+  if (prior === spoken) return true;
+  const priorEnd = prior.split(/\s+/).slice(-8).join(" ");
+  const spokenEnd = spoken.split(/\s+/).slice(-8).join(" ");
+  return priorEnd.length > 12 && priorEnd === spokenEnd;
+}
+
 export async function POST(req: NextRequest) {
   const client = anthropicClient();
   if ("error" in client) return NextResponse.json({ error: client.error }, { status: 500 });
@@ -132,15 +153,17 @@ export async function POST(req: NextRequest) {
   const goals = scene?.goals ?? [];
   const missingGoals = goals.filter((g) => !goalsDone.has(g.id)).map((g) => `${g.id} (${g.note})`);
 
-  const history = (Array.isArray(body?.history) ? body.history : [])
-    .filter((turn) => (turn?.who === "you" || turn?.who === "them") && typeof turn.text === "string")
+  const historyTurns = (Array.isArray(body?.history) ? body.history : []).filter(
+    (turn) => (turn?.who === "you" || turn?.who === "them") && typeof turn.text === "string",
+  );
+  const history = historyTurns
     .slice(-20)
     .map((turn) => `${turn.who === "you" ? "Guest" : npcName}: ${String(turn.text).slice(0, 400)}`)
     .join("\n");
 
-  const npcAlreadySpoke = (Array.isArray(body?.history) ? body.history : []).some(
-    (turn) => turn?.who === "them" && String(turn.text ?? "").trim(),
-  );
+  const npcAlreadySpoke = historyTurns.some((turn) => turn?.who === "them" && String(turn.text ?? "").trim());
+  const priorNpcLine =
+    [...historyTurns].reverse().find((turn) => turn?.who === "them" && String(turn.text ?? "").trim())?.text?.trim() ?? "";
 
   const director: string[] = [];
   if (helpDirective) director.push(`[HIGH-PRIORITY HELP]: ${helpDirective}`);
@@ -155,6 +178,9 @@ export async function POST(req: NextRequest) {
   }
   if (difficulty === "gentle") director.push("[PACE]: Extra gentle; short Georgian + meaning restates.");
   if (difficulty === "stretch") director.push("[PACE]: Slightly more Georgian; less English.");
+  if (!opening && priorNpcLine) {
+    director.push("[ANTI-REPEAT]: Do not repeat your previous line or ask the same question again. Answer what the guest just said with a new short line.");
+  }
 
   const tutor =
     !npcAlreadySpoke && role
@@ -168,7 +194,7 @@ ${scene?.context ?? context}
 Allowed tourist latin (prefer staying near these): ${allowed.join(", ") || "(survival basics)"}.
 
 When you call speak: line = words on screen; audio = same words with optional delivery tags. latinHint = latin transliteration if line is Mkhedruli/Georgian.
-Call goal_done when they clearly earn a goal. Call add_phrase for one keeper line. Call speak last.
+Call goal_done when they clearly earn a goal — only the goals they just demonstrated, not the whole list. Call add_phrase for one keeper line. Call speak last.
 
 Private notes (never mention):
 ${director.join("\n") || "(none)"}`;
@@ -185,6 +211,7 @@ ${director.join("\n") || "(none)"}`;
   let line = "";
   let audio = "";
   let latinHint = "";
+  let rejectedRepeat = false;
 
   for (let round = 0; round < 4; round++) {
     const response = await createMessage(client, { max_tokens: 700, system, tools, messages });
@@ -199,9 +226,21 @@ ${director.join("\n") || "(none)"}`;
     for (const call of calls) {
       if (call.name === "speak") {
         const input = (call.input ?? {}) as { line?: unknown; audio?: unknown; latinHint?: unknown };
-        line = typeof input.line === "string" ? input.line.trim().slice(0, 600) : "";
-        audio = typeof input.audio === "string" ? input.audio.trim().slice(0, 700) : line;
-        latinHint = typeof input.latinHint === "string" ? input.latinHint.trim().slice(0, 400) : "";
+        const nextLine = typeof input.line === "string" ? input.line.trim().slice(0, 600) : "";
+        const nextAudio = typeof input.audio === "string" ? input.audio.trim().slice(0, 700) : nextLine;
+        const nextHint = typeof input.latinHint === "string" ? input.latinHint.trim().slice(0, 400) : "";
+        if (!opening && !rejectedRepeat && priorNpcLine && nextLine && repeatsPriorLine(priorNpcLine, nextLine)) {
+          rejectedRepeat = true;
+          toolResults.push({
+            type: "tool_result",
+            tool_use_id: call.id,
+            content: `Do not say that. It repeats your previous line. The guest just said: "${said}". Answer that with a new short line — do not ask the same question again. Call speak again.`,
+          });
+          continue;
+        }
+        line = nextLine;
+        audio = nextAudio;
+        latinHint = nextHint;
         spoke = true;
         toolResults.push({ type: "tool_result", tool_use_id: call.id, content: "ok" });
       } else if (call.name === "goal_done") {

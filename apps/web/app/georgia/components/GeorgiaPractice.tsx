@@ -50,7 +50,7 @@ export function GeorgiaPractice({
   const [index, setIndex] = useState(0);
   const [taught, setTaught] = useState(false);
   const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<null | "yes" | "almost" | "no">(null);
+  const [verdict, setVerdict] = useState<null | "yes" | "almost" | "retry" | "no">(null);
   const [misses, setMisses] = useState(0);
   const card = cards[index];
 
@@ -74,6 +74,7 @@ export function GeorgiaPractice({
   }
 
   const last = index === cards.length - 1;
+  /** Lock only after correct or second miss that reveals the line (mirrors LessonStage). */
   const locked = verdict === "yes" || verdict === "no";
   const prompt = card.direction === "from" ? `${card.ka}  ·  ${card.latin}` : card.en;
 
@@ -90,12 +91,13 @@ export function GeorgiaPractice({
     }
     const nextMisses = misses + 1;
     setMisses(nextMisses);
-    if (nextMisses >= 2) {
-      setVerdict("no");
-      return;
-    }
     if (card.direction === "to" && georgiaAnswerIsAlmost(typed, { latin: card.latin, acceptLatin: card.acceptLatin })) {
       setVerdict("almost");
+      return;
+    }
+    // First miss: restate meaning, keep the box open (same soft path as lesson drills).
+    if (nextMisses < 2) {
+      setVerdict("retry");
       return;
     }
     setVerdict("no");
@@ -168,7 +170,7 @@ export function GeorgiaPractice({
               placeholder={card.direction === "from" ? "Type the English" : "Type latin"}
               onChange={(event) => {
                 setTyped(event.target.value);
-                if (verdict === "almost") setVerdict(null);
+                if (verdict === "almost" || verdict === "retry") setVerdict(null);
               }}
             />
             {locked ? null : (
@@ -183,6 +185,11 @@ export function GeorgiaPractice({
             </p>
           ) : null}
           {verdict === "almost" ? <p className="mt-3 text-[16px] text-amber-900">Almost. One letter is off.</p> : null}
+          {verdict === "retry" ? (
+            <p className="mt-3 text-[16px] text-amber-950">
+              Meaning: <strong>{card.en}</strong>. Try again without the full answer.
+            </p>
+          ) : null}
           {verdict === "no" ? (
             <p className="mt-3 text-[16px]">
               Meaning: <strong>{card.en}</strong>. The line is{" "}
