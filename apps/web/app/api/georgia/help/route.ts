@@ -1,0 +1,122 @@
+import { NextRequest, NextResponse } from "next/server";
+import type Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient, createMessage, toolUses } from "@/lib/anthropic";
+import { sceneById } from "@/app/georgia/content/scenes";
+
+export const maxDuration = 60;
+
+export interface GeorgiaHelpResponse {
+  diagnosis: string;
+  advice: string;
+  phrasesToTry: { latin: string; en: string; ka?: string }[];
+  npcPromptInjection?: string;
+}
+
+const TOOL: Anthropic.Tool = {
+  name: "tourist_help",
+  description: "Soft help for a stuck tourist in a Georgian roleplay. Hints only — never full spoon-fed answers on first help.",
+  input_schema: {
+    type: "object",
+    properties: {
+      diagnosis: { type: "string" },
+      advice: { type: "string", description: "Friendly next step. Soft hint. Restate meaning if they missed." },
+      phrasesToTry: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            latin: { type: "string" },
+            en: { type: "string" },
+            ka: { type: "string" },
+          },
+          required: ["latin", "en"],
+        },
+      },
+      npcPromptInjection: {
+        type: "string",
+        description: "Hidden note for the NPC next turn: slow down, offer a choice, accept broken Georgian, etc.",
+      },
+    },
+    required: ["diagnosis", "advice", "phrasesToTry"],
+  },
+};
+
+export async function POST(req: NextRequest) {
+  const client = anthropicClient();
+  if ("error" in client) return NextResponse.json({ error: client.error }, { status: 500 });
+
+  const body = (await req.json().catch(() => null)) as {
+    sceneId?: string;
+    history?: { who?: string; text?: string }[];
+    playerMessage?: string;
+    helpCount?: number;
+    allowedLatin?: string[];
+    goalsMissing?: string[];
+  } | null;
+
+  const scene = typeof body?.sceneId === "string" ? sceneById(body.sceneId) : undefined;
+  const helpCount = typeof body?.helpCount === "number" && body.helpCount > 0 ? Math.min(6, body.helpCount) : 1;
+  const history = (Array.isArray(body?.history) ? body.history : [])
+    .filter((t) => (t?.who === "you" || t?.who === "them") && typeof t.text === "string")
+    .slice(-16)
+    .map((t) => `${t.who === "you" ? "Guest" : "NPC"}: ${String(t.text).slice(0, 300)}`)
+    .join("\n");
+  const allowed = Array.isArray(body?.allowedLatin) ? body!.allowedLatin!.slice(0, 20).join(", ") : scene?.allowedLatin.join(", ") ?? "";
+  const missing = Array.isArray(body?.goalsMissing) ? body!.goalsMissing!.slice(0, 8).join("; ") : "";
+  const note = typeof body?.playerMessage === "string" ? body.playerMessage.trim().slice(0, 400) : "";
+
+  const softRule =
+    helpCount <= 1
+      ? "First help: soft hints only. Do NOT give the exact full target sentence. Point at meaning and 1–2 starter words."
+      : helpCount === 2
+        ? "Second help: stronger hint OK — short phrase fragments, still not a long script."
+        : "They asked repeatedly: you may give a short usable latin line.";
+
+  const response = await createMessage(client, {
+    max_tokens: 600,
+    system: `You are a quiet tourist coach for Georgian (latin typing). ${softRule}
+Wrong attempts: restate what they were trying to mean in English, then nudge.
+Stay inside today's words when possible: ${allowed || "survival greetings/food/hotel"}.
+Missing goals (private): ${missing || "none listed"}.
+Inject a short npcPromptInjection so the NPC helps without spoiling.`,
+    tools: [TOOL],
+    tool_choice: { type: "tool", name: "tourist_help" },
+    messages: [
+      {
+        role: "user",
+        content: `Scene: ${scene?.title ?? body?.sceneId ?? "tourist"}\n${scene?.framing ?? ""}\n\nTranscript:\n${history || "(empty)"}\n\nGuest note: ${note || "(none)"}\nHelp count: ${helpCount}`,
+      },
+    ],
+  });
+  if ("error" in response) return NextResponse.json({ error: response.error }, { status: 502 });
+
+  const input = (toolUses(response)[0]?.input ?? {}) as {
+    diagnosis?: unknown;
+    advice?: unknown;
+    phrasesToTry?: unknown;
+    npcPromptInjection?: unknown;
+  };
+
+  const phrasesRaw = Array.isArray(input.phrasesToTry) ? input.phrasesToTry : [];
+  const phrasesToTry: { latin: string; en: string; ka?: string }[] = [];
+  for (const p of phrasesRaw) {
+    if (!p || typeof p !== "object") continue;
+    const row = p as { latin?: unknown; en?: unknown; ka?: unknown };
+    const latin = typeof row.latin === "string" ? row.latin.trim().slice(0, 80) : "";
+    const en = typeof row.en === "string" ? row.en.trim().slice(0, 120) : "";
+    const ka = typeof row.ka === "string" ? row.ka.trim().slice(0, 80) : undefined;
+    if (!latin || !en) continue;
+    phrasesToTry.push(ka ? { latin, en, ka } : { latin, en });
+    if (phrasesToTry.length >= 3) break;
+  }
+
+  const result: GeorgiaHelpResponse = {
+    diagnosis: typeof input.diagnosis === "string" ? input.diagnosis.trim().slice(0, 400) : "You're mid-conversation.",
+    advice: typeof input.advice === "string" ? input.advice.trim().slice(0, 500) : "Try a short hello or thank-you in latin.",
+    phrasesToTry,
+    npcPromptInjection:
+      typeof input.npcPromptInjection === "string" ? input.npcPromptInjection.trim().slice(0, 400) : undefined,
+  };
+
+  return NextResponse.json(result);
+}

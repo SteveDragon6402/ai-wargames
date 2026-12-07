@@ -13,6 +13,28 @@ export interface GeorgiaReading {
 
 export const GEORGIA_READINGS: GeorgiaReading[] = [
   {
+    id: "cabin_card",
+    title: "Seat-pocket card",
+    bodyKa: "წყალი · საჭმელი · მადლობა · გამარჯობა",
+    bodyLatin: "tsqali · sashmeli · madloba · gamarjoba",
+    glossEn: "Water · Food · Thank you · Hello",
+    promptEn: "Which word means water? Type the latin.",
+    ask: "latin",
+    expectLatin: "tsqali",
+    acceptLatin: ["ts'qali"],
+  },
+  {
+    id: "meal_card",
+    title: "Meal-service card",
+    bodyKa: "ყავა · ჩაი · წყალი · გემრიელია",
+    bodyLatin: "qava · chai · tsqali · gemrielia",
+    glossEn: "Coffee · Tea · Water · Delicious",
+    promptEn: "Which word means coffee? Type the latin.",
+    ask: "latin",
+    expectLatin: "qava",
+    acceptLatin: ["kava"],
+  },
+  {
     id: "airport_signs",
     title: "Airport signs",
     bodyKa: "გამგზავრება · ჩამოსვლა · ტაქსი · სასტუმრო",

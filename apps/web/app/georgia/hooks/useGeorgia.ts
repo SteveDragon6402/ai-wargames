@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { emptyGeorgiaSave, parseGeorgiaSave, type GeorgiaPlaceId, type GeorgiaSave, GEORGIA_SAVE_KEY } from "../lib/save";
 import { getGeorgiaDayPlan } from "../content/plan";
+import { sceneById } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
-import { scenarioById } from "../content/scenarios";
 
 async function persist(save: GeorgiaSave, event?: string, details?: Record<string, unknown>) {
   try {
@@ -21,6 +21,24 @@ async function persist(save: GeorgiaSave, event?: string, details?: Record<strin
   } catch {
     // offline / unauth still keeps localStorage
   }
+}
+
+function placeFromScene(sceneId: string): GeorgiaPlaceId | null {
+  const scene = sceneById(sceneId);
+  if (!scene) return null;
+  const map: Record<string, GeorgiaPlaceId> = {
+    cabin: "airport",
+    taxi: "taxi",
+    hotel: "hotel",
+    cafe: "cafe",
+    shop: "shop",
+    village: "hotel",
+    rental: "rental",
+    slopes: "slopes",
+    pharmacy: "pharmacy",
+    restaurant: "restaurant",
+  };
+  return map[scene.place] ?? "airport";
 }
 
 export function useGeorgia() {
@@ -86,7 +104,7 @@ export function useGeorgia() {
 
       const visitBump: Partial<Record<GeorgiaPlaceId, number>> = {};
       for (const id of payload.scenariosDone) {
-        const place = scenarioById(id)?.place;
+        const place = placeFromScene(id);
         if (place) visitBump[place] = (save.visits[place] ?? 0) + 1;
       }
 

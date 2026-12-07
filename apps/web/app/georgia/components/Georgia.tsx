@@ -4,18 +4,17 @@ import { useMemo, useState } from "react";
 import { getGeorgiaDayFlow } from "../content/flow";
 import { lessonById } from "../content/lessons";
 import { readingById } from "../content/readings";
-import { scenarioById } from "../content/scenarios";
+import { sceneForDay } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
 import { useGeorgia } from "../hooks/useGeorgia";
 import { DayClose } from "./DayClose";
 import { GeorgiaPractice } from "./GeorgiaPractice";
-import { LessonBrief } from "./LessonBrief";
+import { LessonStage } from "./LessonStage";
 import { ReadingPanel } from "./ReadingPanel";
-import { ScenarioPlay, type ScenarioMiss } from "./ScenarioPlay";
+import { Roleplay, type RoleplayMiss } from "./Roleplay";
 import { TransitionScreen } from "./TransitionScreen";
-import { VocabIntro } from "./VocabIntro";
 
-type Phase = "hub" | "open" | "lesson" | "vocab" | "beat" | "reinforce" | "reading" | "close";
+type Phase = "hub" | "open" | "lesson" | "roleplay" | "flashcards" | "reading" | "close";
 
 export function Georgia() {
   const stay = useGeorgia();
@@ -25,28 +24,16 @@ export function Georgia() {
   const plan = flow.plan;
   const lesson = lessonById(plan.lessonId);
   const reading = readingById(plan.readingId);
-  const dayVocab = useMemo(() => vocabForDay(day).filter((v) => v.core).slice(0, 8), [day]);
+  const scene = sceneForDay(day);
+  const dayVocabLatin = useMemo(() => vocabForDay(day).map((v) => v.latin), [day]);
 
   const [phase, setPhase] = useState<Phase>("hub");
-  const [beatIndex, setBeatIndex] = useState(0);
-  const [misses, setMisses] = useState<ScenarioMiss[]>([]);
-  const [failedEnglish, setFailedEnglish] = useState(false);
+  const [misses, setMisses] = useState<RoleplayMiss[]>([]);
 
   function startDay(target: number) {
     setActiveDay(target);
     setMisses([]);
-    setFailedEnglish(false);
-    setBeatIndex(0);
     setPhase("open");
-  }
-
-  function advanceAfterBeat() {
-    const next = beatIndex + 1;
-    if (next >= flow.beats.length) {
-      setPhase("reinforce");
-      return;
-    }
-    setBeatIndex(next);
   }
 
   if (!stay.loaded) {
@@ -86,19 +73,6 @@ export function Georgia() {
     );
   }
 
-  const beat = flow.beats[beatIndex];
-  if (phase === "beat" && beat?.type === "transition") {
-    return (
-      <TransitionScreen
-        eyebrow={beat.transition.eyebrow}
-        title={beat.transition.title}
-        body={beat.transition.body}
-        cta={beat.transition.cta}
-        onContinue={advanceAfterBeat}
-      />
-    );
-  }
-
   return (
     <main className="min-h-dvh bg-[#eef3f0] px-4 py-8 text-[#1c2a24]">
       <div className="mx-auto w-full max-w-xl">
@@ -113,15 +87,13 @@ export function Georgia() {
         {phase === "hub" ? (
           <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5 shadow-sm">
             <p className="text-[15px] leading-relaxed text-[#31443b]">
-              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: lesson, words, scenario(s), reinforce, reading.
+              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: short lesson with Listen → one AI
+              conversation → flashcards.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
               Progress: {stay.save.day} / 14 days complete
               {stay.save.day > 0 ? ` · streak ${stay.save.day}` : ""}.
             </p>
-            {failedEnglish ? (
-              <p className="mt-3 text-[13px] text-amber-900">Tip: English soft-failed last run — latin Georgian worked.</p>
-            ) : null}
             <button
               type="button"
               className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-4 text-lg font-bold text-[#eef6f1]"
@@ -150,57 +122,31 @@ export function Georgia() {
         ) : null}
 
         {phase === "lesson" && lesson ? (
-          <LessonBrief lesson={lesson} onDone={() => setPhase("vocab")} />
+          <LessonStage lesson={lesson} onDone={() => setPhase("roleplay")} />
         ) : null}
 
         {phase === "lesson" && !lesson ? (
           <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5">
             <p>Lesson missing for {plan.lessonId}.</p>
-            <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={() => setPhase("vocab")}>
+            <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={() => setPhase("roleplay")}>
               Continue
             </button>
           </section>
         ) : null}
 
-        {phase === "vocab" ? (
-          <VocabIntro
-            items={dayVocab}
-            doneLabel="Start scenes →"
-            onDone={() => {
-              setBeatIndex(0);
-              setPhase("beat");
+        {phase === "roleplay" ? (
+          <Roleplay
+            key={`${day}-${scene.id}`}
+            scene={scene}
+            knownLatin={[...dayVocabLatin, ...scene.allowedLatin]}
+            onDone={(result) => {
+              setMisses(result.misses);
+              setPhase("flashcards");
             }}
           />
         ) : null}
 
-        {phase === "beat" && beat?.type === "scenario" ? (
-          (() => {
-            const scenario = scenarioById(beat.scenarioId);
-            if (!scenario) {
-              return (
-                <section className="rounded-2xl border border-red-800/30 bg-white p-5">
-                  <p>Missing scenario: {beat.scenarioId}</p>
-                  <button type="button" className="mt-3 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={advanceAfterBeat}>
-                    Skip →
-                  </button>
-                </section>
-              );
-            }
-            return (
-              <ScenarioPlay
-                key={`${day}-${beat.scenarioId}-${beatIndex}`}
-                scenario={scenario}
-                onDone={(result) => {
-                  setMisses((prev) => [...prev, ...result.misses]);
-                  if (result.failedEnglish) setFailedEnglish(true);
-                  advanceAfterBeat();
-                }}
-              />
-            );
-          })()
-        ) : null}
-
-        {phase === "reinforce" ? (
+        {phase === "flashcards" ? (
           <GeorgiaPractice
             day={day}
             extra={misses.map((m) => ({ id: m.id, ka: m.ka, latin: m.latin, en: m.en }))}
@@ -216,7 +162,7 @@ export function Georgia() {
             onDone={() => {
               void stay
                 .completeDay(day, {
-                  scenariosDone: plan.scenarioIds,
+                  scenariosDone: [plan.sceneId],
                   lessonsDone: [plan.lessonId],
                   readingsDone: [plan.readingId],
                   gaps: misses.map((m) => ({ id: m.id, note: m.note })),
@@ -236,7 +182,7 @@ export function Georgia() {
               onClick={() => {
                 void stay
                   .completeDay(day, {
-                    scenariosDone: plan.scenarioIds,
+                    scenariosDone: [plan.sceneId],
                     lessonsDone: [plan.lessonId],
                     readingsDone: [],
                     gaps: misses.map((m) => ({ id: m.id, note: m.note })),

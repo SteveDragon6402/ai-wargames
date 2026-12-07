@@ -7,6 +7,7 @@ import {
   georgiaAnswersMatch,
 } from "../lib/answers";
 import { buildGeorgiaPracticeDeck } from "../lib/practice-deck";
+import { hear } from "../lib/voice";
 
 function playYes() {
   const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -63,8 +64,8 @@ export function GeorgiaPractice({
   if (!card) {
     return (
       <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5">
-        <h2 className="font-serif text-3xl font-bold">Words for today</h2>
-        <p className="mt-2 text-[15px] text-[#5a7368]">Nothing left to drill. On to reading.</p>
+        <h2 className="font-serif text-3xl font-bold">Flashcards</h2>
+        <p className="mt-2 text-[15px] text-[#5a7368]">Nothing left to drill. On to the sign.</p>
         <button type="button" className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-3.5 font-bold text-white" onClick={onDone}>
           Reading →
         </button>
@@ -109,23 +110,33 @@ export function GeorgiaPractice({
   }
 
   return (
-    <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/85 p-5 shadow-sm" aria-label="Reinforce">
+    <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/85 p-5 shadow-sm" aria-label="Flashcards">
       <p className="text-sm tabular-nums text-[#5a7368]">
         {index + 1} of {cards.length}
+        {card.srs ? " · review" : ""}
       </p>
       {card.fresh && !taught ? (
         <>
-          <p className="mt-3 text-[15px] text-[#5a7368]">A new one — then type it.</p>
+          <p className="mt-3 text-[15px] text-[#5a7368]">A new one — Listen, then type it.</p>
           <h2 className="mt-2 font-serif text-[36px] leading-tight text-[#1c2a24]">{card.ka}</h2>
           <p className="mt-2 font-mono text-[18px] text-[#3d6b5a]">{card.latin}</p>
           <p className="mt-1 text-[16px]">{card.en}</p>
-          <button
-            type="button"
-            className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-3.5 font-bold text-white"
-            onClick={() => setTaught(true)}
-          >
-            Try it
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-xl border border-[#1c2a24]/20 bg-white px-4 py-2.5 font-semibold"
+              onClick={() => void hear("tutor", card.ka, card.latin)}
+            >
+              Listen
+            </button>
+            <button
+              type="button"
+              className="rounded-xl bg-[#1c2a24] px-5 py-2.5 font-bold text-white"
+              onClick={() => setTaught(true)}
+            >
+              Try it
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -133,6 +144,15 @@ export function GeorgiaPractice({
             {card.direction === "from" ? "What does this mean?" : "How do you say this? (latin)"}
           </p>
           <h2 className="mt-2 font-serif text-[32px] leading-tight text-[#1c2a24]">{prompt}</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-xl border border-[#1c2a24]/20 bg-white px-3 py-2 text-[13px] font-semibold"
+              onClick={() => void hear("tutor", card.ka, card.latin)}
+            >
+              Listen
+            </button>
+          </div>
           <form
             className="mt-5 flex flex-wrap gap-2"
             onSubmit={(event) => {
@@ -165,7 +185,8 @@ export function GeorgiaPractice({
           {verdict === "almost" ? <p className="mt-3 text-[16px] text-amber-900">Almost. One letter is off.</p> : null}
           {verdict === "no" ? (
             <p className="mt-3 text-[16px]">
-              The line is <strong className="font-mono">{card.direction === "from" ? card.en : card.latin}</strong>
+              Meaning: <strong>{card.en}</strong>. The line is{" "}
+              <strong className="font-mono">{card.direction === "from" ? card.en : card.latin}</strong>
               {card.direction === "to" ? <span> · {card.ka}</span> : null}.
             </p>
           ) : null}
