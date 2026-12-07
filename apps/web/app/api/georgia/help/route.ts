@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses } from "@/lib/anthropic";
 import { sceneById } from "@/app/georgia/content/scenes";
 import { offlineHelp } from "@/app/georgia/lib/offline-help";
+import { scrubLatinFromProse } from "@/app/georgia/lib/npc-line";
 
 export const maxDuration = 60;
 
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
 
   const softRule =
     helpCount <= 1
-      ? "First help: soft hints only. Do NOT give the exact full target sentence. Point at meaning only. Return phrasesToTry as an empty array."
+      ? "First help: soft hints only. Do NOT give the exact full target sentence. Do NOT write any Georgian latin words (no gamarjoba, tsqali, khachapuri, etc.) in diagnosis or advice — English meaning only. Return phrasesToTry as an empty array."
       : helpCount === 2
         ? "Second help: stronger hint OK — short phrase fragments in phrasesToTry (1 item max), still not a long script."
         : "They asked repeatedly: you may give a short usable latin line in phrasesToTry (up to 2).";
@@ -121,9 +122,16 @@ Inject a short npcPromptInjection so the NPC helps without spoiling.`,
   }
 
   const fallback = offlineHelp(fallbackAllowed, helpCount);
+  let diagnosis = typeof input.diagnosis === "string" ? input.diagnosis.trim().slice(0, 400) : fallback.diagnosis;
+  let advice = typeof input.advice === "string" ? input.advice.trim().slice(0, 500) : fallback.advice;
+  // Hard guard: first Soft Help must not spoon latin cues inside free-text advice.
+  if (helpCount <= 1) {
+    diagnosis = scrubLatinFromProse(diagnosis, fallbackAllowed);
+    advice = scrubLatinFromProse(advice, fallbackAllowed);
+  }
   const result: GeorgiaHelpResponse = {
-    diagnosis: typeof input.diagnosis === "string" ? input.diagnosis.trim().slice(0, 400) : fallback.diagnosis,
-    advice: typeof input.advice === "string" ? input.advice.trim().slice(0, 500) : fallback.advice,
+    diagnosis,
+    advice,
     phrasesToTry: helpCount <= 1 ? [] : phrasesToTry.length ? phrasesToTry : fallback.phrasesToTry,
     npcPromptInjection:
       typeof input.npcPromptInjection === "string"

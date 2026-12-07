@@ -53,12 +53,10 @@ export function missForUnmetGoal(goal: GeorgiaSceneGoal): {
 }
 
 export function goalsMissingForHelp(goals: GeorgiaSceneGoal[], goalsDone: readonly string[]): string[] {
+  // Meaning-only notes — never include cueLatin here or Soft Help #1 echoes exact latin.
   return requiredGoals(goals)
     .filter((g) => !goalsDone.includes(g.id))
-    .map((g) => {
-      const cue = g.cueLatin?.[0] ? ` · try near ${g.cueLatin[0]}` : "";
-      return `${g.id}: ${g.note}${cue}`;
-    });
+    .map((g) => `${g.id}: ${g.note}`);
 }
 
 export function goalProgressLabel(goals: GeorgiaSceneGoal[], goalsDone: readonly string[]): string {

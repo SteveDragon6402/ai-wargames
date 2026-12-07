@@ -12,6 +12,7 @@ import {
   missForUnmetGoal,
   requiredGoals,
 } from "../lib/goals";
+import { scrubLatinFromProse } from "../lib/npc-line";
 import { hear, stopHearing, talkGeorgia, type GeorgiaTalkTurn } from "../lib/voice";
 
 export interface RoleplayMiss {
@@ -195,9 +196,15 @@ export function Roleplay({
         )
       : [];
     const phraseCap = count <= 1 ? 0 : count === 2 ? 1 : 2;
+    let diagnosis = typeof raw?.diagnosis === "string" && raw.diagnosis.trim() ? raw.diagnosis : fallback.diagnosis;
+    let advice = typeof raw?.advice === "string" && raw.advice.trim() ? raw.advice : fallback.advice;
+    if (count <= 1) {
+      diagnosis = scrubLatinFromProse(diagnosis, scene.allowedLatin);
+      advice = scrubLatinFromProse(advice, scene.allowedLatin);
+    }
     return {
-      diagnosis: typeof raw?.diagnosis === "string" && raw.diagnosis.trim() ? raw.diagnosis : fallback.diagnosis,
-      advice: typeof raw?.advice === "string" && raw.advice.trim() ? raw.advice : fallback.advice,
+      diagnosis,
+      advice,
       phrasesToTry: count <= 1 ? [] : (phrases.length ? phrases.slice(0, phraseCap) : fallback.phrasesToTry),
       npcPromptInjection:
         typeof raw?.npcPromptInjection === "string" ? raw.npcPromptInjection : fallback.npcPromptInjection,

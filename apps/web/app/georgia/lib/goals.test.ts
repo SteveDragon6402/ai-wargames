@@ -47,8 +47,9 @@ test("missForUnmetGoal prefers vocab id + cue latin", () => {
   assert.equal(miss.en, "hello");
 });
 
-test("goalsMissingForHelp includes cue hint for required only", () => {
+test("goalsMissingForHelp is meaning-only for required goals", () => {
   const lines = goalsMissingForHelp(cabinGoals, ["greet"]);
-  assert.ok(lines.some((line) => line.includes("thanks") && line.includes("madloba")));
+  assert.ok(lines.some((line) => line.includes("thanks")));
+  assert.ok(!lines.some((line) => /\bmadloba\b/i.test(line)), "must not spoon cue latin");
   assert.ok(!lines.some((line) => line.includes("weather_soft")));
 });

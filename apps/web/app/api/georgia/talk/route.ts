@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
 import { sceneById, type GeorgiaNpcRole } from "@/app/georgia/content/scenes";
-import { stripEnglishSpoilers } from "@/app/georgia/lib/npc-line";
+import { stripDeliveryTags, stripEnglishSpoilers } from "@/app/georgia/lib/npc-line";
 
 export const maxDuration = 60;
 
@@ -283,10 +283,11 @@ ${director.join("\n") || "(none)"}`;
 
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 
-  // Hard guard: models often dump "(hello! …)" into line/latinHint on gentle.
-  line = stripEnglishSpoilers(line);
-  latinHint = stripEnglishSpoilers(latinHint);
+  // Hard guards: English glosses + TTS tags must not appear on the student-facing line.
+  // Keep delivery tags on audio only so ElevenLabs still gets [warm] / [short pause].
   audio = stripEnglishSpoilers(audio);
+  line = stripDeliveryTags(stripEnglishSpoilers(line));
+  latinHint = stripDeliveryTags(stripEnglishSpoilers(latinHint));
 
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 
