@@ -48,7 +48,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Flight attendant",
     character: "attendant",
     context:
-      "SCENE: airplane cabin on a flight to Georgia. You are the flight attendant. The guest is a beginner tourist practicing a few Georgian words. Keep the exchange short and warm. Offer water or a snack. React kindly to broken tourist Georgian. Goals they should try: greet you, thank you, ask for water or food (pointing/words), answer yes/no. When most goals are met, wind down politely so they can leave.",
+      "SCENE: airplane cabin on a flight to Georgia. You are the flight attendant. The guest is a beginner tourist practicing a few Georgian words. Keep the exchange short and warm. Offer water or a snack. React kindly to broken tourist Georgian — they may say kartuli ar vitsi. Goals they should try: greet you, thank you, ask for water or food (pointing/words), answer yes/no. When most goals are met, wind down politely so they can leave.",
     allowedLatin: [
       "gamarjoba",
       "madloba",
@@ -59,6 +59,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       "tsqali",
       "tsot'a tsqali",
       "sashmeli",
+      "kartuli ar vitsi",
       "erti",
     ],
     goals: [
@@ -120,7 +121,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Receptionist",
     character: "desk",
     context:
-      "SCENE: mountain hotel front desk. Guest couple checking in. Beginner Georgian. Goals: greet, say they have a reservation, say we are two / ori, thank.",
+      "SCENE: mountain hotel front desk. Guest couple checking in. Beginner Georgian. Goals: greet, say they have a reservation, say we are two / ori, thank. Wifi ask is a welcome bonus if they try it.",
     allowedLatin: [
       "gamarjoba",
       "madloba",
@@ -129,6 +130,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       "ori",
       "otaghi",
       "gasaghebi",
+      "wifi",
       "tu sheidzleba",
     ],
     goals: [
@@ -149,12 +151,12 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "cafe_server",
     npcName: "Barista",
     character: "barista",
-    context: "SCENE: café. Guest orders for two. Beginner tourist Georgian. Goals: order drinks, thank, optionally ask bill.",
-    allowedLatin: ["gamarjoba", "madloba", "erti qava", "ori chai", "tsqali", "tu sheidzleba", "angarishi", "gemrielia"],
+    context: "SCENE: café. Guest orders for two. Beginner tourist Georgian. Goals: order drinks, thank; they may point at a mystery item with es ra aris or ask for the bill.",
+    allowedLatin: ["gamarjoba", "madloba", "erti qava", "ori chai", "tsqali", "tu sheidzleba", "es ra aris", "angarishi", "gemrielia"],
     goals: [
       { id: "order", label: "Order drinks", note: "Coffee/tea/water for one or two." },
       { id: "thanks", label: "Thank", note: "madloba." },
-      { id: "bill_light", label: "Bill (optional)", note: "They may ask angarishi." },
+      { id: "bill_light", label: "Ask / point (optional)", note: "They may ask es ra aris or angarishi." },
     ],
     speakFirst: true,
     endLabel: "Leave café",
@@ -188,8 +190,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "shopkeeper",
     npcName: "Shopkeeper",
     character: "shop",
-    context: "SCENE: small shop. Prices, card/cash. Beginner tourist. Goals: ask price, buy something, thank.",
-    allowedLatin: ["gamarjoba", "madloba", "ramdeni ghirs", "tsqali", "suveniri", "karti", "tanxa", "dzviria", "tu sheidzleba"],
+    context: "SCENE: small shop. Prices, card/cash, receipt (cheki). Beginner tourist. Goals: ask price, buy something, thank.",
+    allowedLatin: ["gamarjoba", "madloba", "ramdeni ghirs", "tsqali", "suveniri", "karti", "tanxa", "cheki", "dzviria", "tu sheidzleba"],
     goals: [
       { id: "price", label: "Ask price", note: "ramdeni ghirs?" },
       { id: "buy", label: "Buy", note: "Water or souvenir + pay word." },
@@ -203,16 +205,16 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     day: 8,
     place: "taxi",
     title: "Toward Gudauri",
-    framing: "Tell the driver Gudauri. Chat about cold/warm/good if it comes up.",
+    framing: "Tell the driver Gudauri. Chat about cold/snow/good if it comes up.",
     role: "taxi_driver",
     npcName: "Driver",
     character: "driver",
-    context: "SCENE: taxi toward Gudauri. Destination + stop here. Soft weather chat (tsivi/tskheli/kargi).",
-    allowedLatin: ["gamarjoba", "gudauri", "gaacheret", "aq", "tsivi", "tskheli", "kargi", "madloba", "ramdeni khania"],
+    context: "SCENE: taxi toward Gudauri. Destination + stop here. Soft weather chat (tsivi/tovli/tskheli/kargi).",
+    allowedLatin: ["gamarjoba", "gudauri", "gaacheret", "aq", "tsivi", "tovli", "tskheli", "kargi", "madloba", "ramdeni khania"],
     goals: [
       { id: "destination", label: "Say Gudauri", note: "Destination clear." },
       { id: "stop", label: "Stop here", note: "gaacheret / aq." },
-      { id: "weather_soft", label: "Cold/warm/good", note: "Optional soft weather word." },
+      { id: "weather_soft", label: "Cold/snow/good", note: "Optional soft weather word (tsivi / tovli / kargi)." },
     ],
     speakFirst: true,
     endLabel: "Arrive",
@@ -301,8 +303,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "waiter",
     npcName: "Waiter",
     character: "waiter",
-    context: "SCENE: village restaurant. Khachapuri/khinkali/beer, delicious, bill.",
-    allowedLatin: ["gamarjoba", "khachapuri", "khinkali", "ludi", "gemrielia", "angarishi", "madloba", "tu sheidzleba"],
+    context: "SCENE: village restaurant. Khachapuri/khinkali/beer or wine, vegetarian OK, delicious, bill.",
+    allowedLatin: ["gamarjoba", "khachapuri", "khinkali", "ludi", "ghvino", "vegetariani", "gemrielia", "angarishi", "madloba", "tu sheidzleba"],
     goals: [
       { id: "order_local", label: "Order local", note: "Food/drink order." },
       { id: "bill", label: "Bill", note: "angarishi." },
