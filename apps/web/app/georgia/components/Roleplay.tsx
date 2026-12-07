@@ -138,6 +138,29 @@ export function Roleplay({
     }
   }
 
+  function fallbackHelp(): GeorgiaHelpResponse {
+    return {
+      diagnosis: "Could not reach help right now.",
+      advice: "Try a short hello or thank-you from today's words — soft hint only.",
+      phrasesToTry: scene.allowedLatin.slice(0, 2).map((latin) => ({ latin, en: "from today's list" })),
+    };
+  }
+
+  function normalizeHelp(raw: Partial<GeorgiaHelpResponse> | null): GeorgiaHelpResponse {
+    const phrases = Array.isArray(raw?.phrasesToTry)
+      ? raw!.phrasesToTry!.filter(
+          (p): p is { latin: string; en: string; ka?: string } =>
+            Boolean(p && typeof p.latin === "string" && typeof p.en === "string"),
+        )
+      : [];
+    return {
+      diagnosis: typeof raw?.diagnosis === "string" && raw.diagnosis.trim() ? raw.diagnosis : fallbackHelp().diagnosis,
+      advice: typeof raw?.advice === "string" && raw.advice.trim() ? raw.advice : fallbackHelp().advice,
+      phrasesToTry: phrases.length ? phrases : fallbackHelp().phrasesToTry,
+      npcPromptInjection: typeof raw?.npcPromptInjection === "string" ? raw.npcPromptInjection : undefined,
+    };
+  }
+
   async function askHelp() {
     setHelpOpen(true);
     const nextCount = helpCount + 1;
@@ -154,16 +177,14 @@ export function Roleplay({
           goalsMissing: scene.goals.filter((g) => !goalsDone.includes(g.id)).map((g) => g.id),
         }),
       });
-      const data = (await response.json()) as GeorgiaHelpResponse;
-      setHelp(data);
-      if (data.npcPromptInjection) setHelpDirective(data.npcPromptInjection);
+      const data = (await response.json().catch(() => null)) as Partial<GeorgiaHelpResponse> | null;
+      // API may return offline soft-help (with phrasesToTry) even on 5xx — always normalize.
+      const helpPayload = normalizeHelp(data);
+      setHelp(helpPayload);
+      if (helpPayload.npcPromptInjection) setHelpDirective(helpPayload.npcPromptInjection);
       setDifficulty("gentle");
     } catch {
-      setHelp({
-        diagnosis: "Could not reach help.",
-        advice: "Try a short hello or thank-you from today's words.",
-        phrasesToTry: scene.allowedLatin.slice(0, 2).map((latin) => ({ latin, en: "from today's list" })),
-      });
+      setHelp(fallbackHelp());
     }
   }
 
@@ -200,13 +221,16 @@ export function Roleplay({
 
       <div className="mt-4 max-h-[46vh] space-y-3 overflow-y-auto rounded-xl border border-[#1c2a24]/10 bg-[#f4faf6] p-3">
         {history.length === 0 && busy ? <p className="text-[14px] text-[#5a7368]">They&apos;re coming over…</p> : null}
+        {history.length === 0 && !busy ? (
+          <p className="text-[14px] text-[#5a7368]">Type a line below when you&apos;re ready — broken tourist Georgian is fine.</p>
+        ) : null}
         {history.map((turn, i) => (
           <div key={`${turn.who}-${i}`} className={turn.who === "you" ? "text-right" : "text-left"}>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5a7368]">
               {turn.who === "you" ? "You" : scene.npcName}
             </p>
-            <p className="mt-0.5 inline-block rounded-xl bg-white px-3 py-2 text-[15px] text-[#1c2a24] shadow-sm">
-              {turn.text}
+            <p className="mt-0.5 inline-block max-w-full rounded-xl bg-white px-3 py-2 text-left text-[15px] text-[#1c2a24] shadow-sm">
+              {turn.text.trim() || "(…)"}
             </p>
             {turn.who === "them" && turn.latinHint ? (
               <p className="mt-1 font-mono text-[12px] text-[#3d6b5a]">{turn.latinHint}</p>
@@ -302,9 +326,9 @@ export function Roleplay({
           </div>
           <p className="mt-2 text-[14px] text-[#31443b]">{help.diagnosis}</p>
           <p className="mt-2 text-[14px] text-[#1c2a24]">{help.advice}</p>
-          {help.phrasesToTry.length ? (
+          {(help.phrasesToTry ?? []).length ? (
             <ul className="mt-3 space-y-2">
-              {help.phrasesToTry.map((p) => (
+              {(help.phrasesToTry ?? []).map((p) => (
                 <li key={p.latin} className="rounded-lg bg-[#f4faf6] px-3 py-2 text-[14px]">
                   <span className="font-mono font-semibold">{p.latin}</span>
                   <span className="text-[#5a7368]"> — {p.en}</span>

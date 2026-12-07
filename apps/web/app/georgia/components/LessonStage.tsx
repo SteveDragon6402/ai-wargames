@@ -13,7 +13,7 @@ export function LessonStage({ lesson, onDone }: { lesson: GeorgiaLesson; onDone:
   const [phase, setPhase] = useState<"words" | "drills">("words");
   const [drillIndex, setDrillIndex] = useState(0);
   const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<null | "yes" | "almost" | "no">(null);
+  const [verdict, setVerdict] = useState<null | "yes" | "almost" | "retry" | "no">(null);
   const [showSoftHint, setShowSoftHint] = useState(false);
   const [misses, setMisses] = useState(0);
 
@@ -28,6 +28,7 @@ export function LessonStage({ lesson, onDone }: { lesson: GeorgiaLesson; onDone:
   }, [lesson.examples]);
 
   const drill = lesson.drills[drillIndex];
+  /** Lock only after a correct answer or a second miss that reveals the line. */
   const locked = verdict === "yes" || verdict === "no";
 
   function checkDrill() {
@@ -43,8 +44,13 @@ export function LessonStage({ lesson, onDone }: { lesson: GeorgiaLesson; onDone:
     }
     const next = misses + 1;
     setMisses(next);
-    if (georgiaAnswerIsAlmost(typed, { latin: drill.expectLatin, acceptLatin: drill.acceptLatin }) && next < 2) {
+    if (georgiaAnswerIsAlmost(typed, { latin: drill.expectLatin, acceptLatin: drill.acceptLatin })) {
       setVerdict("almost");
+      return;
+    }
+    // First miss: restate meaning, keep the box open so they can retry.
+    if (next < 2) {
+      setVerdict("retry");
       return;
     }
     setVerdict("no");
@@ -144,7 +150,7 @@ export function LessonStage({ lesson, onDone }: { lesson: GeorgiaLesson; onDone:
           aria-label="Type your line"
           onChange={(event) => {
             setTyped(event.target.value);
-            if (verdict === "almost") setVerdict(null);
+            if (verdict === "almost" || verdict === "retry") setVerdict(null);
           }}
         />
         <div className="flex flex-wrap gap-2">
@@ -172,6 +178,11 @@ export function LessonStage({ lesson, onDone }: { lesson: GeorgiaLesson; onDone:
         </p>
       ) : null}
       {verdict === "almost" ? <p className="mt-4 text-[16px] text-amber-900">Almost — one letter is off. Try again.</p> : null}
+      {verdict === "retry" ? (
+        <p className="mt-4 text-[16px] text-amber-950">
+          {drill.meaningEn} Soft hint if you need it — try again without the full answer.
+        </p>
+      ) : null}
       {verdict === "no" ? (
         <p className="mt-4 text-[16px] text-[#1c2a24]">
           {drill.meaningEn} The line is <strong className="font-mono">{drill.expectLatin}</strong>

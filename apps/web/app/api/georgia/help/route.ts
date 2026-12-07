@@ -41,10 +41,21 @@ const TOOL: Anthropic.Tool = {
   },
 };
 
-export async function POST(req: NextRequest) {
-  const client = anthropicClient();
-  if ("error" in client) return NextResponse.json({ error: client.error }, { status: 500 });
+function offlineHelp(allowedLatin: string[] = []): GeorgiaHelpResponse {
+  const phrases = allowedLatin.slice(0, 2).map((latin) => ({ latin, en: "from today's list" }));
+  return {
+    diagnosis: "Help is offline for a moment.",
+    advice: "Try a short hello or thank-you from today's words — soft hint only.",
+    phrasesToTry: phrases.length
+      ? phrases
+      : [
+          { latin: "gamarjoba", en: "hello" },
+          { latin: "madloba", en: "thank you" },
+        ],
+  };
+}
 
+export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as {
     sceneId?: string;
     history?: { who?: string; text?: string }[];
@@ -55,6 +66,14 @@ export async function POST(req: NextRequest) {
   } | null;
 
   const scene = typeof body?.sceneId === "string" ? sceneById(body.sceneId) : undefined;
+  const fallbackAllowed = Array.isArray(body?.allowedLatin)
+    ? body!.allowedLatin!.filter((s): s is string => typeof s === "string").slice(0, 20)
+    : scene?.allowedLatin ?? [];
+
+  const client = anthropicClient();
+  if ("error" in client) {
+    return NextResponse.json({ ...offlineHelp(fallbackAllowed), error: client.error }, { status: 500 });
+  }
   const helpCount = typeof body?.helpCount === "number" && body.helpCount > 0 ? Math.min(6, body.helpCount) : 1;
   const history = (Array.isArray(body?.history) ? body.history : [])
     .filter((t) => (t?.who === "you" || t?.who === "them") && typeof t.text === "string")
@@ -88,7 +107,9 @@ Inject a short npcPromptInjection so the NPC helps without spoiling.`,
       },
     ],
   });
-  if ("error" in response) return NextResponse.json({ error: response.error }, { status: 502 });
+  if ("error" in response) {
+    return NextResponse.json({ ...offlineHelp(fallbackAllowed), error: response.error }, { status: 502 });
+  }
 
   const input = (toolUses(response)[0]?.input ?? {}) as {
     diagnosis?: unknown;
@@ -110,10 +131,11 @@ Inject a short npcPromptInjection so the NPC helps without spoiling.`,
     if (phrasesToTry.length >= 3) break;
   }
 
+  const fallback = offlineHelp(fallbackAllowed);
   const result: GeorgiaHelpResponse = {
-    diagnosis: typeof input.diagnosis === "string" ? input.diagnosis.trim().slice(0, 400) : "You're mid-conversation.",
-    advice: typeof input.advice === "string" ? input.advice.trim().slice(0, 500) : "Try a short hello or thank-you in latin.",
-    phrasesToTry,
+    diagnosis: typeof input.diagnosis === "string" ? input.diagnosis.trim().slice(0, 400) : fallback.diagnosis,
+    advice: typeof input.advice === "string" ? input.advice.trim().slice(0, 500) : fallback.advice,
+    phrasesToTry: phrasesToTry.length ? phrasesToTry : fallback.phrasesToTry,
     npcPromptInjection:
       typeof input.npcPromptInjection === "string" ? input.npcPromptInjection.trim().slice(0, 400) : undefined,
   };
