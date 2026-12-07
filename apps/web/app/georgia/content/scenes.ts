@@ -155,6 +155,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       "otaghi",
       "gasaghebi",
       "wifi",
+      "sauzme",
       "tu sheidzleba",
     ],
     goals: [
@@ -221,7 +222,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "desk",
     context:
       "SCENE: hotel desk misunderstanding. Speak mostly Georgian, a little fast at first. Guest should ask if you speak English, ask slowly, or ask to repeat/write. Be kind when they repair.",
-    allowedLatin: ["gamarjoba", "inglisuri itsit", "nela", "gaimeoret", "gadatseret", "ar vitsi", "madloba", "ukatsravad"],
+    allowedLatin: ["gamarjoba", "inglisuri itsit", "nela", "gaimeoret", "gadatseret", "ar vitsi", "ar mesmis", "madloba", "ukatsravad"],
     goals: [
       {
         id: "english",
@@ -242,8 +243,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         label: "Survive the mix-up",
         note: "They get enough to continue.",
         optional: true,
-        cueLatin: ["ar vitsi", "madloba", "ukatsravad"],
-        vocabId: "ar_vitsi",
+        cueLatin: ["ar vitsi", "ar mesmis", "madloba", "ukatsravad"],
+        vocabId: "ar_mesmis",
       },
     ],
     speakFirst: true,
@@ -310,13 +311,13 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Local",
     character: "desk",
     context: "SCENE: asking directions in a mountain village. sad aris…, martskhali/marjvena/pirdapir, bilieti.",
-    allowedLatin: ["gamarjoba", "madloba", "sad aris", "kafe", "magazia", "martskhali", "marjvena", "pirdapir", "bilieti", "tu sheidzleba"],
+    allowedLatin: ["gamarjoba", "madloba", "sad aris", "kafe", "magazia", "tualeti", "sad aris tualeti", "martskhali", "marjvena", "pirdapir", "bilieti", "tu sheidzleba"],
     goals: [
       {
         id: "where",
         label: "Ask where",
         note: "sad aris…",
-        cueLatin: ["sad aris", "sad aris kafe", "sad aris magazia"],
+        cueLatin: ["sad aris", "sad aris kafe", "sad aris magazia", "sad aris tualeti", "tualeti"],
         vocabId: "sad_aris",
       },
       {

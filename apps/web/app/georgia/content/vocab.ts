@@ -60,6 +60,7 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "otaghi", ka: "ოთახი", latin: "otaghi", en: "room", domain: "hotel_stay", day: 4, core: true }),
   v({ id: "gasaghebi", ka: "გასაღები", latin: "gasaghebi", en: "key", domain: "hotel_stay", day: 4, core: true, acceptLatin: ["gasaghebebi"] }),
   v({ id: "wifi", ka: "ვაი-ფაი", latin: "wifi", en: "wifi", domain: "hotel_stay", day: 4, core: true, acceptLatin: ["wi fi", "wi-fi", "interneti"] }),
+  v({ id: "sauzme", ka: "საუზმე", latin: "sauzme", en: "breakfast", domain: "hotel_stay", day: 4, core: false }),
 
   // Day 5 — café
   v({ id: "ori_chai", ka: "ორი ჩაი", latin: "ori chai", en: "two teas", domain: "food_drink", day: 5, core: true }),
@@ -74,6 +75,7 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "gaimeoret", ka: "გაიმეორეთ", latin: "gaimeoret", en: "say it again / repeat", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["gaimeore"] }),
   v({ id: "gadatseret", ka: "გადაწერეთ", latin: "gadatseret", en: "write it down please", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["gadatseret tu sheidzleba"] }),
   v({ id: "ar_vitsi", ka: "არ ვიცი", latin: "ar vitsi", en: "I don't know", domain: "greetings_politeness", day: 6, core: true }),
+  v({ id: "ar_mesmis", ka: "არ მესმის", latin: "ar mesmis", en: "I don't understand", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["ar mesmis?"] }),
   v({ id: "inglisuri", ka: "ინგლისური", latin: "inglisuri", en: "English", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["inglisuri itsit"] }),
 
   // Day 7 — shop
@@ -99,7 +101,8 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "marjvena", ka: "მარჯვნივ", latin: "marjvena", en: "right", domain: "taxi_directions", day: 9, core: true }),
   v({ id: "pirdapir", ka: "პირდაპირ", latin: "pirdapir", en: "straight", domain: "taxi_directions", day: 9, core: true, acceptLatin: ["p'irdap'ir"] }),
   v({ id: "bilieti", ka: "ბილეთი", latin: "bilieti", en: "ticket", domain: "taxi_directions", day: 9, core: true, acceptLatin: ["biliet'i"] }),
-  v({ id: "marshrutka", ka: "მარშრუტკა", latin: "marshrutka", en: "marshrutka / minibus", domain: "taxi_directions", day: 9, core: true }),
+  v({ id: "marshrutka", ka: "მარშრუტკა", latin: "marshrutka", en: "marshrutka / minibus", domain: "taxi_directions", day: 9, core: false }),
+  v({ id: "tualeti", ka: "ტუალეტი", latin: "tualeti", en: "toilet / WC", domain: "taxi_directions", day: 9, core: true, acceptLatin: ["sad aris tualeti", "tualeti?"] }),
 
   // Day 10 — rental
   v({ id: "dagireba", ka: "დაქირავება", latin: "dagireba", en: "rental / to rent", domain: "ski_mountain", day: 10, core: true, acceptLatin: ["dakireba"] }),

@@ -161,6 +161,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
       { usage: "Room", ka: "ოთახი", latin: "otaghi", en: "room" },
       { usage: "Room", ka: "გასაღები", latin: "gasaghebi", en: "key" },
       { usage: "Wifi", ka: "ვაი-ფაი", latin: "wifi", en: "wifi" },
+      { usage: "Meals", ka: "საუზმე", latin: "sauzme", en: "breakfast" },
       { usage: "Close", ka: "მადლობა", latin: "madloba", en: "thank you" },
     ],
     drills: [
@@ -218,13 +219,14 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "repair_english",
     day: 6,
     title: "Can't speak Georgian?",
-    teach: "Ask for English, slowly, again, or write it. Ar vitsi = I don't know.",
+    teach: "Ask for English, slowly, again, or write it. Ar vitsi = I don't know. Ar mesmis = I don't understand.",
     examples: [
       { usage: "Repair", ka: "ინგლისური იცით?", latin: "inglisuri itsit", en: "do you speak English?" },
       { usage: "Repair", ka: "ნელა", latin: "nela", en: "slowly" },
       { usage: "Repair", ka: "გაიმეორეთ", latin: "gaimeoret", en: "say it again" },
       { usage: "Repair", ka: "გადაწერეთ", latin: "gadatseret", en: "write it down" },
       { usage: "Repair", ka: "არ ვიცი", latin: "ar vitsi", en: "I don't know" },
+      { usage: "Repair", ka: "არ მესმის", latin: "ar mesmis", en: "I don't understand" },
     ],
     drills: [
       {
@@ -311,9 +313,10 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "directions",
     day: 9,
     title: "Left, right, where?",
-    teach: "Sad aris + place. Left, right, straight. Ticket word for later.",
+    teach: "Sad aris + place (café, toilet). Left, right, straight. Ticket word for later.",
     examples: [
       { usage: "Ask", ka: "სად არის", latin: "sad aris", en: "where is" },
+      { usage: "Ask", ka: "სად არის ტუალეტი?", latin: "sad aris tualeti", en: "where is the toilet?" },
       { usage: "Turn", ka: "მარცხნივ", latin: "martskhali", en: "left" },
       { usage: "Turn", ka: "მარჯვნივ", latin: "marjvena", en: "right" },
       { usage: "Turn", ka: "პირდაპირ", latin: "pirdapir", en: "straight" },
@@ -432,10 +435,11 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "village_dinner",
     day: 13,
     title: "Local dinner",
-    teach: "Khachapuri, khinkali, beer or wine, delicious, bill.",
+    teach: "Khachapuri, khinkali, beer or wine, vegetarian, delicious, bill.",
     examples: [
       { usage: "Food", ka: "ხაჭაპური", latin: "khachapuri", en: "khachapuri" },
       { usage: "Food", ka: "ხინკალი", latin: "khinkali", en: "khinkali" },
+      { usage: "Diet", ka: "ვეგეტარიანი", latin: "vegetariani", en: "vegetarian" },
       { usage: "Drink", ka: "ლუდი", latin: "ludi", en: "beer" },
       { usage: "Drink", ka: "ღვინო", latin: "ghvino", en: "wine" },
       { usage: "React", ka: "გემრიელია", latin: "gemrielia", en: "delicious" },
