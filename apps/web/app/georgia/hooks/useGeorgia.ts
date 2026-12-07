@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { emptyGeorgiaSave, parseGeorgiaSave, type GeorgiaSave, GEORGIA_SAVE_KEY } from "../lib/save";
+import { emptyGeorgiaSave, parseGeorgiaSave, type GeorgiaPlaceId, type GeorgiaSave, GEORGIA_SAVE_KEY } from "../lib/save";
 import { getGeorgiaDayPlan } from "../content/plan";
 import { vocabForDay } from "../content/vocab";
+import { scenarioById } from "../content/scenarios";
 
 async function persist(save: GeorgiaSave, event?: string, details?: Record<string, unknown>) {
   try {
@@ -38,13 +39,12 @@ export function useGeorgia() {
           if (parsed) next = parsed;
         }
       } catch {
-        // fall through to local
+        // fall through
       }
       try {
         const raw = localStorage.getItem(GEORGIA_SAVE_KEY);
         if (raw) {
           const parsed = parseGeorgiaSave(JSON.parse(raw));
-          // Prefer the newer of server vs local by day progress.
           if (parsed && parsed.day >= next.day) next = parsed;
         }
       } catch {
@@ -60,27 +60,40 @@ export function useGeorgia() {
     };
   }, []);
 
-  const completeDay1 = useCallback(
-    async (payload: {
-      scenariosDone: string[];
-      lessonsDone: string[];
-      readingsDone: string[];
-      gaps: { id: string; note: string }[];
-      drill: { ka: string; latin: string; en: string }[];
-    }) => {
-      const plan = getGeorgiaDayPlan(1);
-      const phrases = vocabForDay(1).map((item) => ({
+  /** Next playable day: 1..14. After finishing 14, stays on 14 for replay. */
+  const currentDay = Math.min(14, Math.max(1, save.day + 1 > 14 ? 14 : save.day + 1));
+
+  const completeDay = useCallback(
+    async (
+      day: number,
+      payload: {
+        scenariosDone: string[];
+        lessonsDone: string[];
+        readingsDone: string[];
+        gaps: { id: string; note: string }[];
+        drill: { ka: string; latin: string; en: string }[];
+      },
+    ) => {
+      const plan = getGeorgiaDayPlan(day);
+      const phrases = vocabForDay(day).map((item) => ({
         id: item.id,
         ka: item.ka,
         latin: item.latin,
         en: item.en,
-        day: 1,
-        source: "day1",
+        day,
+        source: `day${day}`,
       }));
+
+      const visitBump: Partial<Record<GeorgiaPlaceId, number>> = {};
+      for (const id of payload.scenariosDone) {
+        const place = scenarioById(id)?.place;
+        if (place) visitBump[place] = (save.visits[place] ?? 0) + 1;
+      }
+
       const next: GeorgiaSave = {
         ...save,
-        day: Math.max(save.day, 1),
-        phrases: [...save.phrases.filter((p) => p.day !== 1), ...phrases].slice(0, 200),
+        day: Math.max(save.day, day),
+        phrases: [...save.phrases.filter((p) => p.day !== day), ...phrases].slice(0, 200),
         lessonsDone: Array.from(new Set([...save.lessonsDone, ...payload.lessonsDone])),
         scenariosDone: Array.from(new Set([...save.scenariosDone, ...payload.scenariosDone])),
         readingsDone: Array.from(new Set([...save.readingsDone, ...payload.readingsDone])),
@@ -89,21 +102,16 @@ export function useGeorgia() {
         unlocked: Array.from(new Set([...save.unlocked, ...plan.unlockedPlaces])),
         mastered: Array.from(
           new Set([
-            ...save.mastered,
-            ...vocabForDay(1)
+            ...save.mastered.filter((id) => !payload.gaps.some((g) => g.id === id || g.id.includes(id))),
+            ...vocabForDay(day)
               .map((v) => v.id)
               .filter((id) => !payload.gaps.some((g) => g.id === id || g.id.includes(id))),
           ]),
-        ).slice(0, 64),
-        visits: {
-          ...save.visits,
-          airport: (save.visits.airport ?? 0) + 1,
-          taxi: (save.visits.taxi ?? 0) + 1,
-          hotel: (save.visits.hotel ?? 0) + 1,
-        },
+        ).slice(0, 96),
+        visits: { ...save.visits, ...visitBump },
       };
       setSave(next);
-      await persist(next, "georgia_day1_complete", { day: 1 });
+      await persist(next, `georgia_day${day}_complete`, { day });
       return next;
     },
     [save],
@@ -118,9 +126,9 @@ export function useGeorgia() {
   return {
     loaded,
     save,
-    /** Finished mornings — Day 1 complete ⇒ streak at least 1. */
-    streak: Math.max(1, save.day),
-    completeDay1,
+    currentDay,
+    streak: Math.max(save.day, save.day >= 1 ? save.day : 0),
+    completeDay,
     resetLocal,
   };
 }

@@ -32,13 +32,20 @@ function playYes() {
 export function GeorgiaPractice({
   day,
   extra,
+  gapIds,
+  masteredIds,
   onDone,
 }: {
   day: number;
   extra: { ka: string; latin: string; en: string; id?: string }[];
+  gapIds?: string[];
+  masteredIds?: string[];
   onDone: () => void;
 }) {
-  const cards = useMemo(() => buildGeorgiaPracticeDeck(day, extra), [day, extra]);
+  const cards = useMemo(
+    () => buildGeorgiaPracticeDeck(day, extra, { gapIds, masteredIds }),
+    [day, extra, gapIds, masteredIds],
+  );
   const [index, setIndex] = useState(0);
   const [taught, setTaught] = useState(false);
   const [typed, setTyped] = useState("");

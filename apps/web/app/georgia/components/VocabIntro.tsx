@@ -6,9 +6,11 @@ import type { GeorgiaVocabItem } from "../content/vocab";
 export function VocabIntro({
   items,
   onDone,
+  doneLabel = "Try the scenes →",
 }: {
   items: GeorgiaVocabItem[];
   onDone: () => void;
+  doneLabel?: string;
 }) {
   const [index, setIndex] = useState(0);
   const item = items[index];
@@ -47,7 +49,7 @@ export function VocabIntro({
           else setIndex((n) => n + 1);
         }}
       >
-        {last ? "Try the flight →" : "Next word"}
+        {last ? doneLabel : "Next word"}
       </button>
     </section>
   );

@@ -1,4 +1,4 @@
-import { vocabForDay, type GeorgiaVocabItem } from "../content/vocab";
+import { vocabBeforeDay, vocabForDay, type GeorgiaVocabItem } from "../content/vocab";
 
 export interface GeorgiaPracticeCard {
   id: string;
@@ -6,20 +6,21 @@ export interface GeorgiaPracticeCard {
   latin: string;
   en: string;
   acceptLatin?: string[];
-  /** "from" shows Georgian (ka+latin) and asks for English. "to" shows English and asks for latin. */
   direction: "from" | "to";
   fresh: boolean;
   exampleLatin?: string;
   exampleEn?: string;
+  srs?: boolean;
 }
 
 /**
- * Warm up with recognition (ka → English), then production (English → latin).
- * Missed scenario lines in `extra` are always production drills.
+ * Misses first (production), then SRS from prior days, then today warmup/production.
+ * Cap ~12 cards so the 30-min budget holds.
  */
 export function buildGeorgiaPracticeDeck(
   day: number,
   extra: readonly { ka: string; latin: string; en: string; id?: string }[],
+  opts?: { gapIds?: string[]; masteredIds?: string[] },
 ): GeorgiaPracticeCard[] {
   const seen = new Set<string>();
   const take = (latin: string) => {
@@ -30,15 +31,20 @@ export function buildGeorgiaPracticeDeck(
   };
 
   const cards: GeorgiaPracticeCard[] = [];
-  const push = (item: {
-    id: string;
-    ka: string;
-    latin: string;
-    en: string;
-    acceptLatin?: string[];
-    exampleLatin?: string;
-    exampleEn?: string;
-  }, direction: "from" | "to", fresh: boolean) => {
+  const push = (
+    item: {
+      id: string;
+      ka: string;
+      latin: string;
+      en: string;
+      acceptLatin?: string[];
+      exampleLatin?: string;
+      exampleEn?: string;
+    },
+    direction: "from" | "to",
+    fresh: boolean,
+    srs = false,
+  ) => {
     if (!take(item.latin)) return;
     cards.push({
       id: item.id,
@@ -50,29 +56,43 @@ export function buildGeorgiaPracticeDeck(
       fresh,
       exampleLatin: item.exampleLatin,
       exampleEn: item.exampleEn,
+      srs,
     });
   };
 
   for (const miss of extra) {
     push(
-      {
-        id: miss.id ?? miss.latin,
-        ka: miss.ka,
-        latin: miss.latin,
-        en: miss.en,
-      },
+      { id: miss.id ?? miss.latin, ka: miss.ka, latin: miss.latin, en: miss.en },
       "to",
       false,
     );
   }
 
+  // SRS: prior-day cores, prefer gap ids, then not-yet-mastered, then a rotating slice.
+  const prior = vocabBeforeDay(day);
+  const gapSet = new Set(opts?.gapIds ?? []);
+  const mastered = new Set(opts?.masteredIds ?? []);
+  const due = [
+    ...prior.filter((item) => gapSet.has(item.id) || [...gapSet].some((g) => g.includes(item.id))),
+    ...prior.filter((item) => !mastered.has(item.id)),
+    ...prior,
+  ];
+  const srsCap = day >= 14 ? 8 : day >= 7 ? 5 : 3;
+  let srsCount = 0;
+  for (const item of due) {
+    if (srsCount >= srsCap) break;
+    const before = cards.length;
+    push(asCard(item), srsCount % 2 === 0 ? "from" : "to", false, true);
+    if (cards.length > before) srsCount += 1;
+  }
+
   const dayVocab = vocabForDay(day).filter((item) => item.core);
-  const warmup = dayVocab.slice(0, Math.min(4, dayVocab.length));
+  const warmup = dayVocab.slice(0, Math.min(3, dayVocab.length));
   const later = dayVocab.slice(warmup.length);
 
   for (const item of warmup) push(asCard(item), "from", false);
   for (const item of later) push(asCard(item), "to", true);
-  // Ensure at least one fresh production card on day 1.
+
   if (!cards.some((c) => c.fresh) && dayVocab[0]) {
     const first = dayVocab[0];
     cards.push({
@@ -88,7 +108,7 @@ export function buildGeorgiaPracticeDeck(
     });
   }
 
-  return cards.slice(0, 10);
+  return cards.slice(0, day >= 14 ? 15 : 12);
 }
 
 function asCard(item: GeorgiaVocabItem) {

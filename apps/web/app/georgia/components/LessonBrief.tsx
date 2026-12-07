@@ -25,7 +25,7 @@ export function LessonBrief({ lesson, onDone }: { lesson: GeorgiaLesson; onDone:
         className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-3.5 text-[16px] font-bold text-[#eef6f1]"
         onClick={onDone}
       >
-        Learn today’s words →
+        Learn today&apos;s words →
       </button>
     </section>
   );

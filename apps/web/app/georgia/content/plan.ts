@@ -1,6 +1,5 @@
 import type { GeorgiaPlaceId } from "../lib/save";
 
-/** 14-day tourist curriculum templates. Content bodies land in later PRs. */
 export interface GeorgiaDayPlan {
   day: number;
   week: 1 | 2;
@@ -11,10 +10,6 @@ export interface GeorgiaDayPlan {
   unlockedPlaces: GeorgiaPlaceId[];
   focusNote: string;
 }
-
-const BASE: Omit<GeorgiaDayPlan, "day" | "week" | "title" | "lessonId" | "scenarioIds" | "readingId" | "focusNote">[] = [];
-
-void BASE;
 
 export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
   {
@@ -31,21 +26,21 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     day: 2,
     week: 1,
     title: "Hotel morning",
-    lessonId: "reservation",
-    scenarioIds: ["hotel_wifi_breakfast"],
+    lessonId: "wifi_breakfast",
+    scenarioIds: ["hotel_wifi", "breakfast"],
     readingId: "hotel_welcome",
     unlockedPlaces: ["airport", "taxi", "hotel"],
-    focusNote: "Reservation phrases recycle; wifi and breakfast.",
+    focusNote: "Wifi code and breakfast for two.",
   },
   {
     day: 3,
     week: 1,
-    title: "Room & breakfast",
+    title: "Where is…?",
     lessonId: "where_is",
-    scenarioIds: ["hotel_wifi", "breakfast"],
+    scenarioIds: ["where_is_hotel", "where_is_cafe"],
     readingId: "breakfast_board",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe"],
-    focusNote: "Where is…? Breakfast and wifi.",
+    focusNote: "Ask where the bathroom, café, and shop are.",
   },
   {
     day: 4,
@@ -95,7 +90,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     scenarioIds: ["taxi_transfer"],
     readingId: "transfer_voucher",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant"],
-    focusNote: "Destination and stop here.",
+    focusNote: "Gudauri destination and stop here.",
   },
   {
     day: 9,
@@ -145,7 +140,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     scenarioIds: ["dinner_again", "forgotten_item"],
     readingId: "village_flyer",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Reuse week-two patterns under noise.",
+    focusNote: "Reuse patterns under noise.",
   },
   {
     day: 14,
@@ -155,7 +150,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     scenarioIds: ["checkout_taxi_cafe"],
     readingId: "postcard",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Checkout help, taxi, café — full review.",
+    focusNote: "Checkout, taxi, café — full review.",
   },
 ];
 
