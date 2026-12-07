@@ -9,7 +9,16 @@ import { hear } from "../lib/voice";
  * Short lesson: vocab on separate lines by usage, Listen on every item,
  * then brief “what would you say?” drills with soft hints (not full answers).
  */
-export function LessonStage({ lesson, onDone }: { lesson: GeorgiaLesson; onDone: () => void }) {
+export function LessonStage({
+  lesson,
+  sceneAim,
+  onDone,
+}: {
+  lesson: GeorgiaLesson;
+  /** One-line bridge into the day's conversation. */
+  sceneAim?: string;
+  onDone: () => void;
+}) {
   const [phase, setPhase] = useState<"words" | "drills">("words");
   const [drillIndex, setDrillIndex] = useState(0);
   const [typed, setTyped] = useState("");
@@ -105,6 +114,11 @@ export function LessonStage({ lesson, onDone }: { lesson: GeorgiaLesson; onDone:
         </div>
 
         <p className="mt-4 text-[13px] text-[#5a7368]">Type latin in the conversation. Mkhedruli is for recognition and Listen.</p>
+        {sceneAim ? (
+          <p className="mt-3 rounded-xl bg-[#e8efe9] px-3 py-2 text-[14px] text-[#31443b]">
+            In the conversation, try to… {sceneAim}
+          </p>
+        ) : null}
         <button
           type="button"
           className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-3.5 text-[16px] font-bold text-[#eef6f1]"

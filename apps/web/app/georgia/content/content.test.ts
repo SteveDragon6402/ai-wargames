@@ -80,3 +80,13 @@ test("lesson soft hints never spell the full expectLatin answer", () => {
   }
   assert.deepEqual(leaks, [], `soft hint leaks answer: ${leaks.join(", ")}`);
 });
+
+test("every scene goal has cueLatin for client-side credit", () => {
+  const missing: string[] = [];
+  for (const scene of GEORGIA_SCENES) {
+    for (const goal of scene.goals) {
+      if (!goal.cueLatin?.length) missing.push(`${scene.id}:${goal.id}`);
+    }
+  }
+  assert.deepEqual(missing, [], `goals missing cueLatin: ${missing.join(", ")}`);
+});

@@ -4,6 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import type { GeorgiaHelpResponse } from "@/app/api/georgia/help/route";
 import type { GeorgiaScene } from "../content/scenes";
 import { glossEnForLatin } from "../content/vocab";
+import {
+  detectGoalsFromLatin,
+  goalProgressLabel,
+  goalsMissingForHelp,
+  mergeGoalIds,
+  missForUnmetGoal,
+  requiredGoals,
+} from "../lib/goals";
 import { hear, stopHearing, talkGeorgia, type GeorgiaTalkTurn } from "../lib/voice";
 
 export interface RoleplayMiss {
@@ -55,7 +63,8 @@ export function Roleplay({
 
   function bumpDifficulty(nextGoals: string[], guestSaid: string) {
     setTurnCount((n) => n + 1);
-    const ratio = nextGoals.length / Math.max(1, scene.goals.length);
+    const required = requiredGoals(scene.goals);
+    const ratio = required.filter((g) => nextGoals.includes(g.id)).length / Math.max(1, required.length);
     if (ratio >= 0.75 && turnCount >= 2) setDifficulty("stretch");
     else if (guestSaid.trim().length < 3 || helpCount >= 2) setDifficulty("gentle");
     else setDifficulty("steady");
@@ -96,6 +105,10 @@ export function Roleplay({
     const nextHistory: GeorgiaTalkTurn[] = [...history, { who: "you", text: said }];
     setHistory(nextHistory);
 
+    // Credit goals from typed latin immediately so chips update even if talk fails.
+    const localGoals = mergeGoalIds(goalsDone, detectGoalsFromLatin(said, scene.goals, goalsDone));
+    setGoalsDone(localGoals);
+
     const reply = await talkGeorgia({
       sceneId: scene.id,
       role: scene.role,
@@ -105,7 +118,7 @@ export function Roleplay({
       context: scene.context,
       knownLatin,
       helpDirective: helpDirective || undefined,
-      goalsDone,
+      goalsDone: localGoals,
       difficulty,
     });
     if (!alive.current) return;
@@ -121,6 +134,7 @@ export function Roleplay({
         en: "Could not get a reply — retry later in flashcards.",
         note: "Connection or model miss during roleplay.",
       });
+      bumpDifficulty(localGoals, said);
       return;
     }
 
@@ -128,7 +142,7 @@ export function Roleplay({
     setHistory([...nextHistory, them]);
     void hear(scene.character, reply.audio || reply.line, reply.latinHint);
 
-    const mergedGoals = Array.from(new Set([...goalsDone, ...reply.goalsDone]));
+    const mergedGoals = mergeGoalIds(localGoals, reply.goalsDone);
     setGoalsDone(mergedGoals);
     bumpDifficulty(mergedGoals, said);
 
@@ -181,7 +195,7 @@ export function Roleplay({
           history,
           helpCount: nextCount,
           allowedLatin: scene.allowedLatin,
-          goalsMissing: scene.goals.filter((g) => !goalsDone.includes(g.id)).map((g) => g.id),
+          goalsMissing: goalsMissingForHelp(scene.goals, goalsDone),
         }),
       });
       const data = (await response.json().catch(() => null)) as Partial<GeorgiaHelpResponse> | null;
@@ -198,15 +212,9 @@ export function Roleplay({
   }
 
   function finish() {
-    const missing = scene.goals.filter((g) => !goalsDone.includes(g.id));
+    const missing = requiredGoals(scene.goals).filter((g) => !goalsDone.includes(g.id));
     for (const g of missing) {
-      missesRef.current.push({
-        id: g.id,
-        ka: "",
-        latin: scene.allowedLatin[0] ?? g.id,
-        en: g.label,
-        note: `Goal not clearly hit: ${g.note}`,
-      });
+      missesRef.current.push(missForUnmetGoal(g));
     }
     onDone({
       misses: missesRef.current,
@@ -215,7 +223,10 @@ export function Roleplay({
     });
   }
 
-  const goalProgress = `${goalsDone.length}/${scene.goals.length} goals`;
+  const goalProgress = goalProgressLabel(scene.goals, goalsDone);
+  const requiredComplete =
+    requiredGoals(scene.goals).length > 0 &&
+    requiredGoals(scene.goals).every((g) => goalsDone.includes(g.id));
 
   return (
     <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/90 p-5 shadow-sm" aria-label={scene.title}>
@@ -311,19 +322,28 @@ export function Roleplay({
       <ul className="mt-4 flex flex-wrap gap-2">
         {scene.goals.map((g) => {
           const done = goalsDone.includes(g.id);
+          const optional = Boolean(g.optional);
           return (
             <li
               key={g.id}
               className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${
-                done ? "bg-emerald-100 text-emerald-950" : "bg-[#e8efe9] text-[#5a7368]"
+                done
+                  ? "bg-emerald-100 text-emerald-950"
+                  : optional
+                    ? "border border-dashed border-[#1c2a24]/25 bg-transparent text-[#5a7368]"
+                    : "bg-[#e8efe9] text-[#5a7368]"
               }`}
             >
               {done ? "✓ " : ""}
               {g.label}
+              {optional && !done ? " · optional" : ""}
             </li>
           );
         })}
       </ul>
+      {requiredComplete ? (
+        <p className="mt-2 text-[13px] text-[#3d6b5a]">Enough for today — leave when ready.</p>
+      ) : null}
 
       {helpOpen ? (
         <div className="mt-4 rounded-xl border border-[#1c2a24]/15 bg-white p-4">

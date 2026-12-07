@@ -5,6 +5,7 @@ export function DayClose({
   streak,
   note,
   nextHint,
+  goalSummary,
   onAgain,
   onContinue,
   onHub,
@@ -13,6 +14,7 @@ export function DayClose({
   streak: number;
   note?: string;
   nextHint?: string;
+  goalSummary?: string;
   onAgain?: () => void;
   onContinue?: () => void;
   onHub?: () => void;
@@ -28,6 +30,7 @@ export function DayClose({
         <p className="mt-4 font-serif text-[7rem] leading-none tabular-nums">{Math.max(1, streak)}</p>
         <h1 className="mt-3 font-serif text-3xl">{streak === 1 ? "day in a row" : "days in a row"}</h1>
         <p className="mt-3 text-[15px] text-[#c5d8cc]">{note ?? "Progress saved."}</p>
+        {goalSummary ? <p className="mt-2 text-[14px] text-[#a8d4c0]">{goalSummary}</p> : null}
         {nextHint ? <p className="mt-2 text-[14px] text-[#8fbfa8]">{nextHint}</p> : null}
         <div className="mt-8 flex flex-col gap-3">
           {onContinue ? (

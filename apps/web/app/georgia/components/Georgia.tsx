@@ -7,6 +7,7 @@ import { readingById } from "../content/readings";
 import { sceneForDay } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
 import { useGeorgia } from "../hooks/useGeorgia";
+import { requiredGoals } from "../lib/goals";
 import { DayClose } from "./DayClose";
 import { GeorgiaPractice } from "./GeorgiaPractice";
 import { LessonStage } from "./LessonStage";
@@ -29,12 +30,33 @@ export function Georgia() {
 
   const [phase, setPhase] = useState<Phase>("hub");
   const [misses, setMisses] = useState<RoleplayMiss[]>([]);
+  const [goalsDone, setGoalsDone] = useState<string[]>([]);
 
   function startDay(target: number) {
     setActiveDay(target);
     setMisses([]);
+    setGoalsDone([]);
     setPhase("open");
   }
+
+  const required = requiredGoals(scene.goals);
+  const requiredHit = required.filter((g) => goalsDone.includes(g.id)).length;
+  const goalSummary =
+    required.length > 0
+      ? requiredHit >= required.length
+        ? `Hit ${requiredHit}/${required.length} aims — nice work.`
+        : `Hit ${requiredHit}/${required.length} aims — flashcards will catch the rest.`
+      : undefined;
+
+  const practiceExtra =
+    misses.length > 0
+      ? misses.map((m) => ({ id: m.id, ka: m.ka, latin: m.latin, en: m.en }))
+      : day >= 14
+        ? vocabForDay(1)
+            .filter((v) => v.core)
+            .slice(0, 3)
+            .map((v) => ({ id: v.id, ka: v.ka, latin: v.latin, en: v.en }))
+        : [];
 
   if (!stay.loaded) {
     return (
@@ -51,6 +73,7 @@ export function Georgia() {
         streak={Math.max(1, stay.save.day)}
         note={flow.closeNote}
         nextHint={flow.nextDayHint}
+        goalSummary={goalSummary}
         onAgain={() => startDay(day)}
         onHub={() => {
           setActiveDay(null);
@@ -122,7 +145,11 @@ export function Georgia() {
         ) : null}
 
         {phase === "lesson" && lesson ? (
-          <LessonStage lesson={lesson} onDone={() => setPhase("roleplay")} />
+          <LessonStage
+            lesson={lesson}
+            sceneAim={plan.focusNote}
+            onDone={() => setPhase("roleplay")}
+          />
         ) : null}
 
         {phase === "lesson" && !lesson ? (
@@ -141,6 +168,7 @@ export function Georgia() {
             knownLatin={[...dayVocabLatin, ...scene.allowedLatin]}
             onDone={(result) => {
               setMisses(result.misses);
+              setGoalsDone(result.goalsDone);
               setPhase("flashcards");
             }}
           />
@@ -149,8 +177,8 @@ export function Georgia() {
         {phase === "flashcards" ? (
           <GeorgiaPractice
             day={day}
-            extra={misses.map((m) => ({ id: m.id, ka: m.ka, latin: m.latin, en: m.en }))}
-            gapIds={stay.save.gaps.map((g) => g.id)}
+            extra={practiceExtra}
+            gapIds={[...stay.save.gaps.map((g) => g.id), ...misses.map((m) => m.id)]}
             masteredIds={stay.save.mastered}
             onDone={() => setPhase("reading")}
           />
