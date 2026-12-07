@@ -114,7 +114,7 @@ export const GEORGIA_READINGS: GeorgiaReading[] = [
     bodyKa: "ტრანსფერი · გუდაური · თოვლი · ტაქსი",
     bodyLatin: "transferi · gudauri · tovli · taksi",
     glossEn: "Transfer · Gudauri · Snow · Taxi",
-    promptEn: "Type latin for Gudauri.",
+    promptEn: "Type latin for the mountain resort town on the voucher.",
     ask: "latin",
     expectLatin: "gudauri",
   },

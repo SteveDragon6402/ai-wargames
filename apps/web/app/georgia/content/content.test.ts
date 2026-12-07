@@ -101,18 +101,39 @@ test("lesson promptEn never embeds expectLatin (len ≥ 4)", () => {
   assert.deepEqual(leaks, [], `promptEn embeds expectLatin: ${leaks.join(", ")}`);
 });
 
-test("reading prompts do not spoon the exact expectEn answer", () => {
+test("reading prompts do not spoon the exact expectEn or expectLatin answer", () => {
   const leaks: string[] = [];
   for (const plan of GEORGIA_DAY_PLANS) {
     const reading = readingById(plan.readingId)!;
-    if (reading.ask !== "english" || !reading.expectEn) continue;
     const prompt = normalizeLatin(reading.promptEn);
-    const expect = normalizeLatin(reading.expectEn);
-    if (expect.length >= 3 && (prompt === expect || prompt.includes(expect))) {
-      leaks.push(reading.id);
+    if (reading.ask === "english" && reading.expectEn) {
+      const expect = normalizeLatin(reading.expectEn);
+      if (expect.length >= 3 && (prompt === expect || prompt.includes(expect))) {
+        leaks.push(`${reading.id}:en`);
+      }
+    }
+    if (reading.ask === "latin" && reading.expectLatin) {
+      const expect = normalizeLatin(reading.expectLatin);
+      if (expect.length >= 4 && (prompt === expect || prompt.includes(expect))) {
+        leaks.push(`${reading.id}:latin`);
+      }
     }
   }
-  assert.deepEqual(leaks, [], `reading prompt spoons expectEn: ${leaks.join(", ")}`);
+  assert.deepEqual(leaks, [], `reading prompt spoons answer: ${leaks.join(", ")}`);
+});
+
+test("lesson meaningEn never embeds expectLatin (len ≥ 4)", () => {
+  const leaks: string[] = [];
+  for (const lesson of GEORGIA_LESSONS) {
+    for (const drill of lesson.drills) {
+      const meaning = normalizeLatin(drill.meaningEn);
+      const target = normalizeLatin(drill.expectLatin);
+      if (target.length >= 4 && (meaning === target || meaning.includes(target))) {
+        leaks.push(drill.id);
+      }
+    }
+  }
+  assert.deepEqual(leaks, [], `meaningEn embeds expectLatin: ${leaks.join(", ")}`);
 });
 
 test("every scene goal has cueLatin for client-side credit", () => {
