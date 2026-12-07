@@ -7,8 +7,9 @@ import { englishGlossMatch, georgiaAnswersMatch, normalizeLatin } from "../lib/a
 /** Hide English gloss until after the attempt (signs stay in Georgian/latin first). */
 export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onDone: () => void }) {
   const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<null | "yes" | "no">(null);
-  const locked = verdict !== null;
+  const [verdict, setVerdict] = useState<null | "yes" | "retry" | "no">(null);
+  const [misses, setMisses] = useState(0);
+  const locked = verdict === "yes" || verdict === "no";
 
   function check() {
     if (!typed.trim() || locked) return;
@@ -24,7 +25,18 @@ export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onD
         englishGlossMatch(typed, expect) ||
         (reading.acceptLatin ?? []).some((form) => normalizeLatin(typed) === normalizeLatin(form));
     }
-    setVerdict(ok ? "yes" : "no");
+    if (ok) {
+      setVerdict("yes");
+      return;
+    }
+    const nextMisses = misses + 1;
+    setMisses(nextMisses);
+    // First miss: restate without dumping the answer (mirrors LessonStage).
+    if (nextMisses < 2) {
+      setVerdict("retry");
+      return;
+    }
+    setVerdict("no");
   }
 
   return (
@@ -55,7 +67,10 @@ export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onD
           disabled={locked}
           aria-label="Reading answer"
           placeholder={reading.ask === "latin" ? "Type latin" : "Type answer"}
-          onChange={(event) => setTyped(event.target.value)}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            if (verdict === "retry") setVerdict(null);
+          }}
         />
         {!locked ? (
           <button type="submit" className="rounded-xl bg-[#1c2a24] px-4 py-2.5 font-bold text-white">
@@ -65,6 +80,11 @@ export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onD
       </form>
 
       {verdict === "yes" ? <p className="mt-3 text-[16px] text-emerald-900">Got it.</p> : null}
+      {verdict === "retry" ? (
+        <p className="mt-3 text-[16px] text-amber-950">
+          Read the sign again — answer in English terms from what you see. Try once more.
+        </p>
+      ) : null}
       {verdict === "no" ? (
         <p className="mt-3 text-[16px]">
           Meaning: <strong>{reading.glossEn}</strong>. Answer:{" "}

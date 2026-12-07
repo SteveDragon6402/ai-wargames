@@ -128,7 +128,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         id: "stop_or_price",
         label: "Stop or price",
         note: "Stop here or ask how much.",
-        cueLatin: ["gaacheret", "gaacheret aq", "aq", "ramdeni ghirs"],
+        cueLatin: ["gaacheret", "gaacheret aq", "ramdeni ghirs"],
         vocabId: "gaacheret",
       },
     ],
@@ -399,7 +399,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         id: "ask_med",
         label: "Ask for medicine",
         note: "Headache / medicine words.",
-        cueLatin: ["tsamali", "tavis tkivili", "apteka"],
+        cueLatin: ["tsamali", "tavis tkivili"],
         vocabId: "tsqali_med",
       },
       {
@@ -460,8 +460,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       {
         id: "goodbye",
         label: "Goodbye",
-        note: "gagimarjos or madloba close.",
-        cueLatin: ["gagimarjos", "madloba"],
+        note: "gagimarjos close.",
+        cueLatin: ["gagimarjos"],
         vocabId: "gagimarjos",
       },
     ],

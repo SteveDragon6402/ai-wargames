@@ -51,7 +51,7 @@ export const GEORGIA_READINGS: GeorgiaReading[] = [
     bodyKa: "მოგესალმებით! საუზმე 08:00–10:00. Wi‑Fi კოდი რეცეფციაზე.",
     bodyLatin: "mogesalmebit! sauzme 08:00–10:00. wifi kodi retseptsiaze.",
     glossEn: "Welcome! Breakfast 08:00–10:00. Wi‑Fi code at reception.",
-    promptEn: "When does breakfast end? Type the time (e.g. 10:00).",
+    promptEn: "When does breakfast end? Type the time (hh:mm).",
     ask: "english",
     expectEn: "10:00",
     acceptLatin: ["10:00", "10", "1000"],

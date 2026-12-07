@@ -146,15 +146,17 @@ export function GeorgiaPractice({
             {card.direction === "from" ? "What does this mean?" : "How do you say this? (latin)"}
           </p>
           <h2 className="mt-2 font-serif text-[32px] leading-tight text-[#1c2a24]">{prompt}</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="rounded-xl border border-[#1c2a24]/20 bg-white px-3 py-2 text-[13px] font-semibold"
-              onClick={() => void hear("tutor", card.ka, card.latin)}
-            >
-              Listen
-            </button>
-          </div>
+          {card.direction === "from" || locked ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="rounded-xl border border-[#1c2a24]/20 bg-white px-3 py-2 text-[13px] font-semibold"
+                onClick={() => void hear("tutor", card.ka, card.latin)}
+              >
+                Listen
+              </button>
+            </div>
+          ) : null}
           <form
             className="mt-5 flex flex-wrap gap-2"
             onSubmit={(event) => {
@@ -187,7 +189,13 @@ export function GeorgiaPractice({
           {verdict === "almost" ? <p className="mt-3 text-[16px] text-amber-900">Almost. One letter is off.</p> : null}
           {verdict === "retry" ? (
             <p className="mt-3 text-[16px] text-amber-950">
-              Meaning: <strong>{card.en}</strong>. Try again without the full answer.
+              {card.direction === "from" ? (
+                "Not that gloss — think of the English for this line. Try again."
+              ) : (
+                <>
+                  Meaning: <strong>{card.en}</strong>. Try again without the full answer.
+                </>
+              )}
             </p>
           ) : null}
           {verdict === "no" ? (

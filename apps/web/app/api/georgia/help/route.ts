@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses } from "@/lib/anthropic";
 import { sceneById } from "@/app/georgia/content/scenes";
-import { glossEnForLatin } from "@/app/georgia/content/vocab";
+import { offlineHelp } from "@/app/georgia/lib/offline-help";
 
 export const maxDuration = 60;
 
@@ -42,23 +42,6 @@ const TOOL: Anthropic.Tool = {
   },
 };
 
-function offlineHelp(allowedLatin: string[] = []): GeorgiaHelpResponse {
-  const phrases = allowedLatin.slice(0, 2).map((latin) => ({
-    latin,
-    en: glossEnForLatin(latin) ?? "today's word",
-  }));
-  return {
-    diagnosis: "Help is offline for a moment.",
-    advice: "Try a short hello or thank-you from today's words — soft hint only.",
-    phrasesToTry: phrases.length
-      ? phrases
-      : [
-          { latin: "gamarjoba", en: "hello" },
-          { latin: "madloba", en: "thank you" },
-        ],
-  };
-}
-
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as {
     sceneId?: string;
@@ -74,11 +57,11 @@ export async function POST(req: NextRequest) {
     ? body!.allowedLatin!.filter((s): s is string => typeof s === "string").slice(0, 20)
     : scene?.allowedLatin ?? [];
 
+  const helpCount = typeof body?.helpCount === "number" && body.helpCount > 0 ? Math.min(6, body.helpCount) : 1;
   const client = anthropicClient();
   if ("error" in client) {
-    return NextResponse.json({ ...offlineHelp(fallbackAllowed), error: client.error }, { status: 500 });
+    return NextResponse.json({ ...offlineHelp(fallbackAllowed, helpCount), error: client.error }, { status: 500 });
   }
-  const helpCount = typeof body?.helpCount === "number" && body.helpCount > 0 ? Math.min(6, body.helpCount) : 1;
   const history = (Array.isArray(body?.history) ? body.history : [])
     .filter((t) => (t?.who === "you" || t?.who === "them") && typeof t.text === "string")
     .slice(-16)
@@ -90,10 +73,10 @@ export async function POST(req: NextRequest) {
 
   const softRule =
     helpCount <= 1
-      ? "First help: soft hints only. Do NOT give the exact full target sentence. Point at meaning and 1–2 starter words."
+      ? "First help: soft hints only. Do NOT give the exact full target sentence. Point at meaning only. Return phrasesToTry as an empty array."
       : helpCount === 2
-        ? "Second help: stronger hint OK — short phrase fragments, still not a long script."
-        : "They asked repeatedly: you may give a short usable latin line.";
+        ? "Second help: stronger hint OK — short phrase fragments in phrasesToTry (1 item max), still not a long script."
+        : "They asked repeatedly: you may give a short usable latin line in phrasesToTry (up to 2).";
 
   const response = await createMessage(client, {
     max_tokens: 600,
@@ -112,7 +95,7 @@ Inject a short npcPromptInjection so the NPC helps without spoiling.`,
     ],
   });
   if ("error" in response) {
-    return NextResponse.json({ ...offlineHelp(fallbackAllowed), error: response.error }, { status: 502 });
+    return NextResponse.json({ ...offlineHelp(fallbackAllowed, helpCount), error: response.error }, { status: 502 });
   }
 
   const input = (toolUses(response)[0]?.input ?? {}) as {
@@ -124,7 +107,10 @@ Inject a short npcPromptInjection so the NPC helps without spoiling.`,
 
   const phrasesRaw = Array.isArray(input.phrasesToTry) ? input.phrasesToTry : [];
   const phrasesToTry: { latin: string; en: string; ka?: string }[] = [];
+  // Enforce soft tiers even if the model returns full latin on help #1.
+  const phraseCap = helpCount <= 1 ? 0 : helpCount === 2 ? 1 : 2;
   for (const p of phrasesRaw) {
+    if (phrasesToTry.length >= phraseCap) break;
     if (!p || typeof p !== "object") continue;
     const row = p as { latin?: unknown; en?: unknown; ka?: unknown };
     const latin = typeof row.latin === "string" ? row.latin.trim().slice(0, 80) : "";
@@ -132,16 +118,17 @@ Inject a short npcPromptInjection so the NPC helps without spoiling.`,
     const ka = typeof row.ka === "string" ? row.ka.trim().slice(0, 80) : undefined;
     if (!latin || !en) continue;
     phrasesToTry.push(ka ? { latin, en, ka } : { latin, en });
-    if (phrasesToTry.length >= 3) break;
   }
 
-  const fallback = offlineHelp(fallbackAllowed);
+  const fallback = offlineHelp(fallbackAllowed, helpCount);
   const result: GeorgiaHelpResponse = {
     diagnosis: typeof input.diagnosis === "string" ? input.diagnosis.trim().slice(0, 400) : fallback.diagnosis,
     advice: typeof input.advice === "string" ? input.advice.trim().slice(0, 500) : fallback.advice,
-    phrasesToTry: phrasesToTry.length ? phrasesToTry : fallback.phrasesToTry,
+    phrasesToTry: helpCount <= 1 ? [] : phrasesToTry.length ? phrasesToTry : fallback.phrasesToTry,
     npcPromptInjection:
-      typeof input.npcPromptInjection === "string" ? input.npcPromptInjection.trim().slice(0, 400) : undefined,
+      typeof input.npcPromptInjection === "string"
+        ? input.npcPromptInjection.trim().slice(0, 400)
+        : fallback.npcPromptInjection,
   };
 
   return NextResponse.json(result);

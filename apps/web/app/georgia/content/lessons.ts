@@ -297,7 +297,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
         id: "d8_gudauri",
         promptEn: "Tell the driver where. What would you say?",
         softHint: "Resort name.",
-        meaningEn: "You were saying Gudauri.",
+        meaningEn: "You were naming the ski-resort town.",
         expectLatin: "gudauri",
       },
       {
@@ -448,9 +448,9 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     drills: [
       {
         id: "d13_order",
-        promptEn: "Order khachapuri. What would you say?",
+        promptEn: "Order the cheese-bread dish. What would you say?",
         softHint: "The cheese-bread word.",
-        meaningEn: "You were ordering khachapuri.",
+        meaningEn: "You were ordering the cheese-bread dish.",
         expectLatin: "khachapuri",
         acceptLatin: ["erti khachapuri", "khachapuri tu sheidzleba"],
       },
@@ -479,8 +479,8 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
       {
         id: "d14_checkout",
         promptEn: "You're ready to leave the hotel. What would you ask for?",
-        softHint: "Check-out word.",
-        meaningEn: "You were asking about check-out.",
+        softHint: "Desk leave / end-of-stay word.",
+        meaningEn: "You were asking to leave the hotel stay.",
         expectLatin: "gatsereba",
         acceptLatin: ["checkout", "check out"],
       },

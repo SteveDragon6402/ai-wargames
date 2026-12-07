@@ -154,29 +154,53 @@ export function Roleplay({
     }
   }
 
-  function fallbackHelp(): GeorgiaHelpResponse {
+  function fallbackHelp(count: number): GeorgiaHelpResponse {
+    const capped = scene.allowedLatin.slice(0, 2);
+    if (count <= 1) {
+      return {
+        diagnosis: "Could not reach help right now.",
+        advice: "Try today's hello or thank-you meaning first — don't paste a full line yet.",
+        phrasesToTry: [],
+        npcPromptInjection: "Guest asked for soft help. Slow down and accept short broken Georgian.",
+      };
+    }
+    if (count === 2) {
+      const starter = capped[0] ? capped[0].split(/\s+/)[0]! : "";
+      return {
+        diagnosis: "Could not reach help right now.",
+        advice: "Stronger nudge: start with one short word from today, then add please/thanks.",
+        phrasesToTry: starter
+          ? [{ latin: starter, en: glossEnForLatin(starter) ?? "today's word" }]
+          : [],
+        npcPromptInjection: "Guest needs a stronger hint. Offer a clear choice.",
+      };
+    }
     return {
       diagnosis: "Could not reach help right now.",
-      advice: "Try a short hello or thank-you from today's words — soft hint only.",
-      phrasesToTry: scene.allowedLatin.slice(0, 2).map((latin) => ({
+      advice: "Here are short usable lines from today — say one, then listen.",
+      phrasesToTry: capped.map((latin) => ({
         latin,
         en: glossEnForLatin(latin) ?? "today's word",
       })),
+      npcPromptInjection: "Guest had repeated help. Keep replies gentle.",
     };
   }
 
-  function normalizeHelp(raw: Partial<GeorgiaHelpResponse> | null): GeorgiaHelpResponse {
+  function normalizeHelp(raw: Partial<GeorgiaHelpResponse> | null, count: number): GeorgiaHelpResponse {
+    const fallback = fallbackHelp(count);
     const phrases = Array.isArray(raw?.phrasesToTry)
       ? raw!.phrasesToTry!.filter(
           (p): p is { latin: string; en: string; ka?: string } =>
             Boolean(p && typeof p.latin === "string" && typeof p.en === "string"),
         )
       : [];
+    const phraseCap = count <= 1 ? 0 : count === 2 ? 1 : 2;
     return {
-      diagnosis: typeof raw?.diagnosis === "string" && raw.diagnosis.trim() ? raw.diagnosis : fallbackHelp().diagnosis,
-      advice: typeof raw?.advice === "string" && raw.advice.trim() ? raw.advice : fallbackHelp().advice,
-      phrasesToTry: phrases.length ? phrases : fallbackHelp().phrasesToTry,
-      npcPromptInjection: typeof raw?.npcPromptInjection === "string" ? raw.npcPromptInjection : undefined,
+      diagnosis: typeof raw?.diagnosis === "string" && raw.diagnosis.trim() ? raw.diagnosis : fallback.diagnosis,
+      advice: typeof raw?.advice === "string" && raw.advice.trim() ? raw.advice : fallback.advice,
+      phrasesToTry: count <= 1 ? [] : (phrases.length ? phrases.slice(0, phraseCap) : fallback.phrasesToTry),
+      npcPromptInjection:
+        typeof raw?.npcPromptInjection === "string" ? raw.npcPromptInjection : fallback.npcPromptInjection,
     };
   }
 
@@ -199,13 +223,13 @@ export function Roleplay({
         }),
       });
       const data = (await response.json().catch(() => null)) as Partial<GeorgiaHelpResponse> | null;
-      // API may return offline soft-help (with phrasesToTry) even on 5xx — always normalize.
-      const helpPayload = normalizeHelp(data);
+      // API may return offline soft-help even on 5xx — always normalize + tier by count.
+      const helpPayload = normalizeHelp(data, nextCount);
       setHelp(helpPayload);
       if (helpPayload.npcPromptInjection) setHelpDirective(helpPayload.npcPromptInjection);
       setDifficulty("gentle");
     } catch {
-      setHelp(fallbackHelp());
+      setHelp(fallbackHelp(nextCount));
     } finally {
       setHelpBusy(false);
     }
@@ -367,19 +391,21 @@ export function Roleplay({
             <>
               <p className="mt-2 text-[14px] text-[#31443b]">{help.diagnosis}</p>
               <p className="mt-2 text-[14px] text-[#1c2a24]">{help.advice}</p>
-              {(help.phrasesToTry ?? []).length ? (
+              {helpCount >= 2 && (help.phrasesToTry ?? []).length ? (
                 <ul className="mt-3 space-y-2">
                   {(help.phrasesToTry ?? []).map((p) => (
                     <li key={p.latin} className="flex flex-wrap items-center gap-2 rounded-lg bg-[#f4faf6] px-3 py-2 text-[14px]">
                       <span className="font-mono font-semibold">{p.latin}</span>
                       <span className="text-[#5a7368]">— {p.en}</span>
-                      <button
-                        type="button"
-                        className="text-[12px] font-semibold text-[#3d6b5a] underline"
-                        onClick={() => setText(p.latin)}
-                      >
-                        Use
-                      </button>
+                      {helpCount >= 3 ? (
+                        <button
+                          type="button"
+                          className="text-[12px] font-semibold text-[#3d6b5a] underline"
+                          onClick={() => setText(p.latin)}
+                        >
+                          Use
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

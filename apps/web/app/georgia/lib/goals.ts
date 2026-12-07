@@ -53,7 +53,7 @@ export function missForUnmetGoal(goal: GeorgiaSceneGoal): {
 }
 
 export function goalsMissingForHelp(goals: GeorgiaSceneGoal[], goalsDone: readonly string[]): string[] {
-  return goals
+  return requiredGoals(goals)
     .filter((g) => !goalsDone.includes(g.id))
     .map((g) => {
       const cue = g.cueLatin?.[0] ? ` · try near ${g.cueLatin[0]}` : "";

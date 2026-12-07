@@ -76,9 +76,43 @@ test("lesson soft hints never spell the full expectLatin answer", () => {
       if (target.length >= 4 && (hint === target || hint.includes(target))) {
         leaks.push(`${drill.id}`);
       }
+      for (const form of drill.acceptLatin ?? []) {
+        const accept = normalizeLatin(form);
+        if (accept.length >= 4 && (hint === accept || hint.includes(accept))) {
+          leaks.push(`${drill.id}:accept:${form}`);
+        }
+      }
     }
   }
   assert.deepEqual(leaks, [], `soft hint leaks answer: ${leaks.join(", ")}`);
+});
+
+test("lesson promptEn never embeds expectLatin (len ≥ 4)", () => {
+  const leaks: string[] = [];
+  for (const lesson of GEORGIA_LESSONS) {
+    for (const drill of lesson.drills) {
+      const prompt = normalizeLatin(drill.promptEn);
+      const target = normalizeLatin(drill.expectLatin);
+      if (target.length >= 4 && (prompt === target || prompt.includes(target))) {
+        leaks.push(`${drill.id}`);
+      }
+    }
+  }
+  assert.deepEqual(leaks, [], `promptEn embeds expectLatin: ${leaks.join(", ")}`);
+});
+
+test("reading prompts do not spoon the exact expectEn answer", () => {
+  const leaks: string[] = [];
+  for (const plan of GEORGIA_DAY_PLANS) {
+    const reading = readingById(plan.readingId)!;
+    if (reading.ask !== "english" || !reading.expectEn) continue;
+    const prompt = normalizeLatin(reading.promptEn);
+    const expect = normalizeLatin(reading.expectEn);
+    if (expect.length >= 3 && (prompt === expect || prompt.includes(expect))) {
+      leaks.push(reading.id);
+    }
+  }
+  assert.deepEqual(leaks, [], `reading prompt spoons expectEn: ${leaks.join(", ")}`);
 });
 
 test("every scene goal has cueLatin for client-side credit", () => {
