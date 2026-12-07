@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { config as loadDotenv } from "dotenv";
-import { resolve } from "node:path";
+import { loadAppEnv } from "@/lib/load-app-env";
 
 export const maxDuration = 30;
 
@@ -17,12 +16,7 @@ function formatForOrpheus(raw: string): string {
 }
 
 function refreshEnv(): void {
-  try {
-    loadDotenv({ path: resolve(process.cwd(), "../../.env"), override: true });
-    loadDotenv({ path: resolve(process.cwd(), ".env"), override: true });
-  } catch {
-    // ignore if .env is not present
-  }
+  loadAppEnv();
 }
 
 /** Gérard's voice. Override with ELEVENLABS_VOICE_ID. */

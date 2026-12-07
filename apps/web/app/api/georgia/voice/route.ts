@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { config as loadDotenv } from "dotenv";
-import { resolve } from "node:path";
+import { loadAppEnv } from "@/lib/load-app-env";
 import {
   GEORGIA_LANGUAGE_CODE,
   GEORGIA_TTS_MODEL,
@@ -10,12 +9,8 @@ import {
 export const maxDuration = 30;
 
 function refreshEnv(): void {
-  try {
-    loadDotenv({ path: resolve(process.cwd(), "../../.env"), override: true });
-    loadDotenv({ path: resolve(process.cwd(), ".env"), override: true });
-  } catch {
-    // ignore
-  }
+  // Same loader as Séjour voice + anthropicClient (repo-root .env / .env.local).
+  loadAppEnv();
 }
 
 const PCM = { "content-type": "application/octet-stream", "x-sample-rate": "24000", "cache-control": "no-store" };
