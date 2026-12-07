@@ -82,8 +82,8 @@ export function Georgia() {
 
   if (!stay.loaded) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#eef3f0] text-[#1c2a24]">
-        <p className="font-serif text-2xl">Landing in Georgia…</p>
+      <main className="flex min-h-dvh items-center justify-center text-[#1c2a24]">
+        <p className="ga-display text-2xl">Landing in Georgia…</p>
       </main>
     );
   }
@@ -119,20 +119,20 @@ export function Georgia() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#eef3f0] px-4 py-8 text-[#1c2a24]">
+    <main className="px-4 py-8 text-[#1c2a24]">
       <div className="mx-auto w-full max-w-xl">
         <header className="mb-6 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#3d6b5a]">Tourist Mode — Georgia</p>
-            <h1 className="mt-1 font-serif text-3xl font-bold">{plan.title}</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#3d6b5a]">Tourist Mode — Georgia</p>
+            <h1 className="ga-display mt-1 text-3xl text-[#1c2a24]">{plan.title}</h1>
           </div>
           <p className="text-sm tabular-nums text-[#5a7368]">Day {day} / 14</p>
         </header>
 
         {phase === "hub" ? (
-          <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5 shadow-sm">
+          <section className="ga-sheet rounded-xl p-5">
             <p className="text-[15px] leading-relaxed text-[#31443b]">
-              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: short lesson with Listen → one AI
+              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: short lesson with Listen → one
               conversation → review → flashcards.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
@@ -141,7 +141,7 @@ export function Georgia() {
             </p>
             <button
               type="button"
-              className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-4 text-lg font-bold text-[#eef6f1]"
+              className="ga-button ga-button-primary mt-6 w-full px-5 py-4 text-lg"
               onClick={() => startDay(stay.currentDay)}
             >
               {stay.save.day >= 14 ? "Replay Day 14 →" : `Start Day ${stay.currentDay} →`}

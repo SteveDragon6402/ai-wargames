@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
+import { GESTURES, isGesture } from "@/app/epicerie/lib/gerard";
 import { georgiaObjectById } from "@/app/georgia/content/objects";
 import { sceneById, type GeorgiaNpcRole } from "@/app/georgia/content/scenes";
 import { stripDeliveryTags, stripEnglishSpoilers } from "@/app/georgia/lib/npc-line";
@@ -29,6 +30,8 @@ interface Body {
   difficulty?: "gentle" | "steady" | "stretch";
   /** Object id the guest is pointing at (French Bakery/ShopDay pattern). */
   pointed?: string;
+  /** French GesturePad id (nod, shake, one…five, …). */
+  gesture?: string;
 }
 
 const SPEAK_BILINGUAL: Anthropic.Tool = {
@@ -200,6 +203,7 @@ export async function POST(req: NextRequest) {
   const pointedId = typeof body?.pointed === "string" ? body.pointed.trim().slice(0, 40) : "";
   const pointedObj =
     pointedId && scene?.objectIds?.includes(pointedId) ? georgiaObjectById(pointedId) : pointedId ? georgiaObjectById(pointedId) : undefined;
+  const gestureDesc = isGesture(body?.gesture) ? GESTURES[body.gesture] : "";
 
   const allowed = scene?.allowedLatin ?? knownLatin;
   const goals = scene?.goals ?? [];
@@ -254,7 +258,7 @@ export async function POST(req: NextRequest) {
 
   const speakTool = bilingual ? SPEAK_BILINGUAL : SPEAK_KA_ONLY;
   const speakRules = bilingual
-    ? "When you call speak: line may mix Georgian + short English help (keep some Georgian in EN lines); audio = same + optional delivery tags; latinHint may gloss briefly. Prefer Georgian."
+    ? "When you call speak: line may mix Georgian + short English help (keep some Georgian in EN lines); audio = same + optional delivery tags; latinHint may gloss briefly. Prefer Georgian. Put any teaching English inside the spoken line itself — never as a separate gloss strip."
     : "When you call speak: line = Georgian on screen (Mkhedruli and/or latin) with ZERO English; audio = same + optional delivery tags; latinHint = latin transliteration ONLY (no English glosses).";
 
   const system = `${npcSystem(role, npcName, bilingual)}
@@ -266,14 +270,22 @@ ${pointingNote}
 Allowed tourist latin (prefer staying near these): ${allowed.join(", ") || "(survival basics)"}.
 
 ${speakRules}
+A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, a wave, or fingers held up. It needs no Georgian. Answer the gesture even when they say nothing.
 Call goal_done when they clearly earn a goal — only the goals they just demonstrated, not the whole list. Call add_phrase for one keeper line. Call speak last.
 
 Private notes (never mention):
 ${director.join("\n") || "(none)"}`;
 
+  const guestTurn =
+    gestureDesc && said
+      ? `[They ${gestureDesc}.]\nGuest: ${said}`
+      : gestureDesc
+        ? `[They ${gestureDesc}, and say nothing.]`
+        : `Guest: ${said || "(silence)"}`;
+
   const userContent = opening
     ? `${tutor ? `${tutor}\n\n` : ""}${context}\n\n${pointingNote}\n\n${history}\nThey are waiting. Speak first.`
-    : `${tutor ? `${tutor}\n\n` : ""}${context}\n\n${pointingNote}\n\n${history}\nGuest: ${said || "(silence)"}`;
+    : `${tutor ? `${tutor}\n\n` : ""}${context}\n\n${pointingNote}\n\n${history}\n${guestTurn}`;
 
   const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: userContent.trim() }];
   const tools: Anthropic.Tool[] = [GOAL_DONE, ADD_PHRASE, speakTool];
