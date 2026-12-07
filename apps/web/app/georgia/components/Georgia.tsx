@@ -7,15 +7,18 @@ import { readingById } from "../content/readings";
 import { sceneForDay } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
 import { useGeorgia } from "../hooks/useGeorgia";
+import type { GeorgiaTalkTurn } from "../lib/voice";
 import { requiredGoals } from "../lib/goals";
 import { DayClose } from "./DayClose";
 import { GeorgiaPractice } from "./GeorgiaPractice";
 import { LessonStage } from "./LessonStage";
 import { ReadingPanel } from "./ReadingPanel";
+import { Review, type GeorgiaReviewLine } from "./Review";
 import { Roleplay, type RoleplayMiss } from "./Roleplay";
+import { SelectionMenu } from "./SelectionMenu";
 import { TransitionScreen } from "./TransitionScreen";
 
-type Phase = "hub" | "open" | "lesson" | "roleplay" | "flashcards" | "reading" | "close";
+type Phase = "hub" | "open" | "lesson" | "roleplay" | "review" | "flashcards" | "reading" | "close";
 
 export function Georgia() {
   const stay = useGeorgia();
@@ -31,12 +34,24 @@ export function Georgia() {
   const [phase, setPhase] = useState<Phase>("hub");
   const [misses, setMisses] = useState<RoleplayMiss[]>([]);
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
+  const [reviewLines, setReviewLines] = useState<GeorgiaReviewLine[]>([]);
+  const [reviewPhrases, setReviewPhrases] = useState<{ latin: string; en: string; ka?: string }[]>([]);
 
   function startDay(target: number) {
     setActiveDay(target);
     setMisses([]);
     setGoalsDone([]);
+    setReviewLines([]);
+    setReviewPhrases([]);
     setPhase("open");
+  }
+
+  function turnsToReviewLines(history: GeorgiaTalkTurn[]): GeorgiaReviewLine[] {
+    return history.map((turn) => ({
+      role: turn.who === "you" ? "you" : "them",
+      text: turn.text,
+      pointed: turn.pointed,
+    }));
   }
 
   const required = requiredGoals(scene.goals);
@@ -51,12 +66,19 @@ export function Georgia() {
   const practiceExtra =
     misses.length > 0
       ? misses.map((m) => ({ id: m.id, ka: m.ka, latin: m.latin, en: m.en }))
-      : day >= 14
-        ? vocabForDay(1)
-            .filter((v) => v.core)
-            .slice(0, 3)
-            .map((v) => ({ id: v.id, ka: v.ka, latin: v.latin, en: v.en }))
-        : [];
+      : reviewPhrases.length > 0
+        ? reviewPhrases.slice(0, 4).map((p, i) => ({
+            id: `review-${i}-${p.latin}`,
+            ka: p.ka ?? "",
+            latin: p.latin,
+            en: p.en,
+          }))
+        : day >= 14
+          ? vocabForDay(1)
+              .filter((v) => v.core)
+              .slice(0, 3)
+              .map((v) => ({ id: v.id, ka: v.ka, latin: v.latin, en: v.en }))
+          : [];
 
   if (!stay.loaded) {
     return (
@@ -111,7 +133,7 @@ export function Georgia() {
           <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5 shadow-sm">
             <p className="text-[15px] leading-relaxed text-[#31443b]">
               {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: short lesson with Listen → one AI
-              conversation → flashcards.
+              conversation → review → flashcards.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
               Progress: {stay.save.day} / 14 days complete
@@ -158,6 +180,8 @@ export function Georgia() {
                       setActiveDay(null);
                       setMisses([]);
                       setGoalsDone([]);
+                      setReviewLines([]);
+                      setReviewPhrases([]);
                       setPhase("hub");
                     });
                   }}
@@ -170,17 +194,17 @@ export function Georgia() {
         ) : null}
 
         {phase === "lesson" && lesson ? (
-          <LessonStage
-            lesson={lesson}
-            sceneAim={plan.focusNote}
-            onDone={() => setPhase("roleplay")}
-          />
+          <LessonStage lesson={lesson} sceneAim={plan.focusNote} onDone={() => setPhase("roleplay")} />
         ) : null}
 
         {phase === "lesson" && !lesson ? (
           <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5">
             <p>Lesson missing for {plan.lessonId}.</p>
-            <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={() => setPhase("roleplay")}>
+            <button
+              type="button"
+              className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white"
+              onClick={() => setPhase("roleplay")}
+            >
               Continue
             </button>
           </section>
@@ -194,8 +218,24 @@ export function Georgia() {
             onDone={(result) => {
               setMisses(result.misses);
               setGoalsDone(result.goalsDone);
-              setPhase("flashcards");
+              setReviewLines(turnsToReviewLines(result.history));
+              setPhase("review");
             }}
+          />
+        ) : null}
+
+        {phase === "review" ? (
+          <Review
+            key={`review-${day}-${reviewLines.length}`}
+            lines={
+              reviewLines.length
+                ? reviewLines
+                : [{ role: "them", text: "(No lines recorded — still worth a quick tip.)" }]
+            }
+            scene={scene.id}
+            voice={scene.character}
+            onDrill={(phrases) => setReviewPhrases(phrases)}
+            onContinue={() => setPhase("flashcards")}
           />
         ) : null}
 
@@ -249,6 +289,7 @@ export function Georgia() {
           </section>
         ) : null}
       </div>
+      <SelectionMenu />
     </main>
   );
 }

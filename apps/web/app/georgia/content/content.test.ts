@@ -41,6 +41,15 @@ test("day 1 is cabin immersion (not quiz multi-scene)", () => {
   assert.equal(scene.role, "cabin_crew");
   assert.ok(scene.allowedLatin.includes("gamarjoba"));
   assert.ok(scene.allowedLatin.includes("tsqali"));
+  assert.ok(scene.portrait.includes("/georgia/people/"));
+  assert.ok(scene.objectIds?.includes("tsqali"));
+  assert.ok(scene.objectIds?.includes("sashmeli"));
+});
+
+test("every scene has an NPC portrait path", () => {
+  for (const scene of GEORGIA_SCENES) {
+    assert.ok(scene.portrait.startsWith("/georgia/people/"), `${scene.id} missing portrait`);
+  }
 });
 
 test("days 2–14 keep one AI scene each (immersion loop, not quiz prompts)", () => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GeorgiaHelpResponse } from "@/app/api/georgia/help/route";
-import type { GeorgiaScene } from "../content/scenes";
+import { sceneObjects, type GeorgiaScene } from "../content/scenes";
 import { glossEnForLatin } from "../content/vocab";
 import {
   detectGoalsFromLatin,
@@ -23,9 +23,16 @@ export interface RoleplayMiss {
   note: string;
 }
 
+export interface RoleplayResult {
+  misses: RoleplayMiss[];
+  goalsDone: string[];
+  phrases: { ka: string; latin: string; en: string }[];
+  history: GeorgiaTalkTurn[];
+}
+
 /**
- * Contained AI roleplay — one scene/location screen (not multi-place village frame).
- * Tutor tracks goals, adjusts difficulty, injects soft help like French.
+ * Contained AI roleplay — one scene/location with portrait + pointing objects
+ * (French Conversation / ShopDay pattern; not multi-place village hop).
  */
 export function Roleplay({
   scene,
@@ -34,14 +41,16 @@ export function Roleplay({
 }: {
   scene: GeorgiaScene;
   knownLatin: string[];
-  onDone: (result: { misses: RoleplayMiss[]; goalsDone: string[]; phrases: { ka: string; latin: string; en: string }[] }) => void;
+  onDone: (result: RoleplayResult) => void;
 }) {
+  const objects = sceneObjects(scene);
   const [history, setHistory] = useState<GeorgiaTalkTurn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(scene.speakFirst);
   const [error, setError] = useState<string | null>(null);
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
   const [phrases, setPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
+  const [pointed, setPointed] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpBusy, setHelpBusy] = useState(false);
   const [help, setHelp] = useState<GeorgiaHelpResponse | null>(null);
@@ -51,6 +60,7 @@ export function Roleplay({
   const [turnCount, setTurnCount] = useState(0);
   const alive = useRef(true);
   const missesRef = useRef<RoleplayMiss[]>([]);
+  const pointedObj = pointed ? objects.find((o) => o.id === pointed) : null;
 
   useEffect(() => {
     alive.current = true;
@@ -85,6 +95,7 @@ export function Roleplay({
       knownLatin,
       goalsDone: [],
       difficulty: "gentle",
+      pointed: pointed ?? undefined,
     });
     if (!alive.current) return;
     setBusy(false);
@@ -99,15 +110,21 @@ export function Roleplay({
 
   async function send() {
     const said = text.trim();
-    if (!said || busy) return;
+    if ((!said && !pointed) || busy) return;
     setText("");
     setBusy(true);
     setError(null);
-    const nextHistory: GeorgiaTalkTurn[] = [...history, { who: "you", text: said }];
+    const pointNote = pointedObj ? `[pointing at ${pointedObj.en}]` : "";
+    const display = [said, pointNote].filter(Boolean).join(" ");
+    const nextHistory: GeorgiaTalkTurn[] = [
+      ...history,
+      { who: "you", text: display || said, pointed: pointed ?? undefined },
+    ];
     setHistory(nextHistory);
 
-    // Credit goals from typed latin immediately so chips update even if talk fails.
-    const localGoals = mergeGoalIds(goalsDone, detectGoalsFromLatin(said, scene.goals, goalsDone));
+    // Credit goals from typed latin + pointed object latin.
+    const creditSource = [said, pointedObj?.latin ?? ""].filter(Boolean).join(" ");
+    const localGoals = mergeGoalIds(goalsDone, detectGoalsFromLatin(creditSource, scene.goals, goalsDone));
     setGoalsDone(localGoals);
 
     const reply = await talkGeorgia({
@@ -115,12 +132,13 @@ export function Roleplay({
       role: scene.role,
       who: scene.character,
       history: nextHistory,
-      said,
+      said: said || (pointedObj ? pointedObj.latin : ""),
       context: scene.context,
       knownLatin,
       helpDirective: helpDirective || undefined,
       goalsDone: localGoals,
       difficulty,
+      pointed: pointed ?? undefined,
     });
     if (!alive.current) return;
     setHelpDirective("");
@@ -131,7 +149,7 @@ export function Roleplay({
       missesRef.current.push({
         id: `stuck-${Date.now()}`,
         ka: "",
-        latin: said,
+        latin: said || pointedObj?.latin || "",
         en: "Could not get a reply — retry later in flashcards.",
         note: "Connection or model miss during roleplay.",
       });
@@ -189,7 +207,7 @@ export function Roleplay({
 
   function normalizeHelp(raw: Partial<GeorgiaHelpResponse> | null, count: number): GeorgiaHelpResponse {
     const fallback = fallbackHelp(count);
-    const phrases = Array.isArray(raw?.phrasesToTry)
+    const helpPhrases = Array.isArray(raw?.phrasesToTry)
       ? raw!.phrasesToTry!.filter(
           (p): p is { latin: string; en: string; ka?: string } =>
             Boolean(p && typeof p.latin === "string" && typeof p.en === "string"),
@@ -205,7 +223,7 @@ export function Roleplay({
     return {
       diagnosis,
       advice,
-      phrasesToTry: count <= 1 ? [] : (phrases.length ? phrases.slice(0, phraseCap) : fallback.phrasesToTry),
+      phrasesToTry: count <= 1 ? [] : helpPhrases.length ? helpPhrases.slice(0, phraseCap) : fallback.phrasesToTry,
       npcPromptInjection:
         typeof raw?.npcPromptInjection === "string" ? raw.npcPromptInjection : fallback.npcPromptInjection,
     };
@@ -230,7 +248,6 @@ export function Roleplay({
         }),
       });
       const data = (await response.json().catch(() => null)) as Partial<GeorgiaHelpResponse> | null;
-      // API may return offline soft-help even on 5xx — always normalize + tier by count.
       const helpPayload = normalizeHelp(data, nextCount);
       setHelp(helpPayload);
       if (helpPayload.npcPromptInjection) setHelpDirective(helpPayload.npcPromptInjection);
@@ -251,6 +268,7 @@ export function Roleplay({
       misses: missesRef.current,
       goalsDone,
       phrases,
+      history,
     });
   }
 
@@ -260,26 +278,44 @@ export function Roleplay({
     requiredGoals(scene.goals).every((g) => goalsDone.includes(g.id));
 
   return (
-    <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/90 p-5 shadow-sm" aria-label={scene.title}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#3d6b5a]">{scene.place}</p>
-          <h2 className="mt-1 font-serif text-2xl font-bold text-[#1c2a24]">{scene.title}</h2>
-          <p className="mt-1 text-[14px] text-[#5a7368]">{scene.framing}</p>
+    <section
+      className="rounded-2xl border border-[#1c2a24]/15 bg-white/90 p-5 shadow-sm"
+      aria-label={scene.title}
+      data-voice={scene.character}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={scene.portrait}
+            alt=""
+            className="h-16 w-16 shrink-0 rounded-full object-cover object-top shadow-sm ring-1 ring-[#1c2a24]/10"
+          />
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#3d6b5a]">{scene.place}</p>
+            <h2 className="mt-0.5 font-serif text-2xl font-bold text-[#1c2a24]">{scene.npcName}</h2>
+            <p className="mt-1 text-[14px] text-[#5a7368]">{scene.framing}</p>
+          </div>
         </div>
         <p className="text-[12px] tabular-nums text-[#5a7368]">{goalProgress}</p>
       </div>
 
-      <div className="mt-4 max-h-[46vh] space-y-3 overflow-y-auto rounded-xl border border-[#1c2a24]/10 bg-[#f4faf6] p-3">
+      <div className="mt-4 max-h-[42vh] space-y-3 overflow-y-auto rounded-xl border border-[#1c2a24]/10 bg-[#f4faf6] p-3">
         {history.length === 0 && busy ? <p className="text-[14px] text-[#5a7368]">They&apos;re coming over…</p> : null}
         {history.length === 0 && !busy ? (
           <p className="text-[14px] text-[#5a7368]">Type a line below when you&apos;re ready — broken tourist Georgian is fine.</p>
         ) : null}
         {history.map((turn, i) => (
           <div key={`${turn.who}-${i}`} className={turn.who === "you" ? "text-right" : "text-left"}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5a7368]">
-              {turn.who === "you" ? "You" : scene.npcName}
-            </p>
+            <div className={`flex items-center gap-2 ${turn.who === "you" ? "justify-end" : "justify-start"}`}>
+              {turn.who === "them" ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={scene.portrait} alt="" className="h-7 w-7 rounded-full object-cover object-top" />
+              ) : null}
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5a7368]">
+                {turn.who === "you" ? "You" : scene.npcName}
+              </p>
+            </div>
             <p className="mt-0.5 inline-block max-w-full rounded-xl bg-white px-3 py-2 text-left text-[15px] text-[#1c2a24] shadow-sm">
               {turn.text.trim() || "(…)"}
             </p>
@@ -298,6 +334,43 @@ export function Roleplay({
           </div>
         ))}
       </div>
+
+      {objects.length ? (
+        <div className="mt-4">
+          <p className="mb-1.5 text-[13px] font-semibold text-[#5a7368]">On the tray (click to point)</p>
+          <div className="flex flex-wrap gap-2">
+            {objects.map((item) => {
+              const active = pointed === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                    active
+                      ? "border-[#1c2a24] bg-[#e8efe9] ring-2 ring-[#3d6b5a]/40"
+                      : "border-[#1c2a24]/15 bg-white hover:bg-[#f4faf6]"
+                  }`}
+                  aria-pressed={active}
+                  aria-label={`Point at ${item.en}`}
+                  onClick={() => setPointed(active ? null : item.id)}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.image} alt="" width={40} height={40} className="h-10 w-10 rounded-lg object-cover" />
+                  <span className="text-[13px] font-semibold text-[#1c2a24]">
+                    {item.latin}
+                    <span className="mt-0.5 block text-[11px] font-medium text-[#5a7368]">{item.en}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {pointedObj ? (
+            <p className="mt-2 text-[14px] text-[#31443b]">
+              Pointing at <strong>{pointedObj.en}</strong> ({pointedObj.latin}). Ask for it — or just say it.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {error ? <p className="mt-3 text-[14px] text-amber-950">{error}</p> : null}
       {error && scene.speakFirst && history.length === 0 && !busy ? (
@@ -337,7 +410,7 @@ export function Roleplay({
         <div className="flex flex-wrap gap-2">
           <button
             type="submit"
-            disabled={busy || !text.trim()}
+            disabled={busy || (!text.trim() && !pointed)}
             className="rounded-xl bg-[#1c2a24] px-4 py-2.5 text-[15px] font-bold text-white disabled:opacity-50"
           >
             Say it

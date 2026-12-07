@@ -1,5 +1,7 @@
 /** One contained AI roleplay scene per day (not quiz prompts). */
 
+import { georgiaObjectsByIds, type GeorgiaPointObject } from "./objects";
+
 export type GeorgiaNpcRole =
   | "cabin_crew"
   | "meal_crew"
@@ -34,6 +36,10 @@ export interface GeorgiaScene {
   role: GeorgiaNpcRole;
   npcName: string;
   character: string;
+  /** NPC portrait under /georgia/people/. */
+  portrait: string;
+  /** Clickable pointing object ids (see content/objects). */
+  objectIds?: string[];
   /** Opening context for the talk API. */
   context: string;
   /** Vocab the student should stay inside (latin forms). */
@@ -41,6 +47,28 @@ export interface GeorgiaScene {
   goals: GeorgiaSceneGoal[];
   speakFirst: boolean;
   endLabel: string;
+}
+
+/** Portrait path for a hear/character key. */
+export function portraitForCharacter(character: string): string {
+  const known = new Set([
+    "attendant",
+    "driver",
+    "desk",
+    "barista",
+    "shop",
+    "rental",
+    "lift",
+    "pharmacist",
+    "waiter",
+  ]);
+  const key = known.has(character) ? character : "attendant";
+  return `/georgia/people/${key}.jpg`;
+}
+
+/** Resolved pointing objects for a scene (empty if none attached). */
+export function sceneObjects(scene: GeorgiaScene): GeorgiaPointObject[] {
+  return georgiaObjectsByIds(scene.objectIds ?? []);
 }
 
 export const GEORGIA_SCENES: GeorgiaScene[] = [
@@ -53,6 +81,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "cabin_crew",
     npcName: "Flight attendant",
     character: "attendant",
+    portrait: "/georgia/people/attendant.jpg",
+    objectIds: ["tsqali", "sashmeli"],
     context:
       "SCENE: airplane cabin on a flight to Georgia. You are the flight attendant. The guest is a beginner tourist practicing a few Georgian words. Keep the exchange short and warm. Offer water or a snack. React kindly to broken tourist Georgian — they may say kartuli ar vitsi. Goals they should try: greet you, thank you, ask for water or food (pointing/words), answer yes/no. When most goals are met, wind down politely so they can leave.",
     allowedLatin: [
@@ -92,6 +122,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "meal_crew",
     npcName: "Cabin crew",
     character: "attendant",
+    portrait: "/georgia/people/attendant.jpg",
+    objectIds: ["qava", "chai", "tsqali", "sashmeli"],
     context:
       "SCENE: in-flight meal cart. You offer drinks and a simple snack. Guest is a beginner. Stay in short Georgian lines mixed with understanding broken tourist speech. Goals: order a drink, accept or refuse, thank you.",
     allowedLatin: ["gamarjoba", "madloba", "tu sheidzleba", "qava", "chai", "tsqali", "ki", "ara", "erti", "gemrielia"],
@@ -118,6 +150,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "taxi_driver",
     npcName: "Taxi driver",
     character: "driver",
+    portrait: "/georgia/people/driver.jpg",
     context:
       "SCENE: taxi at Tbilisi airport. You are the driver. Guest is a tourist beginner. Understand latin-typed Georgian. Goals: they greet, say hotel/sastumro, maybe ask price, say stop here / aq.",
     allowedLatin: ["gamarjoba", "madloba", "taksi", "sastumro", "aq", "ik", "gaacheret", "ramdeni ghirs", "tu sheidzleba"],
@@ -144,6 +177,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "hotel_desk",
     npcName: "Receptionist",
     character: "desk",
+    portrait: "/georgia/people/desk.jpg",
     context:
       "SCENE: mountain hotel front desk. Guest couple checking in. Beginner Georgian. Goals: greet, say they have a reservation, say we are two / ori, thank. Wifi ask is a welcome bonus if they try it.",
     allowedLatin: [
@@ -188,6 +222,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "cafe_server",
     npcName: "Barista",
     character: "barista",
+    portrait: "/georgia/people/barista.jpg",
+    objectIds: ["qava", "chai", "tsqali"],
     context: "SCENE: café. Guest orders for two. Beginner tourist Georgian. Goals: order drinks, thank; they may point at a mystery item with es ra aris or ask for the bill.",
     allowedLatin: ["gamarjoba", "madloba", "erti qava", "ori chai", "tsqali", "tu sheidzleba", "es ra aris", "angarishi", "gemrielia"],
     goals: [
@@ -220,6 +256,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "hotel_desk",
     npcName: "Receptionist",
     character: "desk",
+    portrait: "/georgia/people/desk.jpg",
     context:
       "SCENE: hotel desk misunderstanding. Speak mostly Georgian, a little fast at first. Guest should ask if you speak English, ask slowly, or ask to repeat/write. Be kind when they repair.",
     allowedLatin: ["gamarjoba", "inglisuri itsit", "nela", "gaimeoret", "gadatseret", "ar vitsi", "ar mesmis", "madloba", "ukatsravad"],
@@ -259,6 +296,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "shopkeeper",
     npcName: "Shopkeeper",
     character: "shop",
+    portrait: "/georgia/people/shop.jpg",
+    objectIds: ["tsqali", "suveniri"],
     context: "SCENE: small shop. Prices, card/cash, receipt (cheki). Beginner tourist. Goals: ask price, buy something, thank.",
     allowedLatin: ["gamarjoba", "madloba", "ramdeni ghirs", "tsqali", "suveniri", "karti", "tanxa", "cheki", "dzviria", "tu sheidzleba"],
     goals: [
@@ -284,6 +323,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "taxi_driver",
     npcName: "Driver",
     character: "driver",
+    portrait: "/georgia/people/driver.jpg",
     context: "SCENE: taxi toward Gudauri. Destination + stop here. Soft weather chat (tsivi/tovli/tskheli/kargi).",
     allowedLatin: ["gamarjoba", "madloba", "gudauri", "gaacheret", "aq", "tsivi", "tovli", "tskheli", "kargi", "tu sheidzleba", "ramdeni khania"],
     goals: [
@@ -310,6 +350,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "hotel_desk",
     npcName: "Local",
     character: "desk",
+    portrait: "/georgia/people/desk.jpg",
     context: "SCENE: asking directions in a mountain village. sad aris…, martskhali/marjvena/pirdapir, bilieti.",
     allowedLatin: ["gamarjoba", "madloba", "sad aris", "kafe", "magazia", "tualeti", "sad aris tualeti", "martskhali", "marjvena", "pirdapir", "bilieti", "tu sheidzleba"],
     goals: [
@@ -341,6 +382,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "rental_clerk",
     npcName: "Rental clerk",
     character: "rental",
+    portrait: "/georgia/people/rental.jpg",
     context: "SCENE: ski rental shop. Two kits, size, hire. Beginner tourist Georgian.",
     allowedLatin: ["gamarjoba", "gvchirdeba", "ori komplekti", "zoma", "dagireba", "madloba", "tu sheidzleba"],
     goals: [
@@ -366,6 +408,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "lift_attendant",
     npcName: "Attendant",
     character: "lift",
+    portrait: "/georgia/people/lift.jpg",
     context: "SCENE: lift pass / piste board. Pass, open/closed, help, cold.",
     allowedLatin: ["gamarjoba", "madloba", "ski pass", "gakhsnilia", "daketilia", "daxmareba", "tsivi", "tu sheidzleba", "elevatori"],
     goals: [
@@ -392,6 +435,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "pharmacist",
     npcName: "Pharmacist",
     character: "pharmacist",
+    portrait: "/georgia/people/pharmacist.jpg",
     context: "SCENE: pharmacy. Humble tourist phrases for headache/medicine. No medical drama.",
     allowedLatin: ["gamarjoba", "apteka", "tavis tkivili", "tsamali", "tu sheidzleba", "madloba", "ukatsravad"],
     goals: [
@@ -422,6 +466,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "waiter",
     npcName: "Waiter",
     character: "waiter",
+    portrait: "/georgia/people/waiter.jpg",
+    objectIds: ["qava", "chai", "sashmeli"],
     context: "SCENE: village restaurant. Khachapuri/khinkali/beer or wine, vegetarian OK, delicious, bill.",
     allowedLatin: ["gamarjoba", "khachapuri", "khinkali", "ludi", "ghvino", "vegetariani", "gemrielia", "angarishi", "madloba", "tu sheidzleba"],
     goals: [
@@ -447,6 +493,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     role: "hotel_desk",
     npcName: "Receptionist",
     character: "desk",
+    portrait: "/georgia/people/desk.jpg",
     context: "SCENE: hotel checkout morning. Guest recycles greetings, checkout word, goodbye. Short and warm.",
     allowedLatin: ["gamarjoba", "gatsereba", "madloba", "gagimarjos", "taksi", "tu sheidzleba", "ki", "ara"],
     goals: [
