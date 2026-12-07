@@ -269,6 +269,15 @@ export function Roleplay({
       </div>
 
       {error ? <p className="mt-3 text-[14px] text-amber-950">{error}</p> : null}
+      {error && scene.speakFirst && history.length === 0 && !busy ? (
+        <button
+          type="button"
+          className="mt-2 rounded-xl border border-[#1c2a24]/20 bg-white px-4 py-2 text-[14px] font-semibold"
+          onClick={() => void openLine()}
+        >
+          Try opening again
+        </button>
+      ) : null}
 
       <form
         className="mt-4 space-y-2"

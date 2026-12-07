@@ -32,12 +32,12 @@ export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onD
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#3d6b5a]">Sign / reading</p>
       <h2 className="mt-2 font-serif text-3xl font-bold text-[#1c2a24]">{reading.title}</h2>
       <p className="mt-2 text-[14px] text-[#5a7368]">
-        Read the Mkhedruli first. English stays hidden until you try.
+        Read the Mkhedruli first. Latin and English stay hidden until you try.
       </p>
 
       <div className="mt-5 rounded-xl border border-[#1c2a24]/10 bg-[#14241c] px-4 py-5 text-[#eef6f1]">
         <p className="text-[26px] leading-relaxed tracking-wide">{reading.bodyKa}</p>
-        <p className="mt-3 font-mono text-[14px] text-[#8fbfa8]">{reading.bodyLatin}</p>
+        {locked ? <p className="mt-3 font-mono text-[14px] text-[#8fbfa8]">{reading.bodyLatin}</p> : null}
         {locked ? <p className="mt-2 text-[14px] text-[#c5d8cc]">{reading.glossEn}</p> : null}
       </div>
 
