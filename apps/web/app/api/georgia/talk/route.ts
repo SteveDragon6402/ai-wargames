@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
 import { sceneById, type GeorgiaNpcRole } from "@/app/georgia/content/scenes";
+import { stripEnglishSpoilers } from "@/app/georgia/lib/npc-line";
 
 export const maxDuration = 60;
 
@@ -30,14 +31,19 @@ const SPEAK: Anthropic.Tool = {
   input_schema: {
     type: "object",
     properties: {
-      line: { type: "string", description: "What you say (Georgian preferred; short English only if they are lost)." },
+      line: {
+        type: "string",
+        description:
+          "What you say on screen: Georgian Mkhedruli and/or latin Georgian only. Never English words or (english) glosses.",
+      },
       audio: {
         type: "string",
-        description: "Same words, optionally with [warm] [short pause] [pleased] delivery tags for TTS.",
+        description: "Same Georgian words, optionally with [warm] [short pause] [pleased] delivery tags for TTS. No English.",
       },
       latinHint: {
         type: "string",
-        description: "Optional latin transliteration of your Georgian line for the student's screen.",
+        description:
+          "Optional latin/roman transliteration of your Georgian line only — never English translations or parenthetical glosses.",
       },
     },
     required: ["line", "audio"],
@@ -72,7 +78,7 @@ const ADD_PHRASE: Anthropic.Tool = {
 
 function npcSystem(role: GeorgiaNpcRole, npcName: string): string {
   const base =
-    "You are in a Georgia ski-trip tourist language game. The guest TYPES latin/roman Georgian (not Mkhedruli). Broken tourist Georgian is welcome. Stay in character. Short turns. Never lecture grammar. Never dump a full answer line unless they are completely stuck after soft hints. Softly restate meaning in English when they miss, then nudge. Do not mention goals, levels, tutors, or systems.";
+    "You are in a Georgia ski-trip tourist language game. The guest TYPES latin/roman Georgian (not Mkhedruli). Broken tourist Georgian is welcome. Stay in character. Short turns. Never lecture grammar. Never dump a full answer line unless they are completely stuck after soft hints. Never put English in speak.line, audio, or latinHint — no translations, no (hello…) parentheticals. Soft Help handles English meaning; you stay in Georgian. Do not mention goals, levels, tutors, or systems.";
   switch (role) {
     case "cabin_crew":
     case "meal_crew":
@@ -176,8 +182,10 @@ export async function POST(req: NextRequest) {
   if (missingGoals.length <= 1 && goals.length) {
     director.push("[PACE]: Most goals done — wrap up warmly soon.");
   }
-  if (difficulty === "gentle") director.push("[PACE]: Extra gentle; short Georgian + meaning restates.");
-  if (difficulty === "stretch") director.push("[PACE]: Slightly more Georgian; less English.");
+  if (difficulty === "gentle") {
+    director.push("[PACE]: Extra gentle; short Georgian only. No English in line/latinHint.");
+  }
+  if (difficulty === "stretch") director.push("[PACE]: Slightly denser Georgian; still no English glosses.");
   if (!opening && priorNpcLine) {
     director.push("[ANTI-REPEAT]: Do not repeat your previous line or ask the same question again. Answer what the guest just said with a new short line.");
   }
@@ -193,7 +201,7 @@ ${scene?.context ?? context}
 
 Allowed tourist latin (prefer staying near these): ${allowed.join(", ") || "(survival basics)"}.
 
-When you call speak: line = words on screen; audio = same words with optional delivery tags. latinHint = latin transliteration if line is Mkhedruli/Georgian.
+When you call speak: line = Georgian on screen (Mkhedruli and/or latin) with ZERO English; audio = same + optional delivery tags; latinHint = latin transliteration ONLY (no English glosses).
 Call goal_done when they clearly earn a goal — only the goals they just demonstrated, not the whole list. Call add_phrase for one keeper line. Call speak last.
 
 Private notes (never mention):
@@ -272,6 +280,13 @@ ${director.join("\n") || "(none)"}`;
     }
     messages.push({ role: "user", content: toolResults });
   }
+
+  if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
+
+  // Hard guard: models often dump "(hello! …)" into line/latinHint on gentle.
+  line = stripEnglishSpoilers(line);
+  latinHint = stripEnglishSpoilers(latinHint);
+  audio = stripEnglishSpoilers(audio);
 
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 
