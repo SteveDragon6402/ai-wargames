@@ -2,20 +2,40 @@
 
 import { useMemo, useState } from "react";
 import { getGeorgiaDayFlow } from "../content/flow";
+import { isRecallDay } from "../content/plan";
 import { lessonById } from "../content/lessons";
 import { readingById } from "../content/readings";
 import { sceneForDay } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
 import { useGeorgia } from "../hooks/useGeorgia";
+import { isCheckpointDay } from "../lib/checkpoints";
+import { GEORGIA_MAX_DAY } from "../lib/save";
+import type { GeorgiaTalkTurn } from "../lib/voice";
 import { requiredGoals } from "../lib/goals";
+import { Checkpoint } from "./Checkpoint";
 import { DayClose } from "./DayClose";
 import { GeorgiaPractice } from "./GeorgiaPractice";
 import { LessonStage } from "./LessonStage";
 import { ReadingPanel } from "./ReadingPanel";
+import { Review, type GeorgiaReviewLine } from "./Review";
 import { Roleplay, type RoleplayMiss } from "./Roleplay";
+import { SelectionMenu } from "./SelectionMenu";
 import { TransitionScreen } from "./TransitionScreen";
+import { Tutorial } from "./Tutorial";
+import { VocabIntro } from "./VocabIntro";
 
-type Phase = "hub" | "open" | "lesson" | "roleplay" | "flashcards" | "reading" | "close";
+type Phase =
+  | "hub"
+  | "tutorial"
+  | "open"
+  | "vocab"
+  | "lesson"
+  | "roleplay"
+  | "review"
+  | "flashcards"
+  | "reading"
+  | "checkpoint"
+  | "close";
 
 export function Georgia() {
   const stay = useGeorgia();
@@ -26,17 +46,63 @@ export function Georgia() {
   const lesson = lessonById(plan.lessonId);
   const reading = readingById(plan.readingId);
   const scene = sceneForDay(day);
-  const dayVocabLatin = useMemo(() => vocabForDay(day).map((v) => v.latin), [day]);
+  const dayVocab = useMemo(() => vocabForDay(day), [day]);
+  const dayVocabLatin = useMemo(() => dayVocab.map((v) => v.latin), [dayVocab]);
+  const recall = isRecallDay(day);
 
   const [phase, setPhase] = useState<Phase>("hub");
   const [misses, setMisses] = useState<RoleplayMiss[]>([]);
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
+  const [reviewLines, setReviewLines] = useState<GeorgiaReviewLine[]>([]);
+  const [reviewPhrases, setReviewPhrases] = useState<{ latin: string; en: string; ka?: string }[]>([]);
+  const [checkpointScore, setCheckpointScore] = useState<string | null>(null);
 
   function startDay(target: number) {
     setActiveDay(target);
     setMisses([]);
     setGoalsDone([]);
-    setPhase("open");
+    setReviewLines([]);
+    setReviewPhrases([]);
+    setCheckpointScore(null);
+    if (!stay.save.tutorialDone && target === 1) {
+      setPhase("tutorial");
+    } else {
+      setPhase("open");
+    }
+  }
+
+  function afterOpen() {
+    setPhase(recall ? "vocab" : "lesson");
+  }
+
+  function afterLessonOrVocab() {
+    setPhase("roleplay");
+  }
+
+  function finishReadingAndMaybeCheckpoint() {
+    void stay
+      .completeDay(day, {
+        scenariosDone: [plan.sceneId],
+        lessonsDone: recall ? [] : [plan.lessonId],
+        readingsDone: reading ? [plan.readingId] : [],
+        gaps: misses.map((m) => ({ id: m.id, note: m.note })),
+        drill: misses.map((m) => ({ ka: m.ka, latin: m.latin, en: m.en })),
+      })
+      .then(() => {
+        if (isCheckpointDay(day) && !(stay.save.checkpointsDone ?? []).includes(day)) {
+          setPhase("checkpoint");
+        } else {
+          setPhase("close");
+        }
+      });
+  }
+
+  function turnsToReviewLines(history: GeorgiaTalkTurn[]): GeorgiaReviewLine[] {
+    return history.map((turn) => ({
+      role: turn.who === "you" ? "you" : "them",
+      text: turn.text,
+      pointed: turn.pointed,
+    }));
   }
 
   const required = requiredGoals(scene.goals);
@@ -51,17 +117,24 @@ export function Georgia() {
   const practiceExtra =
     misses.length > 0
       ? misses.map((m) => ({ id: m.id, ka: m.ka, latin: m.latin, en: m.en }))
-      : day >= 14
-        ? vocabForDay(1)
-            .filter((v) => v.core)
-            .slice(0, 3)
-            .map((v) => ({ id: v.id, ka: v.ka, latin: v.latin, en: v.en }))
-        : [];
+      : reviewPhrases.length > 0
+        ? reviewPhrases.slice(0, 4).map((p, i) => ({
+            id: `review-${i}-${p.latin}`,
+            ka: p.ka ?? "",
+            latin: p.latin,
+            en: p.en,
+          }))
+        : day >= 14
+          ? vocabForDay(1)
+              .filter((v) => v.core)
+              .slice(0, 3)
+              .map((v) => ({ id: v.id, ka: v.ka, latin: v.latin, en: v.en }))
+          : [];
 
   if (!stay.loaded) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#eef3f0] text-[#1c2a24]">
-        <p className="font-serif text-2xl">Landing in Georgia…</p>
+      <main className="flex min-h-dvh items-center justify-center text-[#1c2a24]">
+        <p className="ga-display text-2xl">Landing in Georgia…</p>
       </main>
     );
   }
@@ -71,7 +144,7 @@ export function Georgia() {
       <DayClose
         day={day}
         streak={Math.max(1, stay.save.day)}
-        note={flow.closeNote}
+        note={checkpointScore ? `${flow.closeNote} ${checkpointScore}` : flow.closeNote}
         nextHint={flow.nextDayHint}
         goalSummary={goalSummary}
         onAgain={() => startDay(day)}
@@ -79,8 +152,23 @@ export function Georgia() {
           setActiveDay(null);
           setPhase("hub");
         }}
-        onContinue={day < 14 ? () => startDay(day + 1) : undefined}
+        onContinue={day < GEORGIA_MAX_DAY ? () => startDay(day + 1) : undefined}
       />
+    );
+  }
+
+  if (phase === "tutorial") {
+    return (
+      <main className="px-4 py-8 text-[#1c2a24]">
+        <div className="mx-auto w-full max-w-xl">
+          <Tutorial
+            onDone={() => {
+              void stay.markTutorialDone().then(() => setPhase("open"));
+            }}
+          />
+        </div>
+        <SelectionMenu />
+      </main>
     );
   }
 
@@ -91,42 +179,70 @@ export function Georgia() {
         title={flow.open.title}
         body={flow.open.body}
         cta={flow.open.cta}
-        onContinue={() => setPhase("lesson")}
+        onContinue={afterOpen}
       />
     );
   }
 
+  if (phase === "checkpoint") {
+    return (
+      <main className="px-4 py-8 text-[#1c2a24]">
+        <div className="mx-auto w-full max-w-xl">
+          <Checkpoint
+            day={day}
+            onDone={(score) => {
+              setCheckpointScore(`Checkpoint ${score.correct}/${score.total}.`);
+              void stay.markCheckpointDone(day).then(() => setPhase("close"));
+            }}
+          />
+        </div>
+        <SelectionMenu />
+      </main>
+    );
+  }
+
   return (
-    <main className="min-h-dvh bg-[#eef3f0] px-4 py-8 text-[#1c2a24]">
+    <main className="px-4 py-8 text-[#1c2a24]">
       <div className="mx-auto w-full max-w-xl">
         <header className="mb-6 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#3d6b5a]">Tourist Mode — Georgia</p>
-            <h1 className="mt-1 font-serif text-3xl font-bold">{plan.title}</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#3d6b5a]">Tourist Mode — Georgia</p>
+            <h1 className="ga-display mt-1 text-3xl text-[#1c2a24]">{plan.title}</h1>
           </div>
-          <p className="text-sm tabular-nums text-[#5a7368]">Day {day} / 14</p>
+          <p className="text-sm tabular-nums text-[#5a7368]">
+            Day {day} / {GEORGIA_MAX_DAY}
+          </p>
         </header>
 
         {phase === "hub" ? (
-          <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5 shadow-sm">
+          <section className="ga-sheet rounded-xl p-5">
             <p className="text-[15px] leading-relaxed text-[#31443b]">
-              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: short lesson with Listen → one AI
-              conversation → flashcards.
+              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: short vocab/lesson → one
+              conversation (point + gesture) → review → flashcards
+              {stay.currentDay >= 15 ? " · recall block" : ""}.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
-              Progress: {stay.save.day} / 14 days complete
-              {stay.save.day > 0 ? ` · streak ${stay.save.day}` : ""}.
+              Progress: {stay.save.day} / {GEORGIA_MAX_DAY} days complete
+              {stay.save.day > 0 ? ` · streak ${stay.save.day}` : ""}
+              {(stay.save.checkpointsDone ?? []).length
+                ? ` · checkpoints ${(stay.save.checkpointsDone ?? []).join(", ")}`
+                : ""}
+              .
             </p>
             <button
               type="button"
-              className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-4 text-lg font-bold text-[#eef6f1]"
+              className="ga-button ga-button-primary mt-6 w-full px-5 py-4 text-lg"
               onClick={() => startDay(stay.currentDay)}
             >
-              {stay.save.day >= 14 ? "Replay Day 14 →" : `Start Day ${stay.currentDay} →`}
+              {stay.save.day >= GEORGIA_MAX_DAY
+                ? `Replay Day ${GEORGIA_MAX_DAY} →`
+                : !stay.save.tutorialDone && stay.currentDay === 1
+                  ? "Start tutorial →"
+                  : `Start Day ${stay.currentDay} →`}
             </button>
             {stay.save.day >= 1 ? (
               <div className="mt-4 flex flex-wrap gap-2">
-                {Array.from({ length: Math.min(14, stay.save.day + 1) }, (_, i) => i + 1).map((d) => (
+                {Array.from({ length: Math.min(GEORGIA_MAX_DAY, stay.save.day + 1) }, (_, i) => i + 1).map((d) => (
                   <button
                     key={d}
                     type="button"
@@ -134,6 +250,7 @@ export function Georgia() {
                     onClick={() => startDay(d)}
                   >
                     Day {d}
+                    {isCheckpointDay(d) ? " ★" : ""}
                   </button>
                 ))}
               </div>
@@ -158,6 +275,8 @@ export function Georgia() {
                       setActiveDay(null);
                       setMisses([]);
                       setGoalsDone([]);
+                      setReviewLines([]);
+                      setReviewPhrases([]);
                       setPhase("hub");
                     });
                   }}
@@ -169,18 +288,23 @@ export function Georgia() {
           </section>
         ) : null}
 
-        {phase === "lesson" && lesson ? (
-          <LessonStage
-            lesson={lesson}
-            sceneAim={plan.focusNote}
-            onDone={() => setPhase("roleplay")}
+        {phase === "vocab" ? (
+          <VocabIntro
+            day={day}
+            items={dayVocab.filter((v) => v.core).slice(0, 6)}
+            onDone={afterLessonOrVocab}
+            doneLabel="Enter the scene →"
           />
+        ) : null}
+
+        {phase === "lesson" && lesson ? (
+          <LessonStage lesson={lesson} sceneAim={plan.focusNote} onDone={afterLessonOrVocab} />
         ) : null}
 
         {phase === "lesson" && !lesson ? (
           <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/80 p-5">
             <p>Lesson missing for {plan.lessonId}.</p>
-            <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={() => setPhase("roleplay")}>
+            <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={afterLessonOrVocab}>
               Continue
             </button>
           </section>
@@ -190,12 +314,31 @@ export function Georgia() {
           <Roleplay
             key={`${day}-${scene.id}`}
             scene={scene}
+            day={day}
+            placeVisits={stay.save.visits[scene.place] ?? 0}
+            listeningMode={stay.save.listeningMode ?? "auto"}
             knownLatin={[...dayVocabLatin, ...scene.allowedLatin]}
             onDone={(result) => {
               setMisses(result.misses);
               setGoalsDone(result.goalsDone);
-              setPhase("flashcards");
+              setReviewLines(turnsToReviewLines(result.history));
+              setPhase("review");
             }}
+          />
+        ) : null}
+
+        {phase === "review" ? (
+          <Review
+            key={`review-${day}-${reviewLines.length}`}
+            lines={
+              reviewLines.length
+                ? reviewLines
+                : [{ role: "them", text: "(No lines recorded — still worth a quick tip.)" }]
+            }
+            scene={scene.id}
+            voice={scene.character}
+            onDrill={(phrases) => setReviewPhrases(phrases)}
+            onContinue={() => setPhase("flashcards")}
           />
         ) : null}
 
@@ -205,50 +348,28 @@ export function Georgia() {
             extra={practiceExtra}
             gapIds={[...stay.save.gaps.map((g) => g.id), ...misses.map((m) => m.id)]}
             masteredIds={stay.save.mastered}
-            onDone={() => setPhase("reading")}
+            onDone={() => {
+              if (reading) setPhase("reading");
+              else finishReadingAndMaybeCheckpoint();
+            }}
           />
         ) : null}
 
         {phase === "reading" && reading ? (
-          <ReadingPanel
-            reading={reading}
-            onDone={() => {
-              void stay
-                .completeDay(day, {
-                  scenariosDone: [plan.sceneId],
-                  lessonsDone: [plan.lessonId],
-                  readingsDone: [plan.readingId],
-                  gaps: misses.map((m) => ({ id: m.id, note: m.note })),
-                  drill: misses.map((m) => ({ ka: m.ka, latin: m.latin, en: m.en })),
-                })
-                .then(() => setPhase("close"));
-            }}
-          />
+          <ReadingPanel reading={reading} onDone={finishReadingAndMaybeCheckpoint} />
         ) : null}
 
         {phase === "reading" && !reading ? (
           <section className="rounded-2xl border border-[#1c2a24]/15 bg-white p-5">
             <p>Reading missing — finishing day anyway.</p>
-            <button
-              type="button"
-              className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white"
-              onClick={() => {
-                void stay
-                  .completeDay(day, {
-                    scenariosDone: [plan.sceneId],
-                    lessonsDone: [plan.lessonId],
-                    readingsDone: [],
-                    gaps: misses.map((m) => ({ id: m.id, note: m.note })),
-                    drill: misses.map((m) => ({ ka: m.ka, latin: m.latin, en: m.en })),
-                  })
-                  .then(() => setPhase("close"));
-              }}
-            >
+            <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={finishReadingAndMaybeCheckpoint}>
               Finish day →
             </button>
           </section>
         ) : null}
+
       </div>
+      <SelectionMenu />
     </main>
   );
 }

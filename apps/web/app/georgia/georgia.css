@@ -1,0 +1,163 @@
+/* Georgia Tourist Mode — warm craft chrome (Séjour-adjacent, mountain greens). */
+.ga-page {
+  min-height: 100dvh;
+  color: #1c2a24;
+  background:
+    radial-gradient(900px 420px at 50% -8%, rgb(61 107 90 / 0.14), transparent 58%),
+    linear-gradient(180deg, #e8f0eb 0%, #eef3f0 42%, #e4ece7 100%);
+  font-family: var(--font-ep-body), Georgia, "Times New Roman", serif;
+}
+
+.ga-display {
+  font-family: var(--font-ep-display), Georgia, "Times New Roman", serif;
+}
+
+.ga-sheet {
+  background: rgb(255 255 255 / 0.72);
+  border: 1px solid rgb(28 42 36 / 0.12);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.65) inset;
+}
+
+.ga-you {
+  color: #5a7368;
+  text-align: right;
+}
+
+.ga-them {
+  color: #1c2a24;
+}
+
+.ga-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgb(28 42 36 / 0.22);
+  background: #fff;
+  padding: 0.55rem 0.95rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #1c2a24;
+}
+
+.ga-button:disabled {
+  opacity: 0.5;
+}
+
+.ga-button-primary {
+  background: #1c2a24;
+  border-color: #1c2a24;
+  color: #eef6f1;
+}
+
+.ga-object {
+  width: 4.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border-radius: 0.65rem;
+  border: 2px solid rgb(28 42 36 / 0.16);
+  background: #fff;
+  padding: 0;
+}
+
+.ga-object[aria-pressed="true"] {
+  border-color: #1c2a24;
+  box-shadow: 0 0 0 3px rgb(61 107 90 / 0.28);
+}
+
+.ga-object img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ga-menu-wrap {
+  margin-top: 0.35rem;
+}
+
+.ga-menu {
+  margin-top: 0.55rem;
+  border: 2px solid rgb(28 42 36 / 0.22);
+  border-radius: 0.75rem;
+  background:
+    linear-gradient(180deg, #2a3a32 0%, #1c2a24 100%);
+  color: #f4f7f2;
+  padding: 0.85rem 1rem 0.75rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+.ga-menu-title {
+  margin: 0;
+  font-family: Georgia, "Noto Serif Georgian", serif;
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.ga-menu-list {
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ga-menu-line {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: inherit;
+  padding: 0.4rem 0.55rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ga-menu-line:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.ga-menu-line[aria-pressed="true"] {
+  border-color: rgb(214 232 220 / 0.55);
+  background: rgb(255 255 255 / 0.1);
+}
+
+.ga-menu-ka {
+  font-family: "Noto Sans Georgian", "Noto Serif Georgian", Georgia, serif;
+  font-size: 1.12rem;
+  letter-spacing: 0.02em;
+}
+
+.ga-menu-price {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+  font-size: 0.95rem;
+}
+
+.ga-menu-hint {
+  margin: 0.65rem 0 0;
+  font-size: 0.78rem;
+  opacity: 0.72;
+  text-align: center;
+}
+
+.ga-chat {
+  min-height: 12rem;
+  max-height: min(42vh, 22rem);
+  overflow-y: auto;
+  border-top: 1px solid rgb(28 42 36 / 0.1);
+  border-bottom: 1px solid rgb(28 42 36 / 0.1);
+  background: rgb(244 250 246 / 0.55);
+  padding: 0.85rem 0.95rem;
+}
+
+.ga-line {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.45;
+}

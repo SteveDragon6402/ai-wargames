@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scrubLatinFromProse, stripDeliveryTags, stripEnglishSpoilers } from "./npc-line";
+import {
+  hasMkhedruli,
+  romanizeSpokenLine,
+  scrubLatinFromProse,
+  stripDeliveryTags,
+  stripEnglishFromSpeech,
+  stripEnglishSpoilers,
+} from "./npc-line";
 
 test("stripEnglishSpoilers removes English parentheticals from latin lines", () => {
   assert.equal(
@@ -17,6 +24,11 @@ test("stripEnglishSpoilers removes English parentheticals from latin lines", () 
   );
 });
 
+test("stripEnglishSpoilers removes trailing dash English glosses", () => {
+  assert.equal(stripEnglishSpoilers("tsqali — water or a snack?"), "tsqali");
+  assert.equal(stripEnglishSpoilers("Gamarjoba! Tsqali - water?"), "Gamarjoba! Tsqali");
+});
+
 test("stripEnglishSpoilers keeps Mkhedruli parentheticals", () => {
   assert.equal(stripEnglishSpoilers("გამარჯობა (გამარჯობა)"), "გამარჯობა (გამარჯობა)");
 });
@@ -25,10 +37,29 @@ test("stripEnglishSpoilers leaves clean lines alone", () => {
   assert.equal(stripEnglishSpoilers("gamarjoba! tsqali tu sheidzleba?"), "gamarjoba! tsqali tu sheidzleba?");
 });
 
+test("stripEnglishFromSpeech drops embedded English on Day5+ lines", () => {
+  assert.equal(
+    stripEnglishFromSpeech("Welcome — what can I get you? qava tu chai?", "qava tu chai?"),
+    "qava tu chai?",
+  );
+  assert.equal(stripEnglishFromSpeech("gamarjoba! erti qava?", "gamarjoba! erti qava?"), "gamarjoba! erti qava?");
+});
+
 test("stripDeliveryTags removes TTS brackets from on-screen line", () => {
   assert.equal(stripDeliveryTags("გამარჯობა! [warm] სუვენირი?"), "გამარჯობა! სუვენირი?");
   assert.equal(stripDeliveryTags("Gamarjoba! [warm] [short pause] tsqali?"), "Gamarjoba! tsqali?");
   assert.equal(stripDeliveryTags("gamarjoba! [pleased] gatsereba?"), "gamarjoba! gatsereba?");
+});
+
+test("romanizeSpokenLine strips Mkhedruli from chat lines", () => {
+  assert.equal(romanizeSpokenLine("გამარჯობა! წყალი?", "gamarjoba! tsqali?"), "gamarjoba! tsqali?");
+  assert.equal(
+    romanizeSpokenLine("გამარჯობა! (gamarjoba!) Hello! Tsqali - water?", "gamarjoba"),
+    "(gamarjoba!) Hello! Tsqali - water?",
+  );
+  assert.equal(romanizeSpokenLine("Gamarjoba! tsqali tu sashmeli?", "gamarjoba"), "Gamarjoba! tsqali tu sashmeli?");
+  assert.equal(hasMkhedruli("გამარჯობა"), true);
+  assert.equal(hasMkhedruli("gamarjoba"), false);
 });
 
 test("scrubLatinFromProse removes cue words on soft-help count 1", () => {

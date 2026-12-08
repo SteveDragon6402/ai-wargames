@@ -141,8 +141,17 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "wifi_d14", ka: "ვაი-ფაი", latin: "wifi", en: "wifi", domain: "hotel_stay", day: 14, core: false, acceptLatin: ["wi fi", "wi-fi", "interneti"] }),
 ];
 
+/** Teach days use that day's deck; recall days 15–18 remix prior core bands. */
 export function vocabForDay(day: number): GeorgiaVocabItem[] {
-  return GEORGIA_VOCAB_ITEMS.filter((item) => item.day === day);
+  if (day <= 14) return GEORGIA_VOCAB_ITEMS.filter((item) => item.day === day);
+  const bands: Record<number, number[]> = {
+    15: [1, 2, 5],
+    16: [3, 4, 7],
+    17: [8, 10, 11],
+    18: [12, 13, 14],
+  };
+  const days = bands[day] ?? [1];
+  return GEORGIA_VOCAB_ITEMS.filter((item) => item.core && days.includes(item.day));
 }
 
 export function vocabById(id: string): GeorgiaVocabItem | undefined {

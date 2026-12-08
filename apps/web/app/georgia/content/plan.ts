@@ -152,9 +152,57 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
     focusNote: "Checkout, goodbye, recycle survival phrases.",
   },
+  // Days 15–18 — recall / repetition (overnight brief; French uses /course/vocab + weeklies instead)
+  {
+    day: 15,
+    week: 2,
+    title: "Recall · cabin & café",
+    lessonId: "cabin_basics",
+    sceneId: "recall_cafe_day15",
+    readingId: "cafe_menu",
+    unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
+    focusNote: "Recall greetings and café orders — no new vocabulary.",
+  },
+  {
+    day: 16,
+    week: 2,
+    title: "Recall · hotel & shop",
+    lessonId: "hotel_checkin",
+    sceneId: "recall_shop_day16",
+    readingId: "price_tags",
+    unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
+    focusNote: "Recall desk + prices without English gloss crutches.",
+  },
+  {
+    day: 17,
+    week: 2,
+    title: "Recall · mountain",
+    lessonId: "ski_rental",
+    sceneId: "recall_rental_day17",
+    readingId: "rental_board",
+    unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
+    focusNote: "Recall rental and piste survival lines.",
+  },
+  {
+    day: 18,
+    week: 2,
+    title: "Recall · farewell mix",
+    lessonId: "capstone",
+    sceneId: "recall_capstone_day18",
+    readingId: "postcard",
+    unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
+    focusNote: "Final recall: checkout, thanks, goodbye.",
+  },
 ];
 
+export const GEORGIA_TEACH_DAYS = 14;
+export const GEORGIA_MAX_DAY = 18;
+
 export function getGeorgiaDayPlan(day: number): GeorgiaDayPlan {
-  const clamped = Math.max(1, Math.min(14, day));
+  const clamped = Math.max(1, Math.min(GEORGIA_MAX_DAY, day));
   return GEORGIA_DAY_PLANS[clamped - 1]!;
+}
+
+export function isRecallDay(day: number): boolean {
+  return day >= 15 && day <= GEORGIA_MAX_DAY;
 }

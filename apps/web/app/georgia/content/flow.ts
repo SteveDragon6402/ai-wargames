@@ -121,10 +121,50 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
       open: t(
         "Day 14 · Capstone",
         "Checkout & goodbye",
-        "One desk scene: check out, thank, goodbye. Mostly review.",
+        "One desk scene: check out, thank, goodbye. Mostly review. Checkpoint today.",
         "Open the lesson →",
       ),
-      closeNote: "Fourteen days of tourist Georgian — saved.",
+      closeNote: "Fourteen teach days done — recall block next.",
+      nextDayHint: "Days 15–18: recall and repetition.",
+    },
+    15: {
+      open: t(
+        "Day 15 · Recall",
+        "Cabin & café again",
+        "No new words. Re-order at the café from the Mkhedruli board.",
+        "Open recall →",
+      ),
+      closeNote: "Café recall saved.",
+      nextDayHint: "Tomorrow: hotel & shop recall.",
+    },
+    16: {
+      open: t(
+        "Day 16 · Recall",
+        "Hotel & shop",
+        "Prices and desk lines without English gloss crutches.",
+        "Open recall →",
+      ),
+      closeNote: "Shop recall saved.",
+      nextDayHint: "Tomorrow: mountain recall.",
+    },
+    17: {
+      open: t(
+        "Day 17 · Recall",
+        "Mountain kit",
+        "Two kits and size — listen first if the words hide.",
+        "Open recall →",
+      ),
+      closeNote: "Mountain recall saved.",
+      nextDayHint: "Tomorrow: farewell mix.",
+    },
+    18: {
+      open: t(
+        "Day 18 · Final recall",
+        "Checkout once more",
+        "Last desk scene: checkout, thanks, goodbye.",
+        "Open recall →",
+      ),
+      closeNote: "Eighteen days — tourist Georgian trip complete.",
       nextDayHint: "Replay any day from the hub whenever you like.",
     },
   };
@@ -132,7 +172,7 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
   const flow = opens[plan.day] ?? {
     open: t(`Day ${plan.day}`, plan.title, plan.focusNote, "Open the lesson →"),
     closeNote: "Day saved.",
-    nextDayHint: plan.day < 14 ? "See you tomorrow." : "Course complete.",
+    nextDayHint: plan.day < 18 ? "See you tomorrow." : "Course complete.",
   };
 
   return { plan, ...flow };

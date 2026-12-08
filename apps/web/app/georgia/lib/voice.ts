@@ -186,6 +186,8 @@ export interface GeorgiaTalkTurn {
   text: string;
   audio?: string;
   latinHint?: string;
+  pointed?: string;
+  gesture?: string;
 }
 
 export interface GeorgiaTalkReply {
@@ -209,6 +211,8 @@ export async function talkGeorgia(body: {
   helpDirective?: string;
   goalsDone?: string[];
   difficulty?: "gentle" | "steady" | "stretch";
+  pointed?: string;
+  gesture?: string;
 }): Promise<GeorgiaTalkReply> {
   const empty: GeorgiaTalkReply = { line: "", audio: "", phrases: [], goalsDone: [] };
   try {
