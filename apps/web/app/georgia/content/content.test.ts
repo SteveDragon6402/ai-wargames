@@ -52,6 +52,15 @@ test("every scene has an NPC portrait path", () => {
   }
 });
 
+test("tray/menu/shop-like days attach pointing objects", () => {
+  const withObjects = new Set(
+    GEORGIA_SCENES.filter((s) => (s.objectIds?.length ?? 0) > 0).map((s) => s.day),
+  );
+  for (const day of [1, 2, 4, 5, 7, 10, 11, 12, 13]) {
+    assert.ok(withObjects.has(day), `day ${day} should have pointing objects`);
+  }
+});
+
 test("days 2–14 keep one AI scene each (immersion loop, not quiz prompts)", () => {
   const expected: Record<number, string> = {
     2: "inflight_meal_day2",

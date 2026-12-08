@@ -48,6 +48,34 @@ export const GEORGIA_OBJECTS: Record<string, GeorgiaPointObject> = {
     en: "souvenir",
     image: "/georgia/objects/suveniri.jpg",
   },
+  gasaghebi: {
+    id: "gasaghebi",
+    latin: "gasaghebi",
+    ka: "გასაღები",
+    en: "key",
+    image: "/georgia/objects/gasaghebi.jpg",
+  },
+  komplekti: {
+    id: "komplekti",
+    latin: "komplekti",
+    ka: "კომპლექტი",
+    en: "ski kit",
+    image: "/georgia/objects/komplekti.jpg",
+  },
+  skipasi: {
+    id: "skipasi",
+    latin: "ski pass",
+    ka: "სკი პასი",
+    en: "ski pass",
+    image: "/georgia/objects/skipasi.jpg",
+  },
+  tsamali: {
+    id: "tsamali",
+    latin: "tsamali",
+    ka: "წამალი",
+    en: "medicine",
+    image: "/georgia/objects/tsamali.jpg",
+  },
 };
 
 export function georgiaObjectById(id: string): GeorgiaPointObject | undefined {

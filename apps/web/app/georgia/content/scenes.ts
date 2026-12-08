@@ -178,8 +178,9 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Receptionist",
     character: "desk",
     portrait: "/georgia/people/desk.jpg",
+    objectIds: ["gasaghebi"],
     context:
-      "SCENE: mountain hotel front desk. Guest couple checking in. Beginner Georgian. Goals: greet, say they have a reservation, say we are two / ori, thank. Wifi ask is a welcome bonus if they try it.",
+      "SCENE: mountain hotel front desk. Guest couple checking in. Beginner Georgian. Goals: greet, say they have a reservation, say we are two / ori, thank. Wifi ask is a welcome bonus if they try it. A room key may be on the desk for pointing.",
     allowedLatin: [
       "gamarjoba",
       "madloba",
@@ -383,7 +384,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Rental clerk",
     character: "rental",
     portrait: "/georgia/people/rental.jpg",
-    context: "SCENE: ski rental shop. Two kits, size, hire. Beginner tourist Georgian.",
+    objectIds: ["komplekti"],
+    context: "SCENE: ski rental shop. Two kits, size, hire. Beginner tourist Georgian. Ski kits are on the counter for pointing.",
     allowedLatin: ["gamarjoba", "gvchirdeba", "ori komplekti", "zoma", "dagireba", "madloba", "tu sheidzleba"],
     goals: [
       {
@@ -409,7 +411,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Attendant",
     character: "lift",
     portrait: "/georgia/people/lift.jpg",
-    context: "SCENE: lift pass / piste board. Pass, open/closed, help, cold.",
+    objectIds: ["skipasi"],
+    context: "SCENE: lift pass / piste board. Pass, open/closed, help, cold. A ski pass is on the counter for pointing.",
     allowedLatin: ["gamarjoba", "madloba", "ski pass", "gakhsnilia", "daketilia", "daxmareba", "tsivi", "tu sheidzleba", "elevatori"],
     goals: [
       { id: "pass", label: "Pass", note: "Mention ski pass.", cueLatin: ["ski pass", "skipasi", "pasi"], vocabId: "ski_pass" },
@@ -436,7 +439,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Pharmacist",
     character: "pharmacist",
     portrait: "/georgia/people/pharmacist.jpg",
-    context: "SCENE: pharmacy. Humble tourist phrases for headache/medicine. No medical drama.",
+    objectIds: ["tsamali"],
+    context: "SCENE: pharmacy. Humble tourist phrases for headache/medicine. No medical drama. Medicine on the counter for pointing.",
     allowedLatin: ["gamarjoba", "apteka", "tavis tkivili", "tsamali", "tu sheidzleba", "madloba", "ukatsravad"],
     goals: [
       {

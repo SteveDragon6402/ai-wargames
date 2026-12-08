@@ -4,7 +4,7 @@ import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropi
 import { GESTURES, isGesture } from "@/app/epicerie/lib/gerard";
 import { georgiaObjectById } from "@/app/georgia/content/objects";
 import { sceneById, type GeorgiaNpcRole } from "@/app/georgia/content/scenes";
-import { stripDeliveryTags, stripEnglishSpoilers } from "@/app/georgia/lib/npc-line";
+import { romanizeSpokenLine, stripDeliveryTags, stripEnglishSpoilers } from "@/app/georgia/lib/npc-line";
 
 export const maxDuration = 60;
 
@@ -43,19 +43,20 @@ const SPEAK_BILINGUAL: Anthropic.Tool = {
       line: {
         type: "string",
         description:
-          "What you say on screen. Prefer Georgian (Mkhedruli and/or latin). When helping a stuck beginner you may mix short English — even then, keep some Georgian words in the line (like Madame Rousseau).",
+          "What appears in the chat bubble: LATIN/roman Georgian only (absolute beginners cannot read Mkhedruli). Never use Georgian script in line. When helping a stuck beginner you may mix short English — even then, keep some latin Georgian words in the line (like Madame Rousseau).",
       },
       audio: {
         type: "string",
-        description: "Same words for TTS, optionally with [warm] [short pause] [pleased] delivery tags.",
+        description:
+          "TTS source: same words as line, optionally with [warm] [short pause] [pleased] tags. May use Mkhedruli here for clearer Georgian TTS if helpful.",
       },
       latinHint: {
         type: "string",
         description:
-          "Optional latin/roman of the Georgian parts — may include a short English gloss in parentheses when you switched to help.",
+          "Latin/roman of the Georgian parts (required if audio uses Mkhedruli). May include a short English gloss in parentheses when you switched to help.",
       },
     },
-    required: ["line", "audio"],
+    required: ["line", "audio", "latinHint"],
   },
 };
 
@@ -68,19 +69,20 @@ const SPEAK_KA_ONLY: Anthropic.Tool = {
       line: {
         type: "string",
         description:
-          "What you say on screen: Georgian Mkhedruli and/or latin Georgian only. Never English words or (english) glosses.",
+          "What appears in the chat bubble: LATIN/roman Georgian only. Never Mkhedruli script. Never English words or (english) glosses.",
       },
       audio: {
         type: "string",
-        description: "Same Georgian words, optionally with [warm] [short pause] [pleased] delivery tags for TTS. No English.",
+        description:
+          "TTS source: same Georgian words, optionally with [warm] [short pause] [pleased] tags. May use Mkhedruli for clearer TTS. No English.",
       },
       latinHint: {
         type: "string",
         description:
-          "Optional latin/roman transliteration of your Georgian line only — never English translations or parenthetical glosses.",
+          "Latin/roman transliteration of your Georgian line — required when audio uses Mkhedruli. Never English glosses.",
       },
     },
-    required: ["line", "audio"],
+    required: ["line", "audio", "latinHint"],
   },
 };
 
@@ -258,8 +260,8 @@ export async function POST(req: NextRequest) {
 
   const speakTool = bilingual ? SPEAK_BILINGUAL : SPEAK_KA_ONLY;
   const speakRules = bilingual
-    ? "When you call speak: line may mix Georgian + short English help (keep some Georgian in EN lines); audio = same + optional delivery tags; latinHint may gloss briefly. Prefer Georgian. Put any teaching English inside the spoken line itself — never as a separate gloss strip."
-    : "When you call speak: line = Georgian on screen (Mkhedruli and/or latin) with ZERO English; audio = same + optional delivery tags; latinHint = latin transliteration ONLY (no English glosses).";
+    ? "CRITICAL: speak.line is the chat bubble for absolute beginners — LATIN/roman Georgian only, NEVER Mkhedruli script. You may mix short English help in line (keep some latin Georgian words). speak.audio may use Mkhedruli for TTS. speak.latinHint = latin of the Georgian parts. Put teaching English inside the spoken line itself — never as a separate gloss strip."
+    : "CRITICAL: speak.line is the chat bubble — LATIN/roman Georgian only, NEVER Mkhedruli, ZERO English. speak.audio may use Mkhedruli for clearer TTS. speak.latinHint = latin transliteration ONLY (no English glosses).";
 
   const system = `${npcSystem(role, npcName, bilingual)}
 
@@ -360,6 +362,7 @@ ${director.join("\n") || "(none)"}`;
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 
   // Keep delivery tags on audio only. Strip English spoilers only on later (non-bilingual) days.
+  // Chat bubble must stay latin/roman for beginners — romanizeSpokenLine strips any Mkhedruli that slipped through.
   if (!bilingual) {
     audio = stripEnglishSpoilers(audio);
     line = stripDeliveryTags(stripEnglishSpoilers(line));
@@ -368,6 +371,8 @@ ${director.join("\n") || "(none)"}`;
     line = stripDeliveryTags(line);
     latinHint = stripDeliveryTags(latinHint);
   }
+  line = romanizeSpokenLine(line, latinHint);
+  latinHint = romanizeSpokenLine(latinHint || line);
 
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 

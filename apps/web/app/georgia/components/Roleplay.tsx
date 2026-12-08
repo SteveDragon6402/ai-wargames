@@ -11,6 +11,7 @@ import {
   missForUnmetGoal,
   requiredGoals,
 } from "../lib/goals";
+import { romanizeSpokenLine } from "../lib/npc-line";
 import { hear, stopHearing, talkGeorgia, type GeorgiaTalkTurn } from "../lib/voice";
 
 export interface RoleplayMiss {
@@ -115,9 +116,10 @@ export function Roleplay({
       setError(reply.error ?? "They didn't answer.");
       return;
     }
-    const turn: GeorgiaTalkTurn = { who: "them", text: reply.line, audio: reply.audio, latinHint: reply.latinHint };
+    const spoken = romanizeSpokenLine(reply.line, reply.latinHint);
+    const turn: GeorgiaTalkTurn = { who: "them", text: spoken, audio: reply.audio, latinHint: reply.latinHint };
     setHistory([turn]);
-    void hear(scene.character, reply.audio || reply.line, reply.latinHint);
+    void hear(scene.character, reply.audio || spoken, reply.latinHint || spoken);
   }
 
   async function send(gesture?: GestureId) {
@@ -174,9 +176,10 @@ export function Roleplay({
       return;
     }
 
-    const them: GeorgiaTalkTurn = { who: "them", text: reply.line, audio: reply.audio, latinHint: reply.latinHint };
+    const spoken = romanizeSpokenLine(reply.line, reply.latinHint);
+    const them: GeorgiaTalkTurn = { who: "them", text: spoken, audio: reply.audio, latinHint: reply.latinHint };
     setHistory([...nextHistory, them]);
-    void hear(scene.character, reply.audio || reply.line, reply.latinHint);
+    void hear(scene.character, reply.audio || spoken, reply.latinHint || spoken);
 
     const mergedGoals = mergeGoalIds(localGoals, reply.goalsDone);
     setGoalsDone(mergedGoals);

@@ -1,3 +1,37 @@
+const MKHEDRULI_RE = /[\u10A0-\u10FF]/;
+
+/** True if the string contains any Mkhedruli letters. */
+export function hasMkhedruli(text: string): boolean {
+  return MKHEDRULI_RE.test(text);
+}
+
+/**
+ * Absolute beginners read latin in chat. Strip Mkhedruli from on-screen spoken lines.
+ * Prefer latinHint when stripping would empty the line. Audio may still carry Mkhedruli for TTS.
+ */
+export function romanizeSpokenLine(line: string, latinHint?: string): string {
+  const trimmed = line.trim();
+  if (!trimmed) return "";
+  if (!hasMkhedruli(trimmed)) return trimmed;
+
+  const hint = typeof latinHint === "string" ? latinHint.trim() : "";
+  const latinHintSafe = hint && !hasMkhedruli(hint) ? hint : "";
+  const withoutScript = trimmed
+    .replace(/[\u10A0-\u10FF]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([?!.,;:])/g, "$1")
+    .replace(/^[\s!?.…,:;]+/, "")
+    .trim();
+  const mostlyScript = withoutScript.replace(/[^a-zA-Z0-9]/g, "").length < 2;
+
+  // Pure / mostly Mkhedruli → use latin hint when available.
+  if (latinHintSafe && mostlyScript) return latinHintSafe;
+  // Mixed line: keep remaining latin/English tokens.
+  if (withoutScript.length >= 2) return withoutScript;
+  if (latinHintSafe) return latinHintSafe;
+  return withoutScript || latinHintSafe || trimmed;
+}
+
 /**
  * Strip English gloss parentheticals / trailing English that models dump into NPC
  * speak.line / latinHint on gentle difficulty (e.g. "gamarjoba! (hello!)").
