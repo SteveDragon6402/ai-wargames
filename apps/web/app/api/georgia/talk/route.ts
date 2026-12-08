@@ -2,14 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
 import { GESTURES, isGesture } from "@/app/epicerie/lib/gerard";
+import { menuForPlace, menuItemById } from "@/app/georgia/content/menus";
 import { georgiaObjectById } from "@/app/georgia/content/objects";
 import { sceneById, type GeorgiaNpcRole } from "@/app/georgia/content/scenes";
-import { romanizeSpokenLine, stripDeliveryTags, stripEnglishSpoilers } from "@/app/georgia/lib/npc-line";
+import {
+  romanizeSpokenLine,
+  stripDeliveryTags,
+  stripEnglishFromSpeech,
+  stripEnglishSpoilers,
+} from "@/app/georgia/lib/npc-line";
 
 export const maxDuration = 60;
 
-/** Early tourist days: Madame-style bilingual guide NPCs (default ka, switch EN when needed). */
-const BILINGUAL_DAYS = 5;
+/**
+ * Speech pace (French Séjour pattern):
+ * - Days 1–3: latin Georgian in the bubble; teach by repeating/pointing — never English glosses.
+ * - Day 5+: latin Georgian only (shop/waiter French-only energy). Soft Help / SelectionMenu carry English.
+ * Day 4 hotel desk follows Day 5+ (no English in speech).
+ */
+const EARLY_LATIN_DAYS = 3;
 
 interface Turn {
   who?: string;
@@ -34,7 +45,7 @@ interface Body {
   gesture?: string;
 }
 
-const SPEAK_BILINGUAL: Anthropic.Tool = {
+const SPEAK_LATIN: Anthropic.Tool = {
   name: "speak",
   description: "Say the line aloud. Call this last.",
   input_schema: {
@@ -43,43 +54,16 @@ const SPEAK_BILINGUAL: Anthropic.Tool = {
       line: {
         type: "string",
         description:
-          "What appears in the chat bubble: LATIN/roman Georgian only (absolute beginners cannot read Mkhedruli). Never use Georgian script in line. When helping a stuck beginner you may mix short English — even then, keep some latin Georgian words in the line (like Madame Rousseau).",
+          "Chat bubble: LATIN/roman Georgian only. Never Mkhedruli. Never English words, never (english) or — english glosses.",
       },
       audio: {
         type: "string",
         description:
-          "TTS source: same words as line, optionally with [warm] [short pause] [pleased] tags. May use Mkhedruli here for clearer Georgian TTS if helpful.",
+          "TTS source: same Georgian words, optional [warm] [short pause] [pleased] tags. May use Mkhedruli for clearer TTS. No English.",
       },
       latinHint: {
         type: "string",
-        description:
-          "Latin/roman of the Georgian parts (required if audio uses Mkhedruli). May include a short English gloss in parentheses when you switched to help.",
-      },
-    },
-    required: ["line", "audio", "latinHint"],
-  },
-};
-
-const SPEAK_KA_ONLY: Anthropic.Tool = {
-  name: "speak",
-  description: "Say the line aloud. Call this last.",
-  input_schema: {
-    type: "object",
-    properties: {
-      line: {
-        type: "string",
-        description:
-          "What appears in the chat bubble: LATIN/roman Georgian only. Never Mkhedruli script. Never English words or (english) glosses.",
-      },
-      audio: {
-        type: "string",
-        description:
-          "TTS source: same Georgian words, optionally with [warm] [short pause] [pleased] tags. May use Mkhedruli for clearer TTS. No English.",
-      },
-      latinHint: {
-        type: "string",
-        description:
-          "Latin/roman transliteration of your Georgian line — required when audio uses Mkhedruli. Never English glosses.",
+        description: "Latin/roman of the Georgian line only — never English glosses.",
       },
     },
     required: ["line", "audio", "latinHint"],
@@ -112,14 +96,18 @@ const ADD_PHRASE: Anthropic.Tool = {
   },
 };
 
-function bilingualGuideClause(): string {
-  return `Georgian is how you normally talk with the guest. You know English well (tourism / school / time abroad). Speak Georgian first. When they don't understand, answer only in English, or look lost, switch as much as the moment needs — like a warm guide. Even in an English sentence, some Georgian usually comes along (the word you would actually have said: gamarjoba, madloba, tsqali…). Soft Help exists separately; you may still guide in EN+ka yourself on these early days. Do not mention goals, levels, tutors, or systems.`;
+function earlyGuideClause(): string {
+  return `Speak simple latin Georgian (roman letters). Absolute beginners cannot read Mkhedruli in chat. Teach by pointing, repeating the Georgian word slowly, or offering a short choice in Georgian — never by putting English in parentheses, after a dash, or as a translation tag. Soft Help and the selection translate menu handle English meaning; you stay in Georgian. Do not mention goals, levels, tutors, or systems.`;
 }
 
-function npcSystem(role: GeorgiaNpcRole, npcName: string, bilingual: boolean): string {
-  const base = bilingual
-    ? `You are in a Georgia ski-trip tourist language game. The guest TYPES latin/roman Georgian (not Mkhedruli). Broken tourist Georgian is welcome. Stay in character. Short turns. Never lecture grammar. Never dump a full answer line unless they are completely stuck after soft hints. ${bilingualGuideClause()}`
-    : "You are in a Georgia ski-trip tourist language game. The guest TYPES latin/roman Georgian (not Mkhedruli). Broken tourist Georgian is welcome. Stay in character. Short turns. Never lecture grammar. Never dump a full answer line unless they are completely stuck after soft hints. Never put English in speak.line, audio, or latinHint — no translations, no (hello…) parentheticals. Soft Help handles English meaning; you stay in Georgian. Do not mention goals, levels, tutors, or systems.";
+function kaOnlyClause(): string {
+  return `Speak only latin Georgian in the chat bubble. Never English. Never (hello…) parentheticals or dash glosses. Soft Help handles English meaning. Do not mention goals, levels, tutors, or systems.`;
+}
+
+function npcSystem(role: GeorgiaNpcRole, npcName: string, early: boolean): string {
+  const base = early
+    ? `You are in a Georgia ski-trip tourist language game. The guest TYPES latin/roman Georgian (not Mkhedruli). Broken tourist Georgian is welcome. Stay in character. Short turns. Never lecture grammar. Never dump a full answer line unless they are completely stuck after soft hints. ${earlyGuideClause()}`
+    : `You are in a Georgia ski-trip tourist language game. The guest TYPES latin/roman Georgian (not Mkhedruli). Broken tourist Georgian is welcome. Stay in character. Short turns. Never lecture grammar. Never dump a full answer line unless they are completely stuck after soft hints. ${kaOnlyClause()}`;
   switch (role) {
     case "cabin_crew":
     case "meal_crew":
@@ -129,7 +117,7 @@ function npcSystem(role: GeorgiaNpcRole, npcName: string, bilingual: boolean): s
     case "hotel_desk":
       return `${base}\nYou are a hotel receptionist (${npcName}). Check-in / desk help. Clear and patient.`;
     case "cafe_server":
-      return `${base}\nYou are a café barista (${npcName}). Take drink orders for one or two.`;
+      return `${base}\nYou are a café barista (${npcName}). Take drink orders for one or two. The chalkboard menu is in Mkhedruli — guests may point at a line.`;
     case "shopkeeper":
       return `${base}\nYou are a shopkeeper (${npcName}). Prices, card/cash, small purchases.`;
     case "rental_clerk":
@@ -139,24 +127,24 @@ function npcSystem(role: GeorgiaNpcRole, npcName: string, bilingual: boolean): s
     case "pharmacist":
       return `${base}\nYou are a pharmacist (${npcName}). Humble tourist medical phrases only.`;
     case "waiter":
-      return `${base}\nYou are a restaurant waiter (${npcName}). Local food and the bill.`;
+      return `${base}\nYou are a restaurant waiter (${npcName}). Local food and the bill. Menu boards are Mkhedruli.`;
     default:
       return base;
   }
 }
 
-function tutorDrop(allowed: string[], difficulty: Body["difficulty"], missingGoals: string[], bilingual: boolean): string {
-  const pace = bilingual
+function tutorDrop(allowed: string[], difficulty: Body["difficulty"], missingGoals: string[], early: boolean): string {
+  const pace = early
     ? difficulty === "gentle"
-      ? "They are brand new — slow Georgian, more pointing, and you may slip in short English to guide (keep some Georgian in the line)."
+      ? "They are brand new — slow latin Georgian, more pointing; never English glosses in the line."
       : difficulty === "stretch"
-        ? "They are doing okay — keep Georgian up; English only if they stall."
-        : "Steady beginner pace; Georgian first, English help when needed."
+        ? "They are doing okay — denser Georgian; still no English."
+        : "Steady beginner pace; latin Georgian only, no English glosses."
     : difficulty === "gentle"
-      ? "They are brand new — slow Georgian, more pointing, more patience."
+      ? "They are brand new — slow Georgian, more pointing, more patience. Zero English."
       : difficulty === "stretch"
-        ? "They are doing okay — keep Georgian up."
-        : "Steady beginner pace.";
+        ? "They are doing okay — keep Georgian up. Zero English."
+        : "Steady beginner pace. Zero English.";
   const miss = missingGoals.length ? ` Still hoping they try: ${missingGoals.join(", ")}.` : "";
   return `Language tutor whispers once, then leaves: "They're learning tourist Georgian around: ${allowed.slice(0, 12).join(", ")}. ${pace}${miss} Fold it in naturally. No pressure."`;
 }
@@ -192,7 +180,7 @@ export async function POST(req: NextRequest) {
   const who = typeof body?.who === "string" && body.who ? body.who : scene?.character ?? "attendant";
   const npcName = scene?.npcName ?? "Local";
   const day = scene?.day ?? 1;
-  const bilingual = day <= BILINGUAL_DAYS;
+  const early = day <= EARLY_LATIN_DAYS;
   const context = typeof body?.context === "string" ? body.context.slice(0, 3200) : scene?.context ?? "";
   const said = typeof body?.said === "string" ? body.said.trim().slice(0, 500) : "";
   const opening = Boolean(body?.opening) && !said;
@@ -205,6 +193,8 @@ export async function POST(req: NextRequest) {
   const pointedId = typeof body?.pointed === "string" ? body.pointed.trim().slice(0, 40) : "";
   const pointedObj =
     pointedId && scene?.objectIds?.includes(pointedId) ? georgiaObjectById(pointedId) : pointedId ? georgiaObjectById(pointedId) : undefined;
+  const boardMenu = menuForPlace(scene?.place ?? "");
+  const pointedMenu = pointedId && boardMenu ? menuItemById(boardMenu, pointedId) : undefined;
   const gestureDesc = isGesture(body?.gesture) ? GESTURES[body.gesture] : "";
 
   const allowed = scene?.allowedLatin ?? knownLatin;
@@ -234,14 +224,14 @@ export async function POST(req: NextRequest) {
   if (missingGoals.length <= 1 && goals.length) {
     director.push("[PACE]: Most goals done — wrap up warmly soon.");
   }
-  if (bilingual) {
+  if (early) {
     if (difficulty === "gentle") {
-      director.push("[PACE]: Extra gentle; Georgian first; short English OK to guide — keep Georgian words in the line.");
+      director.push("[PACE]: Extra gentle; short latin Georgian; teach by pointing/repeating — NEVER English in line/latinHint.");
     }
-    if (difficulty === "stretch") director.push("[PACE]: Slightly denser Georgian; English only if they stall.");
+    if (difficulty === "stretch") director.push("[PACE]: Slightly denser Georgian; still no English.");
   } else {
     if (difficulty === "gentle") {
-      director.push("[PACE]: Extra gentle; short Georgian only. No English in line/latinHint.");
+      director.push("[PACE]: Extra gentle; short latin Georgian only. No English in line/latinHint.");
     }
     if (difficulty === "stretch") director.push("[PACE]: Slightly denser Georgian; still no English glosses.");
   }
@@ -250,20 +240,21 @@ export async function POST(req: NextRequest) {
   }
 
   const pointingNote = pointedObj
-    ? `Customer is pointing at ${pointedObj.en} / ${pointedObj.latin}${pointedObj.ka ? ` (${pointedObj.ka})` : ""} (id: ${pointedObj.id}). Treat pointing as them asking for that — react naturally.`
-    : "Customer is not pointing at anything.";
+    ? `Customer is pointing at ${pointedObj.ka || pointedObj.latin} / ${pointedObj.latin} (id: ${pointedObj.id}). Treat pointing as them asking for that — react in Georgian.`
+    : pointedMenu
+      ? `Customer is pointing at the chalkboard line «${pointedMenu.ka}» (${pointedMenu.latin}, id: ${pointedMenu.id}). Treat pointing as them asking for that — react in Georgian.`
+      : "Customer is not pointing at anything.";
 
   const tutor =
     !npcAlreadySpoke && role
-      ? tutorDrop(allowed, difficulty, goals.filter((g) => !goalsDone.has(g.id)).map((g) => g.id), bilingual)
+      ? tutorDrop(allowed, difficulty, goals.filter((g) => !goalsDone.has(g.id)).map((g) => g.id), early)
       : "";
 
-  const speakTool = bilingual ? SPEAK_BILINGUAL : SPEAK_KA_ONLY;
-  const speakRules = bilingual
-    ? "CRITICAL: speak.line is the chat bubble for absolute beginners — LATIN/roman Georgian only, NEVER Mkhedruli script. You may mix short English help in line (keep some latin Georgian words). speak.audio may use Mkhedruli for TTS. speak.latinHint = latin of the Georgian parts. Put teaching English inside the spoken line itself — never as a separate gloss strip."
+  const speakRules = early
+    ? "CRITICAL: speak.line is the chat bubble — LATIN/roman Georgian only, NEVER Mkhedruli, NEVER English (no parentheticals, no dash glosses). Teach by repeating the Georgian word or offering a Georgian choice. speak.audio may use Mkhedruli for TTS. speak.latinHint = latin only."
     : "CRITICAL: speak.line is the chat bubble — LATIN/roman Georgian only, NEVER Mkhedruli, ZERO English. speak.audio may use Mkhedruli for clearer TTS. speak.latinHint = latin transliteration ONLY (no English glosses).";
 
-  const system = `${npcSystem(role, npcName, bilingual)}
+  const system = `${npcSystem(role, npcName, early)}
 
 ${scene?.context ?? context}
 
@@ -290,7 +281,7 @@ ${director.join("\n") || "(none)"}`;
     : `${tutor ? `${tutor}\n\n` : ""}${context}\n\n${pointingNote}\n\n${history}\n${guestTurn}`;
 
   const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: userContent.trim() }];
-  const tools: Anthropic.Tool[] = [GOAL_DONE, ADD_PHRASE, speakTool];
+  const tools: Anthropic.Tool[] = [GOAL_DONE, ADD_PHRASE, SPEAK_LATIN];
 
   const phrases: { latin: string; en: string; ka?: string }[] = [];
   const settledGoals: string[] = [];
@@ -361,18 +352,21 @@ ${director.join("\n") || "(none)"}`;
 
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 
-  // Keep delivery tags on audio only. Strip English spoilers only on later (non-bilingual) days.
-  // Chat bubble must stay latin/roman for beginners — romanizeSpokenLine strips any Mkhedruli that slipped through.
-  if (!bilingual) {
-    audio = stripEnglishSpoilers(audio);
+  // Always strip English glosses from chat. Day 5+ also drops embedded English clauses.
+  // Chat bubble stays latin/roman — romanizeSpokenLine strips any Mkhedruli that slipped through.
+  audio = stripEnglishSpoilers(audio);
+  if (early) {
     line = stripDeliveryTags(stripEnglishSpoilers(line));
     latinHint = stripDeliveryTags(stripEnglishSpoilers(latinHint));
   } else {
-    line = stripDeliveryTags(line);
-    latinHint = stripDeliveryTags(latinHint);
+    line = stripDeliveryTags(stripEnglishFromSpeech(line, latinHint));
+    latinHint = stripDeliveryTags(stripEnglishFromSpeech(latinHint || line));
   }
   line = romanizeSpokenLine(line, latinHint);
   latinHint = romanizeSpokenLine(latinHint || line);
+  // Defense in depth: never leave English parentheticals on the bubble.
+  line = stripEnglishSpoilers(line);
+  latinHint = stripEnglishSpoilers(latinHint);
 
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 

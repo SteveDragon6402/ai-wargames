@@ -5,6 +5,7 @@ import {
   romanizeSpokenLine,
   scrubLatinFromProse,
   stripDeliveryTags,
+  stripEnglishFromSpeech,
   stripEnglishSpoilers,
 } from "./npc-line";
 
@@ -23,12 +24,25 @@ test("stripEnglishSpoilers removes English parentheticals from latin lines", () 
   );
 });
 
+test("stripEnglishSpoilers removes trailing dash English glosses", () => {
+  assert.equal(stripEnglishSpoilers("tsqali — water or a snack?"), "tsqali");
+  assert.equal(stripEnglishSpoilers("Gamarjoba! Tsqali - water?"), "Gamarjoba! Tsqali");
+});
+
 test("stripEnglishSpoilers keeps Mkhedruli parentheticals", () => {
   assert.equal(stripEnglishSpoilers("გამარჯობა (გამარჯობა)"), "გამარჯობა (გამარჯობა)");
 });
 
 test("stripEnglishSpoilers leaves clean lines alone", () => {
   assert.equal(stripEnglishSpoilers("gamarjoba! tsqali tu sheidzleba?"), "gamarjoba! tsqali tu sheidzleba?");
+});
+
+test("stripEnglishFromSpeech drops embedded English on Day5+ lines", () => {
+  assert.equal(
+    stripEnglishFromSpeech("Welcome — what can I get you? qava tu chai?", "qava tu chai?"),
+    "qava tu chai?",
+  );
+  assert.equal(stripEnglishFromSpeech("gamarjoba! erti qava?", "gamarjoba! erti qava?"), "gamarjoba! erti qava?");
 });
 
 test("stripDeliveryTags removes TTS brackets from on-screen line", () => {

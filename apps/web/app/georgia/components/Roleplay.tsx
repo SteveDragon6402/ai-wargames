@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GesturePad } from "@/app/epicerie/components/GesturePad";
 import { GESTURES, type GestureId } from "@/app/epicerie/lib/gerard";
+import { menuForPlace } from "../content/menus";
 import { sceneObjects, type GeorgiaScene } from "../content/scenes";
 import {
   detectGoalsFromLatin,
@@ -11,7 +12,7 @@ import {
   missForUnmetGoal,
   requiredGoals,
 } from "../lib/goals";
-import { romanizeSpokenLine } from "../lib/npc-line";
+import { romanizeSpokenLine, stripEnglishSpoilers } from "../lib/npc-line";
 import { hear, stopHearing, talkGeorgia, type GeorgiaTalkTurn } from "../lib/voice";
 
 export interface RoleplayMiss {
@@ -55,6 +56,7 @@ export function Roleplay({
   onDone: (result: RoleplayResult) => void;
 }) {
   const objects = sceneObjects(scene);
+  const boardMenu = menuForPlace(scene.place);
   const [history, setHistory] = useState<GeorgiaTalkTurn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(scene.speakFirst);
@@ -62,12 +64,14 @@ export function Roleplay({
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
   const [phrases, setPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
   const [pointed, setPointed] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(Boolean(boardMenu));
   const [difficulty, setDifficulty] = useState<"gentle" | "steady" | "stretch">("gentle");
   const [turnCount, setTurnCount] = useState(0);
   const alive = useRef(true);
   const missesRef = useRef<RoleplayMiss[]>([]);
   const chatRef = useRef<HTMLDivElement>(null);
   const pointedObj = pointed ? objects.find((o) => o.id === pointed) : null;
+  const pointedMenu = pointed && boardMenu ? boardMenu.items.find((item) => item.id === pointed) : null;
 
   useEffect(() => {
     alive.current = true;
@@ -116,7 +120,7 @@ export function Roleplay({
       setError(reply.error ?? "They didn't answer.");
       return;
     }
-    const spoken = romanizeSpokenLine(reply.line, reply.latinHint);
+    const spoken = stripEnglishSpoilers(romanizeSpokenLine(reply.line, reply.latinHint));
     const turn: GeorgiaTalkTurn = { who: "them", text: spoken, audio: reply.audio, latinHint: reply.latinHint };
     setHistory([turn]);
     void hear(scene.character, reply.audio || spoken, reply.latinHint || spoken);
@@ -130,7 +134,7 @@ export function Roleplay({
     setError(null);
 
     const gestureLabel = gesture ? `[${GESTURES[gesture]}]` : "";
-    const pointNote = pointedObj ? `[pointing]` : "";
+    const pointNote = pointedObj || pointedMenu ? `[pointing]` : "";
     const display = [gestureLabel, pointNote, said].filter(Boolean).join(" ").trim();
     const nextHistory: GeorgiaTalkTurn[] = [
       ...history,
@@ -168,7 +172,7 @@ export function Roleplay({
       missesRef.current.push({
         id: `stuck-${Date.now()}`,
         ka: "",
-        latin: said || pointedObj?.latin || latinFromGesture(gesture),
+        latin: said || pointedObj?.latin || pointedMenu?.latin || latinFromGesture(gesture),
         en: "Could not get a reply — retry later in flashcards.",
         note: "Connection or model miss during roleplay.",
       });
@@ -176,7 +180,7 @@ export function Roleplay({
       return;
     }
 
-    const spoken = romanizeSpokenLine(reply.line, reply.latinHint);
+    const spoken = stripEnglishSpoilers(romanizeSpokenLine(reply.line, reply.latinHint));
     const them: GeorgiaTalkTurn = { who: "them", text: spoken, audio: reply.audio, latinHint: reply.latinHint };
     setHistory([...nextHistory, them]);
     void hear(scene.character, reply.audio || spoken, reply.latinHint || spoken);
@@ -254,6 +258,44 @@ export function Roleplay({
                 );
               })}
             </div>
+          </div>
+        ) : null}
+
+        {boardMenu ? (
+          <div className="ga-menu-wrap">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5a7368]">Chalkboard</p>
+              <button type="button" className="ga-button text-[13px]" onClick={() => setMenuOpen((open) => !open)}>
+                {menuOpen ? "Put menu down" : "Open menu"}
+              </button>
+            </div>
+            {menuOpen ? (
+              <div className="ga-menu" role="dialog" aria-label={boardMenu.titleKa}>
+                <p className="ga-menu-title">{boardMenu.titleKa}</p>
+                <ul className="ga-menu-list">
+                  {boardMenu.items.map((item) => {
+                    const active = pointed === item.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className="ga-menu-line"
+                          aria-pressed={active}
+                          aria-label={item.ka}
+                          onClick={() => setPointed(active ? null : item.id)}
+                        >
+                          <span className="ga-menu-ka">{item.ka}</span>
+                          <span className="ga-menu-price">{item.price === 0 ? "—" : `${item.price}₾`}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="ga-menu-hint">
+                  {pointedMenu ? `→ ${pointedMenu.ka}` : "Point at a line, then order in latin Georgian."}
+                </p>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
