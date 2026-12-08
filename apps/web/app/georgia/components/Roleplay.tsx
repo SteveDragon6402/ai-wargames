@@ -5,6 +5,7 @@ import { GesturePad } from "@/app/epicerie/components/GesturePad";
 import { GESTURES, type GestureId } from "@/app/epicerie/lib/gerard";
 import { menuForPlace } from "../content/menus";
 import { sceneObjects, type GeorgiaScene } from "../content/scenes";
+import { fadeNote, hideNpcText, type GeorgiaListeningMode } from "../lib/aids";
 import {
   detectGoalsFromLatin,
   goalProgressLabel,
@@ -14,6 +15,7 @@ import {
 } from "../lib/goals";
 import { romanizeSpokenLine, stripEnglishSpoilers } from "../lib/npc-line";
 import { hear, stopHearing, talkGeorgia, type GeorgiaTalkTurn } from "../lib/voice";
+import { HelpPanel } from "./HelpPanel";
 
 export interface RoleplayMiss {
   id: string;
@@ -43,20 +45,28 @@ function latinFromGesture(gesture: GestureId | undefined): string {
 }
 
 /**
- * Contained AI roleplay — upper scene (portrait + objects), middle scrollable chat,
- * bottom composer with French GesturePad. No Soft Help / under-bubble gloss strips.
+ * Contained AI roleplay — portrait + trays/menu, chat, GesturePad.
+ * Soft Help = Rescue Agent (French HelpPanel) with npcPromptInjection — not under-bubble gloss.
  */
 export function Roleplay({
   scene,
   knownLatin,
+  day,
+  placeVisits = 0,
+  listeningMode = "auto",
   onDone,
 }: {
   scene: GeorgiaScene;
   knownLatin: string[];
+  day: number;
+  placeVisits?: number;
+  listeningMode?: GeorgiaListeningMode;
   onDone: (result: RoleplayResult) => void;
 }) {
   const objects = sceneObjects(scene);
   const boardMenu = menuForPlace(scene.place);
+  const textHidden = hideNpcText(day, scene.place, listeningMode, placeVisits);
+  const aidNote = fadeNote(day);
   const [history, setHistory] = useState<GeorgiaTalkTurn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(scene.speakFirst);
@@ -67,6 +77,9 @@ export function Roleplay({
   const [menuOpen, setMenuOpen] = useState(Boolean(boardMenu));
   const [difficulty, setDifficulty] = useState<"gentle" | "steady" | "stretch">("gentle");
   const [turnCount, setTurnCount] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpDirective, setHelpDirective] = useState("");
+  const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const alive = useRef(true);
   const missesRef = useRef<RoleplayMiss[]>([]);
   const chatRef = useRef<HTMLDivElement>(null);
@@ -113,6 +126,7 @@ export function Roleplay({
       goalsDone: [],
       difficulty: "gentle",
       pointed: pointed ?? undefined,
+      helpDirective: helpDirective || undefined,
     });
     if (!alive.current) return;
     setBusy(false);
@@ -129,40 +143,47 @@ export function Roleplay({
   async function send(gesture?: GestureId) {
     const said = text.trim();
     if ((!said && !pointed && !gesture) || busy) return;
+    const pointedId = pointed;
+    const pointedLatin = pointedObj?.latin || pointedMenu?.latin || "";
     setText("");
+    setPointed(null); // ShopDay pattern: clear point after send
     setBusy(true);
     setError(null);
 
     const gestureLabel = gesture ? `[${GESTURES[gesture]}]` : "";
-    const pointNote = pointedObj || pointedMenu ? `[pointing]` : "";
+    const pointNote = pointedId ? `[pointing]` : "";
     const display = [gestureLabel, pointNote, said].filter(Boolean).join(" ").trim();
     const nextHistory: GeorgiaTalkTurn[] = [
       ...history,
       {
         who: "you",
         text: display || said || gestureLabel || pointNote,
-        pointed: pointed ?? undefined,
+        pointed: pointedId ?? undefined,
         gesture: gesture,
       },
     ];
     setHistory(nextHistory);
 
-    const creditSource = [said, pointedObj?.latin ?? "", latinFromGesture(gesture)].filter(Boolean).join(" ");
+    const creditSource = [said, pointedLatin, latinFromGesture(gesture)].filter(Boolean).join(" ");
     const localGoals = mergeGoalIds(goalsDone, detectGoalsFromLatin(creditSource, scene.goals, goalsDone));
     setGoalsDone(localGoals);
+
+    const directive = helpDirective;
+    setHelpDirective(""); // consume injection once (French pattern)
 
     const reply = await talkGeorgia({
       sceneId: scene.id,
       role: scene.role,
       who: scene.character,
       history: nextHistory,
-      said: said || (pointedObj ? pointedObj.latin : ""),
+      said: said || pointedLatin,
       context: scene.context,
       knownLatin,
       goalsDone: localGoals,
       difficulty,
-      pointed: pointed ?? undefined,
+      pointed: pointedId ?? undefined,
       gesture,
+      helpDirective: directive || undefined,
     });
     if (!alive.current) return;
     setBusy(false);
@@ -172,7 +193,7 @@ export function Roleplay({
       missesRef.current.push({
         id: `stuck-${Date.now()}`,
         ka: "",
-        latin: said || pointedObj?.latin || pointedMenu?.latin || latinFromGesture(gesture),
+        latin: said || pointedLatin || latinFromGesture(gesture),
         en: "Could not get a reply — retry later in flashcards.",
         note: "Connection or model miss during roleplay.",
       });
@@ -214,10 +235,12 @@ export function Roleplay({
   const requiredComplete =
     requiredGoals(scene.goals).length > 0 &&
     requiredGoals(scene.goals).every((g) => goalsDone.includes(g.id));
+  const missingGoals = requiredGoals(scene.goals)
+    .filter((g) => !goalsDone.includes(g.id))
+    .map((g) => g.id);
 
   return (
     <section className="ga-sheet flex flex-col overflow-hidden rounded-xl" aria-label={scene.title} data-voice={scene.character}>
-      {/* Upper: attendant + scene objects */}
       <header className="space-y-3 px-4 pb-3 pt-4 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -233,8 +256,29 @@ export function Roleplay({
               <p className="mt-1 text-[14px] leading-snug text-[#5a7368]">{scene.framing}</p>
             </div>
           </div>
-          <p className="text-[12px] tabular-nums text-[#5a7368]">{goalProgress}</p>
+          <div className="text-right">
+            <p className="text-[12px] tabular-nums text-[#5a7368]">{goalProgress}</p>
+            <button type="button" className="mt-1 text-[12px] font-semibold text-[#3d6b5a] underline" onClick={() => setHelpOpen((v) => !v)}>
+              {helpOpen ? "Hide help" : "Soft help"}
+            </button>
+          </div>
         </div>
+
+        {aidNote ? <p className="text-[12px] italic text-[#5a7368]">{aidNote}</p> : null}
+
+        {helpOpen ? (
+          <HelpPanel
+            open={helpOpen}
+            onClose={() => setHelpOpen(false)}
+            sceneId={scene.id}
+            npcName={scene.npcName}
+            history={history}
+            allowedLatin={knownLatin}
+            goalsMissing={missingGoals}
+            onUsePhrase={(latin) => setText(latin)}
+            onInjectDirective={(directive) => setHelpDirective(directive)}
+          />
+        ) : null}
 
         {objects.length ? (
           <div>
@@ -323,41 +367,53 @@ export function Roleplay({
         </ul>
       </header>
 
-      {/* Middle: scrollable chat only — no gloss strip under lines */}
       <div ref={chatRef} className="ga-chat" aria-live="polite">
         {history.length === 0 && busy ? <p className="text-[14px] text-[#5a7368]">They&apos;re coming over…</p> : null}
         {history.length === 0 && !busy ? (
           <p className="text-[14px] text-[#5a7368]">Type below when ready — broken tourist Georgian is fine.</p>
         ) : null}
         <ol className="space-y-3">
-          {history.map((turn, i) => (
-            <li key={`${turn.who}-${i}`} className={turn.who === "you" ? "ga-you" : "ga-them"}>
-              <div className={`mb-0.5 flex items-center gap-2 ${turn.who === "you" ? "justify-end" : "justify-start"}`}>
+          {history.map((turn, i) => {
+            const masked = turn.who === "them" && textHidden && !revealed[i];
+            return (
+              <li key={`${turn.who}-${i}`} className={turn.who === "you" ? "ga-you" : "ga-them"}>
+                <div className={`mb-0.5 flex items-center gap-2 ${turn.who === "you" ? "justify-end" : "justify-start"}`}>
+                  {turn.who === "them" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={scene.portrait} alt="" className="h-6 w-6 rounded-full object-cover object-top" />
+                  ) : null}
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5a7368]">
+                    {turn.who === "you" ? "You" : scene.npcName}
+                  </span>
+                </div>
+                <p className="ga-line">{masked ? "·····" : turn.text.trim() || "(…)"}</p>
                 {turn.who === "them" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={scene.portrait} alt="" className="h-6 w-6 rounded-full object-cover object-top" />
+                  <div className="mt-1 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      className="text-[12px] font-semibold text-[#3d6b5a] underline"
+                      onClick={() => void hear(scene.character, turn.audio || turn.text, turn.latinHint)}
+                    >
+                      Hear again
+                    </button>
+                    {masked ? (
+                      <button
+                        type="button"
+                        className="text-[12px] font-semibold text-[#3d6b5a] underline"
+                        onClick={() => setRevealed((prev) => ({ ...prev, [i]: true }))}
+                      >
+                        Reveal latin
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5a7368]">
-                  {turn.who === "you" ? "You" : scene.npcName}
-                </span>
-              </div>
-              <p className="ga-line">{turn.text.trim() || "(…)"}</p>
-              {turn.who === "them" ? (
-                <button
-                  type="button"
-                  className="mt-1 text-[12px] font-semibold text-[#3d6b5a] underline"
-                  onClick={() => void hear(scene.character, turn.audio || turn.text, turn.latinHint)}
-                >
-                  Hear again
-                </button>
-              ) : null}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ol>
         {busy && history.length > 0 ? <p className="mt-3 text-[13px] text-[#5a7368]">Listening…</p> : null}
       </div>
 
-      {/* Bottom: entry */}
       <footer className="space-y-2.5 px-4 py-3 sm:px-5">
         {error ? <p className="text-[14px] text-amber-950">{error}</p> : null}
         {error && scene.speakFirst && history.length === 0 && !busy ? (

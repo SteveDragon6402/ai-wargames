@@ -8,18 +8,20 @@ import { readingById } from "./readings";
 import { GEORGIA_SCENES, sceneById, sceneForDay } from "./scenes";
 import { vocabForDay } from "./vocab";
 
-test("all 14 days have lesson, reading, vocab, one AI scene, and open framing", () => {
-  assert.equal(GEORGIA_DAY_PLANS.length, 14);
-  assert.equal(GEORGIA_SCENES.length, 14);
+test("all 18 days have lesson/reading/vocab, one AI scene, and open framing", () => {
+  assert.equal(GEORGIA_DAY_PLANS.length, 18);
+  assert.equal(GEORGIA_SCENES.length, 18);
   for (const plan of GEORGIA_DAY_PLANS) {
     assert.ok(lessonById(plan.lessonId), `missing lesson ${plan.lessonId} for day ${plan.day}`);
     const lesson = lessonById(plan.lessonId)!;
-    assert.ok(lesson.examples.length >= 3, `day ${plan.day} lesson needs examples`);
-    assert.ok(
-      lesson.examples.every((ex) => ex.usage && ex.ka && ex.latin && ex.en),
-      `day ${plan.day} examples need usage + ka/latin/en`,
-    );
-    assert.ok(lesson.drills.length >= 2, `day ${plan.day} needs at least 2 drills`);
+    if (plan.day <= 14) {
+      assert.ok(lesson.examples.length >= 3, `day ${plan.day} lesson needs examples`);
+      assert.ok(
+        lesson.examples.every((ex) => ex.usage && ex.ka && ex.latin && ex.en),
+        `day ${plan.day} examples need usage + ka/latin/en`,
+      );
+      assert.ok(lesson.drills.length >= 2, `day ${plan.day} needs at least 2 drills`);
+    }
     assert.ok(readingById(plan.readingId), `missing reading ${plan.readingId} for day ${plan.day}`);
     assert.ok(vocabForDay(plan.day).filter((v) => v.core).length >= 4, `day ${plan.day} needs ≥4 core vocab`);
     const scene = sceneById(plan.sceneId);
@@ -61,7 +63,7 @@ test("tray/menu/shop-like days attach pointing objects", () => {
   }
 });
 
-test("days 2–14 keep one AI scene each (immersion loop, not quiz prompts)", () => {
+test("days 2–18 keep one AI scene each (immersion + recall loop)", () => {
   const expected: Record<number, string> = {
     2: "inflight_meal_day2",
     3: "taxi_day3",
@@ -76,6 +78,10 @@ test("days 2–14 keep one AI scene each (immersion loop, not quiz prompts)", ()
     12: "pharmacy_day12",
     13: "dinner_day13",
     14: "capstone_day14",
+    15: "recall_cafe_day15",
+    16: "recall_shop_day16",
+    17: "recall_rental_day17",
+    18: "recall_capstone_day18",
   };
   for (const [day, sceneId] of Object.entries(expected)) {
     const n = Number(day);

@@ -2,16 +2,20 @@
 
 import { useState } from "react";
 import type { GeorgiaVocabItem } from "../content/vocab";
+import { showEnglishGloss } from "../lib/aids";
 
 export function VocabIntro({
   items,
   onDone,
   doneLabel = "Try the scenes →",
+  day = 1,
 }: {
   items: GeorgiaVocabItem[];
   onDone: () => void;
   doneLabel?: string;
+  day?: number;
 }) {
+  const showEn = showEnglishGloss(day);
   const [index, setIndex] = useState(0);
   const item = items[index];
   if (!item) {
@@ -34,11 +38,11 @@ export function VocabIntro({
       <p className="mt-3 text-[15px] text-[#5a7368]">Hold onto this one.</p>
       <h2 className="mt-2 font-serif text-[40px] leading-none text-[#1c2a24]">{item.ka}</h2>
       <p className="mt-3 font-mono text-[20px] text-[#3d6b5a]">{item.latin}</p>
-      <p className="mt-1 text-[17px] text-[#31443b]">{item.en}</p>
+      {showEn ? <p className="mt-1 text-[17px] text-[#31443b]">{item.en}</p> : null}
       {item.exampleLatin ? (
         <p className="mt-4 rounded-lg bg-[#eef6f1] px-3 py-2 text-[14px] text-[#31443b]">
           <span className="font-mono font-semibold">{item.exampleLatin}</span>
-          {item.exampleEn ? <span> — {item.exampleEn}</span> : null}
+          {showEn && item.exampleEn ? <span> — {item.exampleEn}</span> : null}
         </p>
       ) : null}
       <button

@@ -11,6 +11,7 @@ import {
   stripEnglishFromSpeech,
   stripEnglishSpoilers,
 } from "@/app/georgia/lib/npc-line";
+import { tutorDropsBy } from "@/app/georgia/lib/spoken";
 
 export const maxDuration = 60;
 
@@ -133,20 +134,15 @@ function npcSystem(role: GeorgiaNpcRole, npcName: string, early: boolean): strin
   }
 }
 
-function tutorDrop(allowed: string[], difficulty: Body["difficulty"], missingGoals: string[], early: boolean): string {
-  const pace = early
-    ? difficulty === "gentle"
-      ? "They are brand new — slow latin Georgian, more pointing; never English glosses in the line."
-      : difficulty === "stretch"
-        ? "They are doing okay — denser Georgian; still no English."
-        : "Steady beginner pace; latin Georgian only, no English glosses."
-    : difficulty === "gentle"
-      ? "They are brand new — slow Georgian, more pointing, more patience. Zero English."
-      : difficulty === "stretch"
-        ? "They are doing okay — keep Georgian up. Zero English."
-        : "Steady beginner pace. Zero English.";
-  const miss = missingGoals.length ? ` Still hoping they try: ${missingGoals.join(", ")}.` : "";
-  return `Language tutor whispers once, then leaves: "They're learning tourist Georgian around: ${allowed.slice(0, 12).join(", ")}. ${pace}${miss} Fold it in naturally. No pressure."`;
+function paceAside(difficulty: Body["difficulty"], early: boolean): string {
+  if (early) {
+    if (difficulty === "gentle") return "[PACE]: Extra gentle; short latin Georgian; teach by pointing/repeating — NEVER English in line/latinHint.";
+    if (difficulty === "stretch") return "[PACE]: Slightly denser Georgian; still no English.";
+    return "[PACE]: Steady beginner; latin Georgian only, no English glosses.";
+  }
+  if (difficulty === "gentle") return "[PACE]: Extra gentle; short latin Georgian only. No English in line/latinHint.";
+  if (difficulty === "stretch") return "[PACE]: Slightly denser Georgian; still no English glosses.";
+  return "[PACE]: Steady; latin Georgian only.";
 }
 
 function plainLine(text: string): string {
@@ -214,7 +210,7 @@ export async function POST(req: NextRequest) {
     [...historyTurns].reverse().find((turn) => turn?.who === "them" && String(turn.text ?? "").trim())?.text?.trim() ?? "";
 
   const director: string[] = [];
-  if (helpDirective) director.push(`[HIGH-PRIORITY HELP]: ${helpDirective}`);
+  if (helpDirective) director.push(`[HIGH-PRIORITY DIRECTOR OVERRIDE]: ${helpDirective}`);
   if (knownLatin.length) director.push(`Latin they have seen: ${knownLatin.join("; ")}`);
   if (goals.length) {
     director.push(
@@ -224,17 +220,7 @@ export async function POST(req: NextRequest) {
   if (missingGoals.length <= 1 && goals.length) {
     director.push("[PACE]: Most goals done — wrap up warmly soon.");
   }
-  if (early) {
-    if (difficulty === "gentle") {
-      director.push("[PACE]: Extra gentle; short latin Georgian; teach by pointing/repeating — NEVER English in line/latinHint.");
-    }
-    if (difficulty === "stretch") director.push("[PACE]: Slightly denser Georgian; still no English.");
-  } else {
-    if (difficulty === "gentle") {
-      director.push("[PACE]: Extra gentle; short latin Georgian only. No English in line/latinHint.");
-    }
-    if (difficulty === "stretch") director.push("[PACE]: Slightly denser Georgian; still no English glosses.");
-  }
+  director.push(paceAside(difficulty, early));
   if (!opening && priorNpcLine) {
     director.push("[ANTI-REPEAT]: Do not repeat your previous line or ask the same question again. Answer what the guest just said with a new short line.");
   }
@@ -245,10 +231,8 @@ export async function POST(req: NextRequest) {
       ? `Customer is pointing at the chalkboard line «${pointedMenu.ka}» (${pointedMenu.latin}, id: ${pointedMenu.id}). Treat pointing as them asking for that — react in Georgian.`
       : "Customer is not pointing at anything.";
 
-  const tutor =
-    !npcAlreadySpoke && role
-      ? tutorDrop(allowed, difficulty, goals.filter((g) => !goalsDone.has(g.id)).map((g) => g.id), early)
-      : "";
+  const drillExtra = knownLatin.slice(0, 1).map((latin) => ({ latin }));
+  const tutor = !npcAlreadySpoke ? tutorDropsBy(day, drillExtra) : "";
 
   const speakRules = early
     ? "CRITICAL: speak.line is the chat bubble — LATIN/roman Georgian only, NEVER Mkhedruli, NEVER English (no parentheticals, no dash glosses). Teach by repeating the Georgian word or offering a Georgian choice. speak.audio may use Mkhedruli for TTS. speak.latinHint = latin only."

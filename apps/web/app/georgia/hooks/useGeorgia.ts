@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { emptyGeorgiaSave, parseGeorgiaSave, type GeorgiaPlaceId, type GeorgiaSave, GEORGIA_SAVE_KEY } from "../lib/save";
+import {
+  emptyGeorgiaSave,
+  parseGeorgiaSave,
+  type GeorgiaListeningMode,
+  type GeorgiaPlaceId,
+  type GeorgiaSave,
+  GEORGIA_MAX_DAY,
+  GEORGIA_SAVE_KEY,
+} from "../lib/save";
 import { getGeorgiaDayPlan } from "../content/plan";
 import { sceneById } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
@@ -78,8 +86,11 @@ export function useGeorgia() {
     };
   }, []);
 
-  /** Next playable day: 1..14. After finishing 14, stays on 14 for replay. */
-  const currentDay = Math.min(14, Math.max(1, save.day + 1 > 14 ? 14 : save.day + 1));
+  /** Next playable day: 1..18. After finishing 18, stays on 18 for replay. */
+  const currentDay = Math.min(
+    GEORGIA_MAX_DAY,
+    Math.max(1, save.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : save.day + 1),
+  );
 
   const completeDay = useCallback(
     async (
@@ -135,6 +146,31 @@ export function useGeorgia() {
     [save],
   );
 
+  const markTutorialDone = useCallback(async () => {
+    const next: GeorgiaSave = { ...save, tutorialDone: true };
+    setSave(next);
+    await persist(next, "georgia_tutorial_done");
+  }, [save]);
+
+  const markCheckpointDone = useCallback(
+    async (day: number) => {
+      const checkpointsDone = Array.from(new Set([...(save.checkpointsDone ?? []), day]));
+      const next: GeorgiaSave = { ...save, checkpointsDone };
+      setSave(next);
+      await persist(next, `georgia_checkpoint_${day}`, { day });
+    },
+    [save],
+  );
+
+  const setListeningMode = useCallback(
+    async (mode: GeorgiaListeningMode) => {
+      const next: GeorgiaSave = { ...save, listeningMode: mode };
+      setSave(next);
+      await persist(next, "georgia_listening_mode", { mode });
+    },
+    [save],
+  );
+
   const resetLocal = useCallback(async () => {
     const fresh = emptyGeorgiaSave();
     setSave(fresh);
@@ -147,6 +183,9 @@ export function useGeorgia() {
     currentDay,
     streak: Math.max(save.day, save.day >= 1 ? save.day : 0),
     completeDay,
+    markTutorialDone,
+    markCheckpointDone,
+    setListeningMode,
     resetLocal,
   };
 }
