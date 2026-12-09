@@ -252,7 +252,12 @@ export async function POST(req: NextRequest) {
       : "Customer is not pointing at anything.";
 
   const drillExtra = knownLatin.slice(0, 1).map((latin) => ({ latin }));
-  const tutor = !npcAlreadySpoke ? tutorDropsBy(day, drillExtra) : "";
+  const tutor = !npcAlreadySpoke
+    ? tutorDropsBy(day, drillExtra, {
+        sceneId: scene?.id,
+        goalsDone: Array.from(goalsDone),
+      })
+    : "";
 
   const speakRules = early
     ? "CRITICAL: speak.line is the chat bubble — LATIN/roman Georgian only, NEVER Mkhedruli, NEVER English (no parentheticals, no dash glosses). Teach by repeating the Georgian word or offering a Georgian choice. speak.audio may use Mkhedruli for TTS. speak.latinHint = latin only."

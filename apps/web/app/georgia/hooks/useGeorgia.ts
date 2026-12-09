@@ -15,6 +15,7 @@ import {
   GEORGIA_PHRASE_CAP,
   GEORGIA_SAVE_KEY,
 } from "../lib/save";
+import { phrasebookSeedAsPhrases } from "../content/phrasebook-seed";
 import { getGeorgiaDayPlan } from "../content/plan";
 import { sceneById } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
@@ -82,6 +83,14 @@ export function useGeorgia() {
         // ignore
       }
       if (!cancelled) {
+        // C8: seed curriculum phrasebook once (keep learner adds; refresh curriculum rows).
+        if (!next.phrases.some((p) => p.source === "curriculum")) {
+          next = {
+            ...next,
+            phrases: addGeorgiaPhrases(next.phrases, phrasebookSeedAsPhrases()).slice(-GEORGIA_PHRASE_CAP),
+          };
+          void persist(next, "georgia_phrasebook_seed");
+        }
         setSave(next);
         setLoaded(true);
       }

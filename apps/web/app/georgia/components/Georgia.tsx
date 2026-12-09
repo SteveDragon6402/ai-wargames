@@ -20,6 +20,7 @@ import { ReadingPanel } from "./ReadingPanel";
 import { Review, type GeorgiaReviewLine } from "./Review";
 import { Phrasebook } from "./Phrasebook";
 import { Roleplay, type RoleplayMiss } from "./Roleplay";
+import { ScriptSignsStage } from "./ScriptSignsStage";
 import { SelectionMenu } from "./SelectionMenu";
 import { TransitionScreen } from "./TransitionScreen";
 import { Tutorial } from "./Tutorial";
@@ -32,6 +33,7 @@ type Phase =
   | "vocab"
   | "lesson"
   | "roleplay"
+  | "script"
   | "review"
   | "flashcards"
   | "reading"
@@ -255,8 +257,9 @@ export function Georgia() {
             <p className="text-[15px] leading-relaxed text-[#31443b]">
               {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About{" "}
               {stay.currentDay === 1 ? "10–15" : "15–20"} minutes: short lesson →
-              {stay.currentDay === 1 ? " one conversation" : " two conversations"} (point + gesture) → review →
-              flashcards
+              {stay.currentDay === 1
+                ? " one conversation → review → flashcards"
+                : " conversation A → sign recognition → conversation B → review → flashcards"}
               {stay.currentDay >= 15 ? " · recall block" : ""}.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
@@ -377,7 +380,10 @@ export function Georgia() {
               if (result.phrases.length) {
                 void stay.mergePhrases(result.phrases, "roleplay");
               }
-              if (sceneIndex + 1 < dayScenes.length) {
+              // Day 2+: A → mid-day script/signs → B. Day 1: single scene → review.
+              if (sceneIndex === 0 && dayScenes.length > 1) {
+                setPhase("script");
+              } else if (sceneIndex + 1 < dayScenes.length) {
                 setSceneIndex(sceneIndex + 1);
               } else {
                 setPhase("review");
@@ -385,6 +391,17 @@ export function Georgia() {
             }}
           />
           </>
+        ) : null}
+
+        {phase === "script" ? (
+          <ScriptSignsStage
+            day={day}
+            scriptLessonId={plan.scriptLessonId}
+            onDone={() => {
+              setSceneIndex(1);
+              setPhase("roleplay");
+            }}
+          />
         ) : null}
 
         {phase === "review" ? (
@@ -412,7 +429,8 @@ export function Georgia() {
             gapIds={[...stay.save.gaps.map((g) => g.id), ...misses.map((m) => m.id)]}
             masteredIds={stay.save.mastered}
             onDone={() => {
-              if (reading) setPhase("reading");
+              // Mid-day script owns Mkhedruli teaching on Day 2+ — skip duplicate end reading.
+              if (day === 1 && reading) setPhase("reading");
               else finishReadingAndMaybeCheckpoint();
             }}
           />
