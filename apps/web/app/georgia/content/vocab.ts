@@ -29,7 +29,7 @@ function v(
 export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   // Day 1 — cabin
   v({ id: "gamarjoba", ka: "გამარჯობა", latin: "gamarjoba", en: "hello", domain: "greetings_politeness", day: 1, core: true, acceptLatin: ["gamarjoba!"], exampleLatin: "Gamarjoba!", exampleEn: "Hello!" }),
-  v({ id: "madloba", ka: "მადლობა", latin: "madloba", en: "thank you", domain: "greetings_politeness", day: 1, core: true, acceptLatin: ["madlobt", "madloba!"] }),
+  v({ id: "madloba", ka: "მადლობა", latin: "madloba", en: "thank you", domain: "greetings_politeness", day: 1, core: true, acceptLatin: ["madlobt", "madloba!", "gmadlobt", "gmadloba", "ki madloba", "ki, madloba"] }),
   v({ id: "ki", ka: "კი", latin: "ki", en: "yes", domain: "greetings_politeness", day: 1, core: true }),
   v({ id: "ara", ka: "არა", latin: "ara", en: "no", domain: "greetings_politeness", day: 1, core: true }),
   v({ id: "ukatsravad", ka: "უკაცრავად", latin: "ukatsravad", en: "sorry / excuse me", domain: "greetings_politeness", day: 1, core: true, acceptLatin: ["ukacrad"] }),
@@ -86,7 +86,7 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   // Day 5 — café
   v({ id: "ori_chai", ka: "ორი ჩაი", latin: "ori chai", en: "two teas", domain: "food_drink", day: 5, core: true }),
   v({ id: "erti_qava_d5", ka: "ერთი ყავა", latin: "erti qava", en: "one coffee", domain: "food_drink", day: 5, core: true, acceptLatin: ["erti kava"] }),
-  v({ id: "angarishi", ka: "ანგარიში", latin: "angarishi", en: "the bill", domain: "food_drink", day: 5, core: true, acceptLatin: ["angarishi tu sheidzleba"] }),
+  v({ id: "angarishi", ka: "ანგარიში", latin: "angarishi", en: "the bill", domain: "food_drink", day: 5, core: true, acceptLatin: ["angarishi tu sheidzleba", "angarishi, tu sheidzleba", "angarishi gtxovt", "angarishi, gtxovt"] }),
   v({ id: "kafe", ka: "კაფე", latin: "kafe", en: "café", domain: "food_drink", day: 5, core: true, acceptLatin: ["cafe"] }),
   v({ id: "puri_cafe", ka: "პური", latin: "puri", en: "bread", domain: "food_drink", day: 5, core: false }),
   v({ id: "es_ra_aris", ka: "ეს რა არის?", latin: "es ra aris", en: "what is this?", domain: "food_drink", day: 5, core: true, acceptLatin: ["es ra aris?", "ra aris es"] }),
@@ -97,7 +97,7 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "gadatseret", ka: "გადაწერეთ", latin: "gadatseret", en: "write it down please", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["gadatseret tu sheidzleba"] }),
   v({ id: "ar_vitsi", ka: "არ ვიცი", latin: "ar vitsi", en: "I don't know", domain: "greetings_politeness", day: 6, core: true }),
   v({ id: "ar_mesmis", ka: "არ მესმის", latin: "ar mesmis", en: "I don't understand", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["ar mesmis?"] }),
-  v({ id: "inglisuri", ka: "ინგლისური", latin: "inglisuri", en: "English", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["inglisuri itsit"] }),
+  v({ id: "inglisuri", ka: "ინგლისური იცით?", latin: "inglisuri itsit", en: "do you speak English?", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["inglisuri", "inglisuri itsit?", "inglisuri itsit"] }),
 
   // Day 8 — shop
   v({ id: "karti", ka: "ბარათი", latin: "karti", en: "card", domain: "shopping_money", day: 8, core: true, acceptLatin: ["barati"] }),

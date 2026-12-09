@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { georgiaAnswersMatch } from "../lib/answers";
+import { acceptLatinForTouristLine, canonicalizeTouristLatin } from "../lib/review-canon";
 import { hear } from "../lib/voice";
 import { Coach } from "./Coach";
 import { bindReviewAsk } from "./SelectionMenu";
@@ -23,16 +25,11 @@ interface ReviewData {
 }
 
 function sameLatin(typed: string, target: string): boolean {
-  const norm = (value: string) =>
-    value
-      .normalize("NFD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[’']/g, "'")
-      .replace(/[^a-z0-9' \u10a0-\u10ff]/gi, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  return norm(typed) === norm(target);
+  const correct = canonicalizeTouristLatin(target);
+  return georgiaAnswersMatch(typed, {
+    latin: correct,
+    acceptLatin: acceptLatinForTouristLine(correct),
+  });
 }
 
 function PracticeCards({
@@ -47,7 +44,10 @@ function PracticeCards({
   const [missed, setMissed] = useState(false);
   const [ok, setOk] = useState(false);
   const [finished, setFinished] = useState(false);
-  const card = items[index];
+  const raw = items[index];
+  const card = raw
+    ? { ...raw, correct: canonicalizeTouristLatin(raw.correct) || raw.correct }
+    : undefined;
 
   if (finished || !card) {
     return <p className="mt-2 text-[15px] text-[#31443b]">You have the line.</p>;
