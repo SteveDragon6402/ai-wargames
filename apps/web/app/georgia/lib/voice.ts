@@ -196,6 +196,8 @@ export interface GeorgiaTalkReply {
   latinHint?: string;
   phrases: { latin: string; en: string; ka?: string }[];
   goalsDone: string[];
+  /** Object ids the NPC handed the guest (On your table). */
+  handed: string[];
   error?: string;
 }
 
@@ -214,7 +216,7 @@ export async function talkGeorgia(body: {
   pointed?: string;
   gesture?: string;
 }): Promise<GeorgiaTalkReply> {
-  const empty: GeorgiaTalkReply = { line: "", audio: "", phrases: [], goalsDone: [] };
+  const empty: GeorgiaTalkReply = { line: "", audio: "", phrases: [], goalsDone: [], handed: [] };
   try {
     const response = await fetch("/api/georgia/talk", {
       method: "POST",
@@ -229,6 +231,9 @@ export async function talkGeorgia(body: {
       latinHint: data?.latinHint,
       phrases: Array.isArray(data?.phrases) ? data.phrases : [],
       goalsDone: Array.isArray(data?.goalsDone) ? data.goalsDone.filter((id): id is string => typeof id === "string") : [],
+      handed: Array.isArray(data?.handed)
+        ? data.handed.filter((id): id is string => typeof id === "string")
+        : [],
       error: data?.line ? undefined : data?.error,
     };
   } catch {

@@ -3,8 +3,12 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
 import { GESTURES, isGesture } from "@/app/epicerie/lib/gerard";
 import { menuForPlace, menuItemById } from "@/app/georgia/content/menus";
-import { georgiaObjectById } from "@/app/georgia/content/objects";
+import { GEORGIA_OBJECTS, georgiaObjectById } from "@/app/georgia/content/objects";
 import { sceneById, type GeorgiaNpcRole } from "@/app/georgia/content/scenes";
+import {
+  inferHandedFromRequest,
+  sanitizeHandedObjectId,
+} from "@/app/georgia/lib/hand-object";
 import {
   romanizeSpokenLine,
   stripDeliveryTags,
@@ -94,6 +98,22 @@ const ADD_PHRASE: Anthropic.Tool = {
       ka: { type: "string" },
     },
     required: ["latin", "en"],
+  },
+};
+
+const HAND_OBJECT: Anthropic.Tool = {
+  name: "hand_object",
+  description:
+    "Physically hand the guest an object (water, snack, coffee, key…). Puts it on their table — separate from pointing. Call when you give them something.",
+  input_schema: {
+    type: "object",
+    properties: {
+      id: {
+        type: "string",
+        description: "Object id from the scene handable list (e.g. tsqali, sashmeli, qava).",
+      },
+    },
+    required: ["id"],
   },
 };
 
@@ -238,6 +258,13 @@ export async function POST(req: NextRequest) {
     ? "CRITICAL: speak.line is the chat bubble — LATIN/roman Georgian only, NEVER Mkhedruli, NEVER English (no parentheticals, no dash glosses). Teach by repeating the Georgian word or offering a Georgian choice. speak.audio may use Mkhedruli for TTS. speak.latinHint = latin only."
     : "CRITICAL: speak.line is the chat bubble — LATIN/roman Georgian only, NEVER Mkhedruli, ZERO English. speak.audio may use Mkhedruli for clearer TTS. speak.latinHint = latin transliteration ONLY (no English glosses).";
 
+  const handableIds = (scene?.objectIds?.length ? scene.objectIds : Object.keys(GEORGIA_OBJECTS)).filter(
+    (id) => Boolean(GEORGIA_OBJECTS[id]),
+  );
+  const handableNote = handableIds.length
+    ? `When you physically give them something (water, snack, drink, key…), call hand_object with one of these ids before speak: ${handableIds.join(", ")}. Do not invent ids. Pointing is separate — hand_object is only when you give it to them.`
+    : "";
+
   const system = `${npcSystem(role, npcName, early)}
 
 ${scene?.context ?? context}
@@ -248,7 +275,7 @@ Allowed tourist latin (prefer staying near these): ${allowed.join(", ") || "(sur
 
 ${speakRules}
 A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, a wave, or fingers held up. It needs no Georgian. Answer the gesture even when they say nothing.
-Call goal_done when they clearly earn a goal — only the goals they just demonstrated, not the whole list. Call add_phrase for one keeper line. Call speak last.
+Call goal_done when they clearly earn a goal — only the goals they just demonstrated, not the whole list. Call add_phrase for one keeper line. ${handableNote} Call speak last.
 
 Private notes (never mention):
 ${director.join("\n") || "(none)"}`;
@@ -265,10 +292,11 @@ ${director.join("\n") || "(none)"}`;
     : `${tutor ? `${tutor}\n\n` : ""}${context}\n\n${pointingNote}\n\n${history}\n${guestTurn}`;
 
   const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: userContent.trim() }];
-  const tools: Anthropic.Tool[] = [GOAL_DONE, ADD_PHRASE, SPEAK_LATIN];
+  const tools: Anthropic.Tool[] = [GOAL_DONE, ADD_PHRASE, HAND_OBJECT, SPEAK_LATIN];
 
   const phrases: { latin: string; en: string; ka?: string }[] = [];
   const settledGoals: string[] = [];
+  const handed: string[] = [];
   let line = "";
   let audio = "";
   let latinHint = "";
@@ -318,6 +346,19 @@ ${director.join("\n") || "(none)"}`;
         const ka = typeof input.ka === "string" ? input.ka.trim().slice(0, 80) : undefined;
         if (latin && en) phrases.push({ latin, en, ka });
         toolResults.push({ type: "tool_result", tool_use_id: call.id, content: "saved" });
+      } else if (call.name === "hand_object") {
+        const input = (call.input ?? {}) as { id?: unknown };
+        const id = sanitizeHandedObjectId(input.id, handableIds);
+        if (id) {
+          if (!handed.includes(id)) handed.push(id);
+          toolResults.push({ type: "tool_result", tool_use_id: call.id, content: `handed:${id}` });
+        } else {
+          toolResults.push({
+            type: "tool_result",
+            tool_use_id: call.id,
+            content: `ignored — use one of: ${handableIds.join(", ") || "(none)"}`,
+          });
+        }
       } else {
         toolResults.push({ type: "tool_result", tool_use_id: call.id, content: "ignored" });
       }
@@ -354,12 +395,26 @@ ${director.join("\n") || "(none)"}`;
 
   if (!line) return NextResponse.json({ error: "They didn't answer." }, { status: 502 });
 
+  // Day-1 reliability: if guest asked/pointed for a tray item and the model forgot hand_object, credit it.
+  if (!opening) {
+    for (const id of inferHandedFromRequest({
+      role,
+      said: said || pointedObj?.latin || "",
+      pointedId: pointedId || undefined,
+      sceneObjectIds: handableIds,
+      alreadyHanded: handed,
+    })) {
+      if (!handed.includes(id)) handed.push(id);
+    }
+  }
+
   return NextResponse.json({
     line,
     audio,
     latinHint,
     phrases,
     goalsDone: settledGoals,
+    handed,
     who,
   });
 }

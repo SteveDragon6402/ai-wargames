@@ -6,6 +6,7 @@ import { GESTURES, type GestureId } from "@/app/epicerie/lib/gerard";
 import { menuForPlace } from "../content/menus";
 import { sceneObjects, type GeorgiaScene } from "../content/scenes";
 import { fadeNote, hideNpcText, type GeorgiaListeningMode } from "../lib/aids";
+import { handedObjectsFromIds } from "../lib/hand-object";
 import {
   detectGoalsFromLatin,
   goalProgressLabel,
@@ -100,6 +101,7 @@ export function Roleplay({
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
   const [goalsCueFired, setGoalsCueFired] = useState(false);
   const [goalsCuePulse, setGoalsCuePulse] = useState(false);
+  const [handedIds, setHandedIds] = useState<string[]>([]);
   const [phrases, setPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
   const [pointed, setPointed] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(Boolean(boardMenu));
@@ -238,6 +240,10 @@ export function Roleplay({
     setGoalsDone(mergedGoals);
     bumpDifficulty(mergedGoals, said);
 
+    if (reply.handed.length) {
+      setHandedIds((prev) => mergeGoalIds(prev, reply.handed));
+    }
+
     if (reply.phrases.length) {
       setPhrases((prev) => [
         ...prev,
@@ -316,28 +322,56 @@ export function Roleplay({
           />
         ) : null}
 
-        {objects.length ? (
-          <div>
-            <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5a7368]">On the tray</p>
-            <div className="flex flex-wrap gap-2.5">
-              {objects.map((item) => {
-                const active = pointed === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="ga-object"
-                    aria-pressed={active}
-                    aria-label={`Point at ${item.ka || item.latin}`}
-                    title={item.ka || undefined}
-                    onClick={() => setPointed(active ? null : item.id)}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image} alt="" />
-                  </button>
-                );
-              })}
-            </div>
+        {objects.length || handedIds.length ? (
+          <div className="ga-tray-row">
+            {objects.length ? (
+              <div className="ga-point-tray">
+                <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5a7368]">
+                  On the tray
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  {objects.map((item) => {
+                    const active = pointed === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="ga-object"
+                        aria-pressed={active}
+                        aria-label={`Point at ${item.ka || item.latin}`}
+                        title={item.ka || undefined}
+                        onClick={() => setPointed(active ? null : item.id)}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.image} alt="" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+            {handedIds.length ? (
+              <aside className="ga-handed-tray" aria-label="On your table">
+                <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#3d6b5a]">
+                  On your table
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  {handedObjectsFromIds(handedIds).map((item) => (
+                    <div
+                      key={item.id}
+                      className="ga-handed-tile"
+                      aria-label={item.ka ? `${item.latin} · ${item.ka}` : item.latin}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.image} alt="" />
+                      <span className="ga-handed-cue" lang="ka">
+                        {item.ka || item.latin}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </aside>
+            ) : null}
           </div>
         ) : null}
 
