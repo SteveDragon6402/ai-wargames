@@ -8,6 +8,7 @@ import { getGeorgiaDayFlow } from "./flow";
 import { GEORGIA_LESSONS, lessonById } from "./lessons";
 import { readingById } from "./readings";
 import { GEORGIA_SCRIPT_LESSONS, scriptLessonForDay } from "./script-lessons";
+// GEORGIA_LESSONS used by C16 tip coverage test
 import { GEORGIA_SCENES, sceneById, sceneForDay, scenesForDay } from "./scenes";
 import { vocabById, vocabForDay } from "./vocab";
 
@@ -162,6 +163,31 @@ test("days 2–18 have mid-day script lessons wired", () => {
     assert.equal(lesson!.id, plan.scriptLessonId);
     assert.ok(lesson!.targets.length >= 1 && lesson!.targets.length <= 4);
     assert.ok(lesson!.targets.every((t) => t.ka && t.latin && t.en));
+    assert.ok(lesson!.threeWay || lesson!.targets.length >= 1, `day ${plan.day} needs 3-way or targets`);
+    if (lesson!.whyScreens) {
+      for (const screen of lesson!.whyScreens) {
+        assert.ok(screen.body && screen.recall?.correctId, `why screen ${screen.id} needs recall`);
+      }
+    }
+  }
+});
+
+test("C15 useful-sign ladder: toilet foreshadow D5, peak D9", () => {
+  const d5 = scriptLessonForDay(5)!;
+  assert.ok(d5.distractors?.some((t) => t.id === "tualeti"));
+  assert.ok(!d5.targets.some((t) => t.id === "tualeti"));
+  assert.ok(d5.threeWay?.optionIds.includes("tualeti"));
+
+  const d9 = scriptLessonForDay(9)!;
+  assert.ok(d9.targets.some((t) => t.id === "tualeti"));
+  assert.match(d9.threeWay?.promptEn ?? "", /toilet/i);
+});
+
+test("C16 lessons carry at most one whyTip on teach days", () => {
+  for (const lesson of GEORGIA_LESSONS) {
+    if (lesson.day > 14) continue;
+    assert.ok(lesson.whyTip, `day ${lesson.day} lesson needs whyTip`);
+    assert.ok(lesson.whyTip!.length < 160, `day ${lesson.day} whyTip too long`);
   }
 });
 

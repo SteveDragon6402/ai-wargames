@@ -83,6 +83,12 @@ export function LessonStage({
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#3d6b5a]">Lesson</p>
         <h2 className="mt-2 font-serif text-3xl font-bold text-[#1c2a24]">{lesson.title}</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-[#31443b]">{lesson.teach}</p>
+        {lesson.whyTip ? (
+          <p className="mt-3 rounded-lg border border-[#3d6b5a]/25 bg-[rgba(217,235,224,.45)] px-3 py-2 text-[13px] leading-snug text-[#31443b]">
+            <span className="font-semibold text-[#3d6b5a]">Why · </span>
+            {lesson.whyTip}
+          </p>
+        ) : null}
 
         <div className="mt-5 space-y-5">
           {groups.map(([usage, items]) => (
