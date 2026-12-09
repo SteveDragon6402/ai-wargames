@@ -1,13 +1,22 @@
 import { vocabById, vocabBeforeDay, vocabForDay, type GeorgiaVocabItem } from "../content/vocab";
 import { normalizeLatin } from "./answers";
 
-/** Tourist checkpoint days (French weeklies 7/14/21/28 → Georgia ~3/7/10/14). */
-export const CHECKPOINT_DAYS = [3, 7, 10, 14] as const;
+/**
+ * Tourist checkpoint calendar days (C20).
+ * Labels CP3 / CP7 / CP10 / CP14 ↔ calendar D3 / D8 / D12 / D14.
+ */
+export const CHECKPOINT_DAYS = [3, 8, 12, 14] as const;
 
 export type CheckpointDay = (typeof CHECKPOINT_DAYS)[number];
 
 export function isCheckpointDay(day: number): day is CheckpointDay {
   return (CHECKPOINT_DAYS as readonly number[]).includes(day);
+}
+
+/** Legacy label for a calendar checkpoint day. */
+export function checkpointLabel(day: number): string {
+  const map: Record<number, string> = { 3: "CP3", 8: "CP7", 12: "CP10", 14: "CP14" };
+  return map[day] ?? `CP${day}`;
 }
 
 export interface CheckpointItem {
@@ -47,39 +56,52 @@ function itemsFromIds(ids: string[], fallbackDay: number): CheckpointItem[] {
 }
 
 /**
- * ~6 production checks aligned to curriculum map tiers.
+ * ~6 production checks — ≥40% older-core; locked probes per addendum §7.
  */
 export function buildCheckpoint(day: number): CheckpointItem[] {
+  // CP3 @ calendar D3
   if (day === 3) {
     return itemsFromIds(
-      ["gamarjoba", "madloba", "tsqali", "qava", "taksi", "sastumro", "gaacheret", "ki"],
+      ["gamarjoba", "madloba", "tsqali", "taksi", "sastumro", "gasaghebi", "gaacheret", "wifi"],
       3,
     );
   }
-  if (day === 7) {
+  // CP7 @ calendar D8
+  if (day === 8) {
     return itemsFromIds(
       [
-        "javshani_makvs",
-        "chven_ortni_vart",
         "erti_qava_d5",
+        "gasaghebi",
+        "angarishi",
         "nela",
         "baratit_sheidzleba",
-        "ramdeni_ghirs",
+        "ar_mesmis",
+        "javshani_makvs",
+        "madloba",
+      ],
+      8,
+    );
+  }
+  // CP10 @ calendar D12 — repair mandatory
+  if (day === 12) {
+    return itemsFromIds(
+      [
         "angarishi",
         "ar_mesmis",
+        "nela",
+        "sad_aris",
+        "tualeti",
+        "gudauri",
+        "ori_komplekti",
+        "sabagiro",
       ],
-      7,
+      12,
     );
   }
-  if (day === 10) {
-    return itemsFromIds(
-      ["sad_aris", "martskhali", "ori_komplekti", "zoma", "gvchirdeba", "gudauri", "tualeti"],
-      10,
-    );
-  }
+  // CP14 @ calendar D14 — pharmacy + dinner/bill + checkout/nakhvamdis mandatory
   if (day === 14) {
     return itemsFromIds(
-      ["sabagiro", "ghiaa", "angarishi", "khortsis_gareshe", "check_out", "nakhvamdis", "aptiaki"],
+      ["aptiaki", "tsqali_med", "angarishi", "khachapuri", "check_out", "nakhvamdis", "ar_mesmis"],
       14,
     );
   }

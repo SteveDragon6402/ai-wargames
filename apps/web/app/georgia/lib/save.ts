@@ -6,7 +6,7 @@ import { normalizeLatin } from "./answers";
 
 export const GEORGIA_SAVE_KEY = "georgia:v1";
 
-export const GEORGIA_MAX_DAY = 18;
+export const GEORGIA_MAX_DAY = 14;
 
 export const GEORGIA_PHRASE_CAP = 200;
 

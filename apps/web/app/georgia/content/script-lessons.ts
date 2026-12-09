@@ -223,6 +223,23 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
   {
     id: "script_day7_doors",
     day: 7,
+    title: "Door recycle (light)",
+    framing: "Light remix — café and hotel doors on a reinforce day.",
+    light: true,
+    targets: [
+      t("sastumro", "სასტუმრო", "sastumro", "hotel"),
+      KAFE,
+      GHIA,
+    ],
+    threeWay: {
+      promptEn: "Which of these three signs means hotel?",
+      correctId: "sastumro",
+      optionIds: ["sastumro", "kafe", "ghiaa"],
+    },
+  },
+  {
+    id: "script_day8_doors",
+    day: 8,
     title: "Open / closed",
     framing: "Shop door signs — open and closed.",
     whyScreens: [
@@ -253,8 +270,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day8_gudauri",
-    day: 8,
+    id: "script_day9_gudauri",
+    day: 9,
     title: "Transfer voucher",
     framing: "Gudauri on the voucher; recycle hotel.",
     targets: [
@@ -269,14 +286,14 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day9_where",
-    day: 9,
+    id: "script_day11_where",
+    day: 11,
     title: "Where is…?",
     framing: "Toilet and café doors; foreshadow the lift word.",
     featureTip: "ტუალეტი looks cognate-ish with toilet / WC — a real door win.",
     whyScreens: [
       {
-        id: "d9_toilet",
+        id: "d11_toilet",
         body: "Toilet on the door often looks familiar — ტუალეტი. Useful-sign peak today.",
         calloutKa: "ტუალეტი",
         calloutNote: "toilet",
@@ -298,29 +315,30 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day10_rental",
+    id: "script_day10_light",
     day: 10,
-    title: "Rental board",
-    framing: "Words on the ski rental board.",
+    title: "Transit recycle (light)",
+    framing: "Light remix — Gudauri and hotel on a reinforce day.",
+    light: true,
     targets: [
-      t("komplekti", "კომპლექტი", "komplekti", "set / kit"),
-      t("zoma", "ზომა", "zoma", "size"),
-      t("dagireba", "დაქირავება", "dagireba", "rental"),
+      t("gudauri", "გუდაური", "gudauri", "Gudauri"),
+      t("sastumro", "სასტუმრო", "sastumro", "hotel"),
+      KAFE,
     ],
     threeWay: {
-      promptEn: "Which of these three signs means size?",
-      correctId: "zoma",
-      optionIds: ["zoma", "komplekti", "dagireba"],
+      promptEn: "Which of these three signs means Gudauri?",
+      correctId: "gudauri",
+      optionIds: ["gudauri", "sastumro", "kafe"],
     },
   },
   {
-    id: "script_day11_piste",
-    day: 11,
-    title: "Lift & piste",
-    framing: "Lift, piste, open/closed on the board.",
+    id: "script_day12_rental_piste",
+    day: 12,
+    title: "Rental + lift board",
+    framing: "Rental board words plus lift / open on the piste board.",
     whyScreens: [
       {
-        id: "d11_lift",
+        id: "d12_lift",
         body: "On the mountain, საბაგირო is the lift — recycle open/closed beside it.",
         calloutKa: "საბაგირო",
         calloutNote: "lift / cable car",
@@ -334,21 +352,27 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
         },
       },
     ],
-    targets: [SABAGIRO, t("trasa", "ტრასა", "trasa", "piste / run"), GHIA, DAKETI],
+    targets: [
+      t("komplekti", "კომპლექტი", "komplekti", "set / kit"),
+      t("zoma", "ზომა", "zoma", "size"),
+      SABAGIRO,
+      GHIA,
+    ],
     threeWay: {
       promptEn: "Which of these three signs means the lift?",
       correctId: "sabagiro",
-      optionIds: ["sabagiro", "ghiaa", "daketilia"],
+      optionIds: ["sabagiro", "zoma", "ghiaa"],
     },
   },
+
   {
-    id: "script_day12_pharmacy",
-    day: 12,
+    id: "script_day13_pharmacy",
+    day: 13,
     title: "Pharmacy door",
     framing: "The pharmacy door word — aptiaki.",
     whyScreens: [
       {
-        id: "d12_pharm",
+        id: "d13_pharm",
         body: "აფთიაქი is the pharmacy door — short and worth spotting before you ask.",
         calloutKa: "აფთიაქი",
         calloutNote: "pharmacy",
@@ -371,8 +395,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day13_menu",
-    day: 13,
+    id: "script_day14_menu",
+    day: 14,
     title: "Restaurant menu",
     framing: "Menu header and local dishes / drinks.",
     targets: [
@@ -385,81 +409,6 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
       promptEn: "Which of these three signs means menu?",
       correctId: "meniu",
       optionIds: ["meniu", "khachapuri", "ludi"],
-    },
-  },
-  {
-    id: "script_day14_light",
-    day: 14,
-    title: "Exit recycle (light)",
-    framing: "Hotel, exit, open/closed — light farewell recycle.",
-    light: true,
-    targets: [
-      t("sastumro", "სასტუმრო", "sastumro", "hotel"),
-      t("gasasvleli", "გასასვლელი", "gasasvleli", "exit"),
-      GHIA,
-    ],
-    threeWay: {
-      promptEn: "Which of these three signs means exit?",
-      correctId: "gasasvleli",
-      optionIds: ["gasasvleli", "sastumro", "ghiaa"],
-    },
-  },
-  {
-    id: "script_day15_light",
-    day: 15,
-    title: "Recall drinks & café",
-    framing: "Light remix — drinks and café/menu.",
-    light: true,
-    targets: [QAVA, KAFE, MENIU],
-    threeWay: {
-      promptEn: "Which of these three signs means coffee?",
-      correctId: "qava",
-      optionIds: ["qava", "kafe", "meniu"],
-    },
-  },
-  {
-    id: "script_day16_light",
-    day: 16,
-    title: "Recall hotel & doors",
-    framing: "Light remix — hotel and open.",
-    light: true,
-    targets: [t("sastumro", "სასტუმრო", "sastumro", "hotel"), GHIA, DAKETI],
-    threeWay: {
-      promptEn: "Which of these three signs means open?",
-      correctId: "ghiaa",
-      optionIds: ["ghiaa", "daketilia", "sastumro"],
-    },
-  },
-  {
-    id: "script_day17_light",
-    day: 17,
-    title: "Recall lift & rental",
-    framing: "Light remix — lift, piste, rental board.",
-    light: true,
-    targets: [
-      SABAGIRO,
-      t("trasa", "ტრასა", "trasa", "piste"),
-      t("zoma", "ზომა", "zoma", "size"),
-    ],
-    threeWay: {
-      promptEn: "Which of these three signs means the lift?",
-      correctId: "sabagiro",
-      optionIds: ["sabagiro", "trasa", "zoma"],
-    },
-  },
-  {
-    id: "script_day18_light",
-    day: 18,
-    title: "Recall pharmacy & exit",
-    framing: "Light remix — pharmacy, menu, exit (+ toilet soft).",
-    light: true,
-    // Soft toilet + pharmacy / exit — keep ≤4 primary targets.
-    targets: [APTIAKI, MENIU, t("gasasvleli", "გასასვლელი", "gasasvleli", "exit")],
-    distractors: [TUALETI],
-    threeWay: {
-      promptEn: "Which of these three signs means toilet?",
-      correctId: "tualeti",
-      optionIds: ["tualeti", "aptiaki", "meniu"],
     },
   },
 ];

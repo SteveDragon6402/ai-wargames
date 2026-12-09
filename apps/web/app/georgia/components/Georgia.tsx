@@ -281,7 +281,7 @@ export function Georgia() {
               {stay.currentDay === 1
                 ? " one conversation → review → flashcards"
                 : " conversation A → review → signs → conversation B → review → flashcards"}
-              {stay.currentDay >= 15 ? " · recall block" : ""}.
+              {isRecallDay(stay.currentDay) ? " · reinforce remix" : ""}.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
               Progress: {stay.save.day} / {GEORGIA_MAX_DAY} days complete
