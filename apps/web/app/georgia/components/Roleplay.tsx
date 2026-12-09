@@ -92,7 +92,7 @@ export function Roleplay({
 }) {
   const objects = sceneObjects(scene);
   const boardMenu = menuForPlace(scene.place);
-  const textHidden = hideNpcText(day, scene.place, listeningMode, placeVisits);
+  const textHidden = hideNpcText(day, scene.place, listeningMode, placeVisits, Boolean(scene.listenFirst));
   const aidNote = fadeNote(day);
   const [history, setHistory] = useState<GeorgiaTalkTurn[]>([]);
   const [text, setText] = useState("");
@@ -480,7 +480,7 @@ export function Roleplay({
                         className="text-[12px] font-semibold text-[#3d6b5a] underline"
                         onClick={() => setRevealed((prev) => ({ ...prev, [i]: true }))}
                       >
-                        Reveal latin
+                        Show this line
                       </button>
                     ) : null}
                   </div>

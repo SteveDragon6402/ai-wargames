@@ -11,17 +11,19 @@ const ERRAND_PLACES = new Set(["cafe", "shop", "pharmacy", "rental", "slopes", "
 /**
  * Whether NPC latin chat should stay masked until Hear / reveal.
  * Auto: hide from day ≥ 8 on staff scenes; hide errands after 2 prior visits; dinners readable.
+ * C19: callers may force hide via scene.listenFirst (past B / R) regardless of place.
  */
 export function hideNpcText(
   day: number,
   place: string,
   mode: GeorgiaListeningMode = "auto",
   visits = 0,
+  listenFirst = false,
 ): boolean {
   if (mode === "off") return false;
-  if (mode === "on") return true;
-  if (READABLE_PLACES.has(place)) return false;
-  const d = Math.max(1, Math.min(18, day || 1));
+  if (mode === "on" || listenFirst) return true;
+  if (READABLE_PLACES.has(place) && !listenFirst) return false;
+  const d = Math.max(1, Math.min(14, day || 1));
   if (d >= 8 && place !== "restaurant") return true;
   if (ERRAND_PLACES.has(place) && visits >= 2) return true;
   return false;

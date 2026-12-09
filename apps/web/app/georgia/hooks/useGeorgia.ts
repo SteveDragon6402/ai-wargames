@@ -100,7 +100,7 @@ export function useGeorgia() {
     };
   }, []);
 
-  /** Next playable day: 1..18. After finishing 18, stays on 18 for replay. */
+  /** Next playable day: 1..14. After finishing 14, stays on 14 for replay. */
   const currentDay = Math.min(
     GEORGIA_MAX_DAY,
     Math.max(1, save.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : save.day + 1),
