@@ -8,6 +8,12 @@ import { readingById } from "../content/readings";
 import { scenesForDay } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
 import { useGeorgia } from "../hooks/useGeorgia";
+import {
+  afterReviewForSceneEnd,
+  continueLabelForAfterReview,
+  mergeReviewPhrases,
+  type GeorgiaAfterReview,
+} from "../lib/after-review";
 import { isCheckpointDay } from "../lib/checkpoints";
 import { GEORGIA_MAX_DAY } from "../lib/save";
 import type { GeorgiaTalkTurn } from "../lib/voice";
@@ -55,6 +61,7 @@ export function Georgia() {
 
   const [phase, setPhase] = useState<Phase>("hub");
   const [sceneIndex, setSceneIndex] = useState(0);
+  const [afterReview, setAfterReview] = useState<GeorgiaAfterReview>("flashcards");
   const [misses, setMisses] = useState<RoleplayMiss[]>([]);
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
   const [reviewLines, setReviewLines] = useState<GeorgiaReviewLine[]>([]);
@@ -72,6 +79,7 @@ export function Georgia() {
   function startDay(target: number) {
     setActiveDay(target);
     setSceneIndex(0);
+    setAfterReview("flashcards");
     setMisses([]);
     setGoalsDone([]);
     setReviewLines([]);
@@ -82,6 +90,19 @@ export function Georgia() {
     } else {
       setPhase("open");
     }
+  }
+
+  function reviewContinue() {
+    if (afterReview === "script") {
+      setPhase("script");
+      return;
+    }
+    if (afterReview === "roleplayB") {
+      setSceneIndex((idx) => Math.min(idx + 1, Math.max(0, dayScenes.length - 1)));
+      setPhase("roleplay");
+      return;
+    }
+    setPhase("flashcards");
   }
 
   function afterOpen() {
@@ -259,7 +280,7 @@ export function Georgia() {
               {stay.currentDay === 1 ? "10–15" : "15–20"} minutes: short lesson →
               {stay.currentDay === 1
                 ? " one conversation → review → flashcards"
-                : " conversation A → sign recognition → conversation B → review → flashcards"}
+                : " conversation A → review → signs → conversation B → review → flashcards"}
               {stay.currentDay >= 15 ? " · recall block" : ""}.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
@@ -321,6 +342,8 @@ export function Georgia() {
                     }
                     void stay.resetLocal().then(() => {
                       setActiveDay(null);
+                      setSceneIndex(0);
+                      setAfterReview("flashcards");
                       setMisses([]);
                       setGoalsDone([]);
                       setReviewLines([]);
@@ -374,20 +397,22 @@ export function Georgia() {
             knownLatin={[...dayVocabLatin, ...scene.allowedLatin]}
             onDone={(result) => {
               const scopedGoals = result.goalsDone.map((id) => `${scene.id}:${id}`);
+              // Misses accumulate across A+B; review lines are per-scene only (T2/T3).
               setMisses((prev) => [...prev, ...result.misses]);
               setGoalsDone((prev) => Array.from(new Set([...prev, ...scopedGoals])));
-              setReviewLines((prev) => [...prev, ...turnsToReviewLines(result.history)]);
+              setReviewLines(turnsToReviewLines(result.history));
               if (result.phrases.length) {
                 void stay.mergePhrases(result.phrases, "roleplay");
               }
-              // Day 2+: A → mid-day script/signs → B. Day 1: single scene → review.
-              if (sceneIndex === 0 && dayScenes.length > 1) {
-                setPhase("script");
-              } else if (sceneIndex + 1 < dayScenes.length) {
-                setSceneIndex(sceneIndex + 1);
-              } else {
-                setPhase("review");
-              }
+              setAfterReview(
+                afterReviewForSceneEnd({
+                  sceneIndex,
+                  sceneCount: dayScenes.length,
+                  hasScript: Boolean(plan.scriptLessonId),
+                }),
+              );
+              // Always Review/Coach after every roleplay — never A → script skip (T1).
+              setPhase("review");
             }}
           />
           </>
@@ -406,7 +431,7 @@ export function Georgia() {
 
         {phase === "review" ? (
           <Review
-            key={`review-${day}-${reviewLines.length}`}
+            key={`review-${day}-${scene.id}-${sceneIndex}`}
             lines={
               reviewLines.length
                 ? reviewLines
@@ -414,11 +439,12 @@ export function Georgia() {
             }
             scene={scene.id}
             voice={scene.character}
+            continueLabel={continueLabelForAfterReview(afterReview)}
             onDrill={(phrases) => {
-              setReviewPhrases(phrases);
+              setReviewPhrases((prev) => mergeReviewPhrases(prev, phrases));
               if (phrases.length) void stay.mergePhrases(phrases, "review");
             }}
-            onContinue={() => setPhase("flashcards")}
+            onContinue={reviewContinue}
           />
         ) : null}
 
