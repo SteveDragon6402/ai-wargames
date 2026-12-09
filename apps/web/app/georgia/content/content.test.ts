@@ -108,8 +108,35 @@ test("authenticity prefs land in vocab", () => {
   assert.equal(vocabById("aptiaki")?.latin, "aptiaki");
   assert.equal(vocabById("khortsis_gareshe")?.core, true);
   assert.equal(vocabById("nakhvamdis")?.core, true);
+  assert.equal(vocabById("gagimarjos")?.en, "hello reply (to gamarjoba)");
   assert.equal(vocabById("baratit_sheidzleba")?.core, true);
   assert.equal(vocabById("ghiaa")?.core, true);
+  assert.equal(vocabById("suveniri")?.core, false);
+  assert.ok(vocabById("daxmareba")?.acceptLatin?.includes("damekhmaret"));
+  assert.ok(vocabById("aptiaki")?.acceptLatin?.includes("apteka"));
+});
+
+test("realism minors: readings prefer authentic forms", () => {
+  const airport = readingById("airport_signs")!;
+  assert.match(airport.bodyKa, /შესასვლელი/);
+  assert.match(airport.bodyKa, /გასასვლელი/);
+  assert.match(airport.bodyKa, /პასპორტის კონტროლი/);
+  assert.equal(airport.expectLatin, "gasasvleli");
+
+  const piste = readingById("piste_board")!;
+  assert.match(piste.bodyKa, /ღიაა/);
+  assert.match(piste.bodyKa, /საბაგირო/);
+  assert.equal(piste.expectLatin, "sabagiro");
+
+  const pharmacy = readingById("pharmacy_hours")!;
+  assert.equal(pharmacy.expectLatin, "aptiaki");
+  assert.ok(pharmacy.acceptLatin?.includes("apteka"));
+
+  const prices = readingById("price_tags")!;
+  assert.equal(prices.expectLatin, "baratit sheidzleba");
+
+  const meal = readingById("meal_card")!;
+  assert.equal(meal.expectLatin, "gemrielia");
 });
 
 test("checkpoints 3/7/10/14 return six items", () => {

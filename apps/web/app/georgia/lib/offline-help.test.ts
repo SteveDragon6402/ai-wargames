@@ -20,3 +20,9 @@ test("offlineHelp count 3+ may include usable lines", () => {
   assert.ok(help.phrasesToTry.length >= 1);
   assert.ok(help.phrasesToTry.length <= 2);
 });
+
+test("offlineHelp notes gagimarjos is hello reply when goodbye mix is present", () => {
+  const help = offlineHelp(["nakhvamdis", "gagimarjos", "madloba"], 1);
+  assert.match(help.advice, /hello reply/i);
+  assert.match(help.npcPromptInjection ?? "", /nakhvamdis/i);
+});

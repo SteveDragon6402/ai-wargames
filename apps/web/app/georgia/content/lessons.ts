@@ -91,7 +91,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "inflight_food",
     day: 2,
     title: "One coffee, please",
-    teach: "Order frame: erti + drink (erti qava). Recycle coffee/tea/water. Close with thanks or gemrielia.",
+    teach: "Reinforce Day-1 drinks with the order frame: erti / ori + drink (erti qava). Close with thanks or gemrielia — not a first coffee intro.",
     examples: [
       { usage: "Order", ka: "ერთი", latin: "erti", en: "one" },
       { usage: "Order", ka: "ერთი ყავა", latin: "erti qava", en: "one coffee" },
@@ -266,7 +266,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "shop_prices",
     day: 7,
     title: "How much?",
-    teach: "Ask price, say expensive, pay with baratit sheidzleba? / karti / tanxa, ask for a receipt (cheki).",
+    teach: "Ask price, say expensive, pay with baratit sheidzleba? / karti / tanxa, ask for a receipt (cheki). Souvenir is soft — not a core flashcard.",
     examples: [
       { usage: "Price", ka: "რამდენი ღირს?", latin: "ramdeni ghirs", en: "how much?" },
       { usage: "Price", ka: "ძვირია", latin: "dzviria", en: "expensive" },
@@ -274,7 +274,6 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
       { usage: "Pay", ka: "ბარათი", latin: "karti", en: "card" },
       { usage: "Pay", ka: "თანხა", latin: "tanxa", en: "cash" },
       { usage: "Pay", ka: "ჩეკი", latin: "cheki", en: "receipt" },
-      { usage: "Buy", ka: "სუვენირი", latin: "suveniri", en: "souvenir" },
     ],
     drills: [
       {
@@ -390,7 +389,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "lift_piste",
     day: 11,
     title: "Pass, open, help",
-    teach: "Ski pass, sabagiro (lift — not elevatori), ghiaa / daketilia, help (daxmareba / mishvelet).",
+    teach: "Ski pass, sabagiro (lift — not elevatori), ghiaa / daketilia, help (daxmareba / mishvelet / damekhmaret).",
     examples: [
       { usage: "Pass", ka: "სქი-პასი", latin: "ski pass", en: "ski pass" },
       { usage: "Lift", ka: "საბაგირო", latin: "sabagiro", en: "lift / cable car" },
@@ -414,7 +413,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
         softHint: "Help!",
         meaningEn: "You were calling for help.",
         expectLatin: "daxmareba",
-        acceptLatin: ["daxmareba!", "mishvelet", "mishvelet!"],
+        acceptLatin: ["daxmareba!", "mishvelet", "mishvelet!", "damekhmaret", "damekhmaret!"],
       },
     ],
   },
@@ -487,11 +486,10 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "capstone",
     day: 14,
     title: "Checkout & goodbye",
-    teach: "Check-out, prefer nakhvamdis goodbye (gagimarjos OK), recycle greetings and thanks.",
+    teach: "Check-out and goodbye with nakhvamdis. Note: gagimarjos is a hello reply to gamarjoba — Soft Help if they mix them up.",
     examples: [
       { usage: "Desk", ka: "გაწერა", latin: "gatsereba", en: "check-out" },
       { usage: "Close", ka: "ნახვამდის", latin: "nakhvamdis", en: "goodbye" },
-      { usage: "Close", ka: "გაგიმარჯოს", latin: "gagimarjos", en: "goodbye (accept)" },
       { usage: "Close", ka: "მადლობა", latin: "madloba", en: "thank you" },
       { usage: "Reuse", ka: "გამარჯობა", latin: "gamarjoba", en: "hello" },
     ],

@@ -385,17 +385,17 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Shopkeeper",
     character: "shop",
     portrait: "/georgia/people/shop.jpg",
-    objectIds: ["tsqali", "suveniri"],
-    context: "SCENE: small shop. Prices first; card pay phrase lands in Scene B. Goals: ask price, buy something, thank. latin Georgian only.",
+    objectIds: ["tsqali"],
+    context: "SCENE: small shop. Prices first; card pay phrase lands in Scene B. Goals: ask price, buy water, thank. Soft souvenir OK. latin Georgian only.",
     allowedLatin: ["gamarjoba", "madloba", "ramdeni ghirs", "tsqali", "suveniri", "karti", "baratit sheidzleba", "tanxa", "cheki", "dzviria", "ghiaa", "tu sheidzleba"],
     goals: [
       { id: "price", label: "Ask price", note: "ramdeni ghirs?", cueLatin: ["ramdeni ghirs"], vocabId: "ramdeni_ghirs" },
       {
         id: "buy",
         label: "Buy",
-        note: "Water or souvenir + pay word.",
-        cueLatin: ["tsqali", "suveniri", "karti", "tanxa", "cheki"],
-        vocabId: "suveniri",
+        note: "Water + pay word (souvenir optional).",
+        cueLatin: ["tsqali", "karti", "tanxa", "cheki", "baratit sheidzleba"],
+        vocabId: "karti",
       },
       { id: "thanks", label: "Thank", note: "madloba.", cueLatin: ["madloba"], vocabId: "madloba" },
     ],
@@ -500,7 +500,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     portrait: "/georgia/people/lift.jpg",
     objectIds: ["skipasi"],
     context: "SCENE: lift pass / piste board. Prefer sabagiro (not elevatori) and ghiaa for open. Pass, open/closed, help. Ski pass on the counter for pointing.",
-    allowedLatin: ["gamarjoba", "madloba", "ski pass", "sabagiro", "ghiaa", "gakhsnilia", "daketilia", "daxmareba", "mishvelet", "tsivi", "tu sheidzleba"],
+    allowedLatin: ["gamarjoba", "madloba", "ski pass", "sabagiro", "ghiaa", "gakhsnilia", "daketilia", "daxmareba", "mishvelet", "damekhmaret", "tsivi", "tu sheidzleba"],
     goals: [
       { id: "pass", label: "Pass", note: "Mention ski pass.", cueLatin: ["ski pass", "skipasi", "pasi"], vocabId: "ski_pass" },
       { id: "open", label: "Open?", note: "ghiaa / gakhsnilia / daketilia.", cueLatin: ["ghiaa", "gakhsnilia", "daketilia"], vocabId: "ghiaa" },
@@ -515,9 +515,9 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       {
         id: "help_ready",
         label: "Help phrase",
-        note: "daxmareba / mishvelet if needed.",
+        note: "daxmareba / mishvelet / damekhmaret if needed.",
         optional: true,
-        cueLatin: ["daxmareba", "mishvelet"],
+        cueLatin: ["daxmareba", "mishvelet", "damekhmaret"],
         vocabId: "daxmareba",
       },
     ],
@@ -662,9 +662,9 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "shop",
     npcName: "Shopkeeper",
     portrait: "/georgia/people/shop.jpg",
-    objectIds: ["tsqali", "suveniri"],
+    objectIds: ["tsqali"],
     context: "SCENE: shop recall. Prices, card/cash. Latin Georgian only.",
-    allowedLatin: ["gamarjoba", "ramdeni ghirs", "karti", "tanxa", "madloba", "tu sheidzleba"],
+    allowedLatin: ["gamarjoba", "ramdeni ghirs", "karti", "baratit sheidzleba", "tanxa", "madloba", "tu sheidzleba"],
     goals: [
       {
         id: "price",
@@ -865,7 +865,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Shopkeeper",
     character: "shop",
     portrait: "/georgia/people/shop.jpg",
-    objectIds: ["tsqali", "suveniri"],
+    objectIds: ["tsqali"],
     context:
       "SCENE: shop pay reinforce. Push baratit sheidzleba / karti / tanxa / cheki. Recycle price. latin Georgian only.",
     allowedLatin: [
@@ -1030,6 +1030,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       "kargi",
       "daxmareba",
       "mishvelet",
+      "damekhmaret",
       "tu sheidzleba",
     ],
     goals: [
@@ -1050,9 +1051,9 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       {
         id: "help",
         label: "Help (optional)",
-        note: "daxmareba / mishvelet",
+        note: "daxmareba / mishvelet / damekhmaret",
         optional: true,
-        cueLatin: ["daxmareba", "mishvelet"],
+        cueLatin: ["daxmareba", "mishvelet", "damekhmaret"],
         vocabId: "daxmareba",
       },
     ],
