@@ -79,7 +79,12 @@ export function GeorgiaPractice({
   const last = index === cards.length - 1;
   /** Lock after correct or reveal (3rd wrong / 2nd blank). */
   const locked = verdict === "yes" || verdict === "no";
-  const prompt = card.direction === "from" ? `${card.ka}  ·  ${card.latin}` : card.en;
+  // Script recycle: Mkhedruli only → type latin. Spoken from: ka·latin → English. to: EN → latin.
+  const prompt = card.script
+    ? card.ka
+    : card.direction === "from"
+      ? `${card.ka}  ·  ${card.latin}`
+      : card.en;
 
   function check() {
     if (locked) return;
@@ -117,7 +122,7 @@ export function GeorgiaPractice({
     <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/85 p-5 shadow-sm" aria-label="Flashcards">
       <p className="text-sm tabular-nums text-[#5a7368]">
         {index + 1} of {cards.length}
-        {card.srs ? " · review" : ""}
+        {card.script ? " · sign" : card.srs ? " · review" : ""}
       </p>
       {card.fresh && !taught ? (
         <>
@@ -145,9 +150,18 @@ export function GeorgiaPractice({
       ) : (
         <>
           <p className="mt-3 text-[15px] text-[#5a7368]">
-            {card.direction === "from" ? "What does this mean?" : "How do you say this? (latin)"}
+            {card.script
+              ? "Sign recognition — type the latin"
+              : card.direction === "from"
+                ? "What does this mean?"
+                : "How do you say this? (latin)"}
           </p>
-          <h2 className="mt-2 font-serif text-[32px] leading-tight text-[#1c2a24]">{prompt}</h2>
+          <h2
+            className="mt-2 font-serif text-[32px] leading-tight text-[#1c2a24]"
+            lang={card.script || card.direction === "from" ? "ka" : undefined}
+          >
+            {prompt}
+          </h2>
           {card.direction === "from" || locked ? (
             <div className="mt-3 flex flex-wrap gap-2">
               <button
@@ -170,8 +184,12 @@ export function GeorgiaPractice({
               className="min-w-[16rem] flex-1 rounded-xl border border-[#1c2a24]/25 bg-white px-3 py-2.5 text-[16px]"
               value={typed}
               disabled={locked}
-              aria-label={card.direction === "from" ? "Type the English" : "Type the Georgian (latin)"}
-              placeholder={card.direction === "from" ? "Type the English" : "Type latin"}
+              aria-label={
+                card.script ? "Type the latin" : card.direction === "from" ? "Type the English" : "Type the Georgian (latin)"
+              }
+              placeholder={
+                card.script ? "Type latin" : card.direction === "from" ? "Type the English" : "Type latin"
+              }
               onChange={(event) => {
                 setTyped(event.target.value);
                 if (softVerdict) {
@@ -201,7 +219,7 @@ export function GeorgiaPractice({
           ) : null}
           {locked ? (
             <button type="button" className="mt-6 w-full rounded-xl bg-[#1c2a24] px-5 py-3.5 font-bold text-white" onClick={next}>
-              {last ? "Reading →" : "Next"}
+              {last ? (day === 1 ? "Reading →" : "Finish flashcards →") : "Next"}
             </button>
           ) : null}
         </>

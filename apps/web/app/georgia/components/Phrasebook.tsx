@@ -162,7 +162,8 @@ export function Phrasebook({
                 ))
               ) : (
                 <li className="rounded-lg bg-white/50 p-3 text-[15px] text-[#5a7368]">
-                  No phrases yet — highlight a line and add it, or finish a day to collect today&apos;s words.
+                  No phrases yet — curriculum seed loads on first open; you can also highlight a line or finish a
+                  day to collect more.
                 </li>
               )}
             </ul>

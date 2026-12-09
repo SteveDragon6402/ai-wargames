@@ -1,3 +1,4 @@
+import { scriptLessonForDay, scriptTargetsThroughDay } from "../content/script-lessons";
 import { vocabBeforeDay, vocabForDay, type GeorgiaVocabItem } from "../content/vocab";
 
 export interface GeorgiaPracticeCard {
@@ -11,6 +12,8 @@ export interface GeorgiaPracticeCard {
   exampleLatin?: string;
   exampleEn?: string;
   srs?: boolean;
+  /** Mkhedruli recognition recycle (C13) — show ka, expect latin. */
+  script?: boolean;
 }
 
 /**
@@ -106,6 +109,31 @@ export function buildGeorgiaPracticeDeck(
       exampleLatin: first.exampleLatin,
       exampleEn: first.exampleEn,
     });
+  }
+
+  // C13: spaced Mkhedruli recognition — today's mid-script + a couple prior signs.
+  if (day >= 2) {
+    const todayScript = scriptLessonForDay(day)?.targets ?? [];
+    const priorScript = scriptTargetsThroughDay(day - 1);
+    const scriptPool = [...todayScript, ...priorScript];
+    let scriptCount = 0;
+    const scriptCap = day >= 14 ? 3 : 2;
+    for (const target of scriptPool) {
+      if (scriptCount >= scriptCap) break;
+      if (!take(`script:${target.latin}`)) continue;
+      cards.push({
+        id: `script-${target.id}`,
+        ka: target.ka,
+        latin: target.latin,
+        en: target.en,
+        // Expect latin (Mkhedruli → roman), same check path as spoken "to".
+        direction: "to",
+        fresh: false,
+        srs: true,
+        script: true,
+      });
+      scriptCount += 1;
+    }
   }
 
   return cards.slice(0, day >= 14 ? 15 : 12);

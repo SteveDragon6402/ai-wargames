@@ -47,14 +47,40 @@ function itemsFromIds(ids: string[], fallbackDay: number): CheckpointItem[] {
 }
 
 /**
- * ~6 production checks.
- * CP3: polite + drink pack + taxi/hotel · later CPs filled in curriculum packages.
+ * ~6 production checks aligned to curriculum map tiers.
  */
 export function buildCheckpoint(day: number): CheckpointItem[] {
   if (day === 3) {
     return itemsFromIds(
       ["gamarjoba", "madloba", "tsqali", "qava", "taksi", "sastumro", "gaacheret", "ki"],
       3,
+    );
+  }
+  if (day === 7) {
+    return itemsFromIds(
+      [
+        "javshani_makvs",
+        "chven_ortni_vart",
+        "erti_qava_d5",
+        "nela",
+        "baratit_sheidzleba",
+        "ramdeni_ghirs",
+        "angarishi",
+        "ar_mesmis",
+      ],
+      7,
+    );
+  }
+  if (day === 10) {
+    return itemsFromIds(
+      ["sad_aris", "martskhali", "ori_komplekti", "zoma", "gvchirdeba", "gudauri", "tualeti"],
+      10,
+    );
+  }
+  if (day === 14) {
+    return itemsFromIds(
+      ["sabagiro", "ghiaa", "angarishi", "khortsis_gareshe", "check_out", "nakhvamdis", "aptiaki"],
+      14,
     );
   }
 
