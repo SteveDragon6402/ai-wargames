@@ -72,6 +72,72 @@
   object-fit: cover;
 }
 
+/* T3 — pointing tray vs handed (On your table) side-by-side when both present. */
+.ga-tray-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 1.25rem;
+}
+
+.ga-point-tray {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.ga-handed-tray {
+  min-width: 0;
+  flex: 0 1 11rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(61 107 90 / 0.28);
+  background: rgb(217 235 224 / 0.45);
+  padding: 0.55rem 0.65rem 0.7rem;
+  animation: ga-handed-in 0.45s ease-out 1;
+}
+
+.ga-handed-tile {
+  display: flex;
+  width: 4.5rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ga-handed-tile img {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 0.65rem;
+  border: 2px solid rgb(28 42 36 / 0.18);
+  object-fit: cover;
+  background: #fff;
+}
+
+.ga-handed-cue {
+  max-width: 4.6rem;
+  text-align: center;
+  font-family: "Noto Sans Georgian", "Noto Serif Georgian", Georgia, serif;
+  font-size: 0.72rem;
+  line-height: 1.15;
+  color: #1c3a2c;
+}
+
+@keyframes ga-handed-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ga-handed-tray {
+    animation: none;
+  }
+}
+
 .ga-menu-wrap {
   margin-top: 0.35rem;
 }
