@@ -54,7 +54,7 @@ const day1: GeorgiaScenario[] = [
     goals: ["reservation", "two", "thanks"],
     prompts: [
       { id: "desk_hello", npcEn: "The receptionist looks up.", npcKa: "გამარჯობა!", npcLatin: "gamarjoba!", expect: { latin: "gamarjoba", ka: "გამარჯობა" }, hintEn: "gamarjoba" },
-      { id: "desk_reservation", npcEn: "Name?", npcKa: "სახელი?", npcLatin: "sakheli?", expect: { latin: "rezervatsia makvs", ka: "რეზერვაცია მაქვს", acceptLatin: ["rezervacia makvs"] }, hintEn: "rezervatsia makvs", failEnglish: true },
+      { id: "desk_reservation", npcEn: "Name?", npcKa: "სახელი?", npcLatin: "sakheli?", expect: { latin: "javshani makvs", ka: "ჯავშანი მაქვს", acceptLatin: ["rezervatsia makvs", "rezervacia makvs"] }, hintEn: "javshani makvs (rezervatsia OK)", failEnglish: true },
       { id: "desk_two", npcEn: "How many people?", npcKa: "რამდენი კაცი?", npcLatin: "ramdeni katsi?", expect: { latin: "chven ortni vart", ka: "ჩვენ ორნი ვართ", acceptLatin: ["chven ori vart", "ori"] }, hintEn: "chven ortni vart (or ori)", failEnglish: true },
       { id: "desk_key_thanks", npcEn: "She slides two keys across.", expect: { latin: "madloba", ka: "მადლობა" }, hintEn: "madloba" },
     ],
@@ -130,13 +130,13 @@ const rest: GeorgiaScenario[] = [
     place: "shop",
     title: "Water and a souvenir",
     framing: "Buy water, ask the price, pay by card.",
-    goals: ["price", "card", "souvenir"],
+    goals: ["price", "card", "receipt"],
     prompts: [
       { id: "shop_hi", npcEn: "Shopkeeper nods.", expect: { latin: "gamarjoba", ka: "გამარჯობა" }, hintEn: "gamarjoba" },
       { id: "shop_water", npcEn: "You want water.", expect: { latin: "tsqali", ka: "წყალი", acceptLatin: ["erti tsqali"] }, hintEn: "tsqali", failEnglish: true },
       { id: "shop_price", npcEn: "Ask how much it costs.", expect: { latin: "ramdeni ghirs", ka: "რამდენი ღირს?", acceptLatin: ["ramdeni girs"] }, hintEn: "ramdeni ghirs", failEnglish: true },
-      { id: "shop_card", npcEn: "Pay by card.", expect: { latin: "karti", ka: "ბარათი", acceptLatin: ["barati"] }, hintEn: "karti", failEnglish: true },
-      { id: "shop_souvenir", npcEn: "Grab a small souvenir too.", expect: { latin: "suveniri", ka: "სუვენირი" }, hintEn: "suveniri" },
+      { id: "shop_card", npcEn: "Ask if you can pay by card.", expect: { latin: "baratit sheidzleba", ka: "ბარათით შეიძლება?", acceptLatin: ["baratit sheidzleba?", "karti", "barati"] }, hintEn: "baratit sheidzleba", failEnglish: true },
+      { id: "shop_receipt", npcEn: "Ask for a receipt.", expect: { latin: "cheki", ka: "ჩეკი", acceptLatin: ["cheki tu sheidzleba"] }, hintEn: "cheki" },
     ],
   },
   {
@@ -148,7 +148,7 @@ const rest: GeorgiaScenario[] = [
     prompts: [
       { id: "rest_hi", npcEn: "Waiter arrives.", npcKa: "გამარჯობა", npcLatin: "gamarjoba", expect: { latin: "gamarjoba", ka: "გამარჯობა" }, hintEn: "gamarjoba" },
       { id: "rest_what", npcEn: "You don’t know a dish. Ask what it is.", npcKa: "ეს ხაჭაპურია.", npcLatin: "es khachapuria.", expect: { latin: "es ra aris", ka: "ეს რა არის?" }, hintEn: "es ra aris" },
-      { id: "rest_veg", npcEn: "Say you need vegetarian / without meat.", expect: { latin: "vegetariani", ka: "ვეგეტარიანი", acceptLatin: ["uetsxo"] }, hintEn: "vegetariani or uetsxo", failEnglish: true },
+      { id: "rest_veg", npcEn: "Say you need without meat / vegetarian.", expect: { latin: "khortsis gareshe", ka: "ხორცის გარეშე", acceptLatin: ["vegetariani", "uetsxo"] }, hintEn: "khortsis gareshe (vegetariani OK)", failEnglish: true },
       { id: "rest_bread", npcEn: "Add bread.", expect: { latin: "puri", ka: "პური", acceptLatin: ["erti puri"] }, hintEn: "puri" },
     ],
   },
@@ -240,9 +240,9 @@ const rest: GeorgiaScenario[] = [
     framing: "Ask about the piste and keep help ready.",
     goals: ["open", "help", "cold"],
     prompts: [
-      { id: "piste_open_q", npcEn: "Ask if it is open.", expect: { latin: "gakhsnilia", ka: "გახსნილია", acceptLatin: ["gaxsnilia", "gakhsnilia?"] }, hintEn: "gakhsnilia", failEnglish: true },
+      { id: "piste_open_q", npcEn: "Ask if it is open.", expect: { latin: "ghiaa", ka: "ღიაა", acceptLatin: ["ghiaa?", "gakhsnilia", "gaxsnilia", "gakhsnilia?"] }, hintEn: "ghiaa (gakhsnilia OK)", failEnglish: true },
       { id: "piste_cold", npcEn: "It feels freezing. Say cold.", expect: { latin: "tsivi", ka: "ცივი" }, hintEn: "tsivi" },
-      { id: "piste_help", npcEn: "Someone slips nearby — call for help.", expect: { latin: "daxmareba", ka: "დახმარება", acceptLatin: ["daxmareba!"] }, hintEn: "daxmareba", failEnglish: true },
+      { id: "piste_help", npcEn: "Someone slips nearby — call for help.", expect: { latin: "daxmareba", ka: "დახმარება", acceptLatin: ["daxmareba!", "mishvelet", "mishvelet!", "damekhmaret", "damekhmaret!"] }, hintEn: "daxmareba", failEnglish: true },
     ],
   },
   {
@@ -296,7 +296,7 @@ const rest: GeorgiaScenario[] = [
       { id: "cap_thanks_desk", npcEn: "Keys returned.", expect: { latin: "madloba", ka: "მადლობა" }, hintEn: "madloba" },
       { id: "cap_taxi", npcEn: "Outside — you need a taxi.", expect: { latin: "taksi", ka: "ტაქსი" }, hintEn: "taksi", failEnglish: true },
       { id: "cap_cafe", npcEn: "Quick café stop first. Order coffee.", expect: { latin: "erti qava", ka: "ერთი ყავა", acceptLatin: ["qava"] }, hintEn: "erti qava" },
-      { id: "cap_bye", npcEn: "Say goodbye.", expect: { latin: "gagimarjos", ka: "გაგიმარჯოს", acceptLatin: ["nakhvamdis", "naxvamdis"] }, hintEn: "gagimarjos" },
+      { id: "cap_bye", npcEn: "Say goodbye.", expect: { latin: "nakhvamdis", ka: "ნახვამდის", acceptLatin: ["naxvamdis", "gagimarjos"] }, hintEn: "nakhvamdis (gagimarjos Soft Help if mixed)" },
     ],
   },
 ];
