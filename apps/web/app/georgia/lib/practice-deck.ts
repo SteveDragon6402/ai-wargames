@@ -1,5 +1,6 @@
 import { scriptLessonForDay, scriptTargetsThroughDay } from "../content/script-lessons";
 import { vocabBeforeDay, vocabForDay, type GeorgiaVocabItem } from "../content/vocab";
+import { acceptLatinForTouristLine, canonicalizeTouristLatin, sanitizeTouristLatin } from "./review-canon";
 
 export interface GeorgiaPracticeCard {
   id: string;
@@ -64,8 +65,20 @@ export function buildGeorgiaPracticeDeck(
   };
 
   for (const miss of extra) {
+    const latin =
+      canonicalizeTouristLatin(sanitizeTouristLatin(miss.latin), miss.en) || miss.latin;
+    const acceptLatin = [
+      ...acceptLatinForTouristLine(latin),
+      ...((miss as { acceptLatin?: string[] }).acceptLatin ?? []),
+    ];
     push(
-      { id: miss.id ?? miss.latin, ka: miss.ka, latin: miss.latin, en: miss.en },
+      {
+        id: miss.id ?? latin,
+        ka: miss.ka,
+        latin,
+        en: miss.en,
+        acceptLatin,
+      },
       "to",
       false,
     );

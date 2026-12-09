@@ -3,6 +3,12 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses } from "@/lib/anthropic";
 import { georgiaObjectById } from "@/app/georgia/content/objects";
 import { sceneById } from "@/app/georgia/content/scenes";
+import {
+  canonicalizePhrase,
+  canonicalizePracticeItem,
+  canonicalizeTouristLatin,
+  sanitizeTouristLatin,
+} from "@/app/georgia/lib/review-canon";
 
 export const maxDuration = 60;
 
@@ -148,10 +154,22 @@ export async function POST(req: NextRequest) {
     })
     .join("\n");
 
+  const allow = (scene?.allowedLatin ?? []).slice(0, 40).join(", ");
   const response = await createMessage(client, {
     max_tokens: 2000,
     system: `You are a patient Georgian travel tutor reviewing ${desc}.
 Cover both sides using the actual words spoken. The student types latin Georgian.
+
+Curriculum latin for this scene (prefer these frozen chunks; do NOT invent grammar):
+${allow || "gamarjoba, madloba, tu sheidzleba, ki, ara"}
+
+Hard rules for phrases.latin, yours.latin, and errors.correct:
+- Prefer the scene allowlist forms above.
+- Thank you = madloba (not gmadlobt / gmadloba).
+- Please softener = tu sheidzleba (not gtxovt).
+- Do you speak English? = inglisuri itsit (not inglisurad laparakobt).
+- The bill, please = angarishi, tu sheidzleba (or bare angarishi) — not angarishi, gtxovt.
+- If they already used a curriculum form, do NOT mark it as an error or "upgrade" it to a different invention.
 
 Call debrief with:
 - glosses: for every ${who} line, index + natural English.
@@ -160,7 +178,7 @@ Call debrief with:
 - analysis: three to five sentences; never empty. What worked, what to try.
 - phrases: three to five short reusable latin (+ optional ka) with English. Include English-line fixes.
 - tip: one concrete next-time sentence.
-- errors: up to 3 practice items; said = what they typed; correct = shortest latin Georgian for that meaning.`,
+- errors: up to 3 practice items; said = what they typed; correct = shortest curriculum latin for that meaning.`,
     tools: [TOOL],
     tool_choice: { type: "tool", name: "debrief" },
     messages: [{ role: "user", content: script }],
@@ -190,18 +208,22 @@ Call debrief with:
   const phrases = asArray<{ latin?: string; ka?: string; en?: string }>(input.phrases)
     .filter((p) => typeof p.latin === "string" && typeof p.en === "string")
     .slice(0, 6)
-    .map((p) => ({
-      latin: String(p.latin).slice(0, 80),
-      ka: typeof p.ka === "string" ? p.ka.slice(0, 80) : "",
-      en: String(p.en).slice(0, 120),
-    }));
+    .map((p) => {
+      const canon = canonicalizePhrase({
+        latin: String(p.latin),
+        en: String(p.en),
+        ka: typeof p.ka === "string" ? p.ka : "",
+      });
+      return { latin: canon.latin, ka: canon.ka, en: canon.en };
+    })
+    .filter((p) => p.latin);
 
   const modelYours = asArray<{ index?: number; latin?: unknown }>(input.yours);
   const englishFixes = lines
     .filter((line) => line.role === "you" && line.text.trim() && !/[\u10A0-\u10FF]/.test(line.text) && /\b(i|you|we|the|want|please|hello|thank|water|food)\b/i.test(line.text))
     .map((line) => {
       const fromModel = modelYours.find((item) => item.index === line.index);
-      const latin = typeof fromModel?.latin === "string" ? fromModel.latin.trim() : "";
+      const latin = typeof fromModel?.latin === "string" ? canonicalizeTouristLatin(fromModel.latin) : "";
       if (!latin) return null;
       return { latin: latin.slice(0, 80), en: line.text.trim().slice(0, 160), ka: "" };
     })
@@ -210,14 +232,26 @@ Call debrief with:
 
   const practice = asArray<{ topic?: unknown; said?: unknown; correct?: unknown }>(input.errors)
     .filter((item) => typeof item.said === "string" && typeof item.correct === "string" && String(item.correct).trim())
-    .slice(0, 3)
-    .map((item) => ({
-      topic: typeof item.topic === "string" ? item.topic.slice(0, 60) : "",
-      said: String(item.said).slice(0, 200),
-      correct: String(item.correct).slice(0, 200),
-    }));
+    .map((item) =>
+      canonicalizePracticeItem({
+        topic: typeof item.topic === "string" ? item.topic : "",
+        said: sanitizeTouristLatin(String(item.said)),
+        correct: String(item.correct),
+      }),
+    )
+    .filter((item): item is { topic: string; said: string; correct: string } => Boolean(item))
+    .slice(0, 3);
 
-  let analysis = rawAnalysis.slice(0, 1200);
+  /** Soft-replace invented chunks inside coach prose so it matches the drills. */
+  function scrubCoachCopy(text: string): string {
+    return text
+      .replace(/\binglisurad\s+laparakobt\??/gi, "inglisuri itsit")
+      .replace(/\bgtxovt\b/gi, "tu sheidzleba")
+      .replace(/\bgmadlobt\b/gi, "madloba")
+      .replace(/\bgmadloba\b/gi, "madloba");
+  }
+
+  let analysis = scrubCoachCopy(rawAnalysis).slice(0, 1200);
   if (!analysis) {
     analysis = englishFixes.length
       ? englishFixes.map((fix) => `You said “${fix.en}” in English. Next time, say “${fix.latin}”.`).join(" ")
@@ -233,11 +267,11 @@ Call debrief with:
       .map((item) => ({
         index: item.index as number,
         said: typeof item.said === "string" ? item.said : "Close",
-        note: String(item.note).slice(0, 400),
+        note: scrubCoachCopy(String(item.note)).slice(0, 400),
         en: typeof item.en === "string" ? item.en.slice(0, 300) : "",
       })),
     phrases,
-    tip: typeof input.tip === "string" ? input.tip.trim().slice(0, 300) : "",
+    tip: typeof input.tip === "string" ? scrubCoachCopy(input.tip.trim()).slice(0, 300) : "",
     analysis,
     practice,
     englishFixes,
