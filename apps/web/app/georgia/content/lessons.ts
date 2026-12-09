@@ -23,6 +23,8 @@ export interface GeorgiaLesson {
   day: number;
   title: string;
   teach: string;
+  /** Optional one-line tourist “why” tip (C16) — not a grammar lesson. */
+  whyTip?: string;
   examples: GeorgiaLessonExample[];
   drills: GeorgiaLessonDrill[];
 }
@@ -32,6 +34,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "cabin_basics",
     day: 1,
     title: "Hello + drink pack",
+    whyTip: "Thank after something is handed to you — madloba lands after the bottle, not before.",
     teach:
       "Cabin cart day. Greet with gamarjoba, thank with madloba, and point or say drinks: tsqali, sashmeli, qava (kava OK), chai, ghvino. Kartuli ar vitsi when stuck. Ki / ara for yes and no. Type latin — Listen plays Georgian.",
     examples: [
@@ -91,6 +94,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "inflight_food",
     day: 2,
     title: "One coffee, please",
+    whyTip: "Number + drink is one frozen order chunk: erti qava.",
     teach: "Reinforce Day-1 drinks with the order frame: erti / ori + drink (erti qava). Close with thanks or gemrielia — not a first coffee intro.",
     examples: [
       { usage: "Order", ka: "ერთი", latin: "erti", en: "one" },
@@ -134,6 +138,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "taxi_basics",
     day: 3,
     title: "Taxi words",
+    whyTip: "Place words on signs match the sounds you say in latin.",
     teach: "Taxi, hotel, here, stop. Ask how much if you need to.",
     examples: [
       { usage: "Ride", ka: "ტაქსი", latin: "taksi", en: "taxi" },
@@ -166,6 +171,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "hotel_checkin",
     day: 4,
     title: "Check-in lines",
+    whyTip: "Soft …ი shows up on door/noun words you’ve already seen (sastumro).",
     teach: "Prefer javshani makvs for reservation (rezervatsia makvs also fine). We are two, room, key, wifi.",
     examples: [
       { usage: "Arrive", ka: "გამარჯობა", latin: "gamarjoba", en: "hello" },
@@ -202,6 +208,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "cafe_order",
     day: 5,
     title: "Café order",
+    whyTip: "Ordering for two = number + drink (ori chai).",
     teach: "Number + drink + please. Point at a mystery dish with es ra aris. Bill (angarishi) still useful later.",
     examples: [
       { usage: "Order", ka: "ერთი ყავა", latin: "erti qava", en: "one coffee" },
@@ -234,6 +241,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "repair_english",
     day: 6,
     title: "Can't speak Georgian?",
+    whyTip: "Repair lines are frozen chunks — say the whole line, don’t invent grammar.",
     teach: "Ask for English, slowly, again, or write it. Ar vitsi = I don't know. Ar mesmis = I don't understand.",
     examples: [
       { usage: "Repair", ka: "ინგლისური იცით?", latin: "inglisuri itsit", en: "do you speak English?" },
@@ -266,6 +274,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "shop_prices",
     day: 7,
     title: "How much?",
+    whyTip: "Card/cash asks are fixed phrases (baratit sheidzleba?).",
     teach: "Ask price, say expensive, pay with baratit sheidzleba? / karti / tanxa, ask for a receipt (cheki). Souvenir is soft — not a core flashcard.",
     examples: [
       { usage: "Price", ka: "რამდენი ღირს?", latin: "ramdeni ghirs", en: "how much?" },
@@ -298,6 +307,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "mountain_taxi",
     day: 8,
     title: "Gudauri & weather",
+    whyTip: "Place names on vouchers look like what you say (gudauri).",
     teach: "Destination Gudauri, stop here, and soft weather: cold / snow / warm / good.",
     examples: [
       { usage: "Destination", ka: "გუდაური", latin: "gudauri", en: "Gudauri" },
@@ -328,6 +338,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "directions",
     day: 9,
     title: "Left, right, where?",
+    whyTip: "sad aris + place; toilet on the door has a cognate look.",
     teach: "Sad aris + place (café, toilet). Left, right, straight. Ticket word for later.",
     examples: [
       { usage: "Ask", ka: "სად არის", latin: "sad aris", en: "where is" },
@@ -360,6 +371,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "ski_rental",
     day: 10,
     title: "We need two sets",
+    whyTip: "Board words (zoma) vs the spoken rental ask — same trip, two surfaces.",
     teach: "Gvchirdeba + ori komplekti. Size = zoma. Rental = dagireba.",
     examples: [
       { usage: "Need", ka: "გვჭირდება", latin: "gvchirdeba", en: "we need" },
@@ -389,6 +401,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "lift_piste",
     day: 11,
     title: "Pass, open, help",
+    whyTip: "Open/closed recycle on piste boards — same door words as the shop.",
     teach: "Ski pass, sabagiro (lift — not elevatori), ghiaa / daketilia, help (daxmareba / mishvelet / damekhmaret).",
     examples: [
       { usage: "Pass", ka: "სქი-პასი", latin: "ski pass", en: "ski pass" },
@@ -421,6 +434,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "pharmacy",
     day: 12,
     title: "Pharmacy politely",
+    whyTip: "Humble health lines stay short and frozen.",
     teach: "Prefer aptiaki. Headache, tsudad var, medicine. Keep it humble.",
     examples: [
       { usage: "Place", ka: "აფთიაქი", latin: "aptiaki", en: "pharmacy" },
@@ -452,6 +466,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "village_dinner",
     day: 13,
     title: "Local dinner",
+    whyTip: "Without-meat is a chunk: khortsis gareshe.",
     teach: "Khachapuri, khinkali, beer or wine. Prefer khortsis gareshe for without meat. Delicious, bill.",
     examples: [
       { usage: "Food", ka: "ხაჭაპური", latin: "khachapuri", en: "khachapuri" },
@@ -486,6 +501,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "capstone",
     day: 14,
     title: "Checkout & goodbye",
+    whyTip: "Goodbye ≠ hello-reply — prefer nakhvamdis; gagimarjos answers gamarjoba.",
     teach: "Check-out and goodbye with nakhvamdis. Note: gagimarjos is a hello reply to gamarjoba — Soft Help if they mix them up.",
     examples: [
       { usage: "Desk", ka: "გაწერა", latin: "gatsereba", en: "check-out" },

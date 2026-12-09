@@ -85,7 +85,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     portrait: "/georgia/people/attendant.jpg",
     objectIds: ["tsqali", "sashmeli", "qava", "chai", "ghvino"],
     context:
-      "SCENE: airplane cabin to Georgia. You are the flight attendant with a drink cart (water, snack, coffee, tea, wine). Beginner tourist. Short warm latin Georgian — NEVER English in parentheses. Goals: greet, ask for at least one drink/snack (pointing OK), please or thanks, yes/no to an offer. Call hand_object when you give them something (tsqali/qava/chai/ghvino/sashmeli). Wind down when aims are met.",
+      "SCENE: airplane cabin to Georgia. You are the flight attendant with a drink cart (water, snack, coffee, tea, wine). Beginner tourist. Short warm latin Georgian — NEVER English in parentheses. Goals: greet, ask for at least one drink/snack (pointing OK), please or thanks, yes/no to an offer. Call hand_object when you give them something (tsqali/qava/chai/ghvino/sashmeli). After they thank, a soft follow-up offer is OK (another drink?) — one turn still fine if they end early. Wind down when aims are met.",
     allowedLatin: [
       "gamarjoba",
       "madloba",
@@ -136,7 +136,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     portrait: "/georgia/people/attendant.jpg",
     objectIds: ["qava", "chai", "tsqali", "sashmeli", "ghvino"],
     context:
-      "SCENE: in-flight meal cart. Offer drinks/snack. Push erti qava / coffee/tea/water. Beginner latin Georgian only — no English glosses. Goals: order a drink, accept/refuse, thanks. hand_object when giving drinks.",
+      "SCENE: in-flight meal cart. Offer drinks/snack. Push erti qava / coffee/tea/water. Beginner latin Georgian only — no English glosses. Goals: order a drink, thanks, then soft follow-up. hand_object when giving drinks. After madloba, ask gemrielia? or offer another drink/snack; credit follow-up if they answer ki/ara/gemrielia.",
     allowedLatin: [
       "gamarjoba",
       "madloba",
@@ -151,6 +151,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       "erti",
       "erti qava",
       "gemrielia",
+      "sashmeli",
     ],
     goals: [
       {
@@ -160,8 +161,15 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         cueLatin: ["qava", "chai", "tsqali", "erti qava", "kava"],
         vocabId: "erti_qava",
       },
-      { id: "accept_refuse", label: "Accept or refuse", note: "They say ki or ara to an offer.", cueLatin: ["ki", "ara"], vocabId: "ki" },
-      { id: "thanks", label: "Thank", note: "They say madloba.", cueLatin: ["madloba"], vocabId: "madloba" },
+      { id: "thanks", label: "Thank", note: "They say madloba after receive.", cueLatin: ["madloba"], vocabId: "madloba" },
+      {
+        id: "follow_up",
+        label: "Answer follow-up",
+        note: "After handoff, answer gemrielia? / another drink? with ki/ara/gemrielia.",
+        optional: true,
+        cueLatin: ["ki", "ara", "gemrielia", "sashmeli"],
+        vocabId: "gemrielia",
+      },
     ],
     speakFirst: true,
     endLabel: "Next cabin beat →",
@@ -178,8 +186,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     portrait: "/georgia/people/attendant.jpg",
     objectIds: ["ghvino", "sashmeli", "tsqali"],
     context:
-      "SCENE: short cabin reinforce. Offer wine or snack again. Guest recycles polite + drink pack. Goals: greet or excuse, refuse or take, thanks. No new teaching. latin Georgian only.",
-    allowedLatin: ["gamarjoba", "ukatsravad", "madloba", "ki", "ara", "ghvino", "sashmeli", "tsqali", "tu sheidzleba"],
+      "SCENE: short cabin reinforce. Offer wine or snack again. Guest recycles polite + drink pack. Goals: greet or excuse, refuse or take, thanks. After hand_object + madloba, soft follow-up (gemrielia? / another?) is welcome. No new teaching. latin Georgian only.",
+    allowedLatin: ["gamarjoba", "ukatsravad", "madloba", "ki", "ara", "ghvino", "sashmeli", "tsqali", "tu sheidzleba", "gemrielia"],
     goals: [
       {
         id: "greet_or_excuse",
@@ -196,6 +204,14 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         vocabId: "ara",
       },
       { id: "thanks", label: "Thank", note: "madloba", cueLatin: ["madloba"], vocabId: "madloba" },
+      {
+        id: "follow_up",
+        label: "Soft follow-up",
+        note: "Optional answer to gemrielia? / another offer.",
+        optional: true,
+        cueLatin: ["gemrielia", "ki", "ara"],
+        vocabId: "gemrielia",
+      },
     ],
     speakFirst: true,
     endLabel: "Finish cabin chat",
@@ -231,7 +247,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "driver",
     portrait: "/georgia/people/driver.jpg",
     context:
-      "SCENE: taxi ride to the hotel. Guest says sastumro, gaacheret / price. latin Georgian only. Goals: hotel, stop or price, thanks welcome.",
+      "SCENE: taxi ride to the hotel. Guest says sastumro, gaacheret / price, then madloba. Soft second beat: price follow-up or thanks. latin Georgian only.",
     allowedLatin: ["gamarjoba", "madloba", "taksi", "sastumro", "aq", "ik", "gaacheret", "ramdeni ghirs", "tu sheidzleba"],
     goals: [
       { id: "hotel", label: "Say hotel", note: "They name hotel / sastumro.", cueLatin: ["sastumro"], vocabId: "sastumro" },
@@ -245,7 +261,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       {
         id: "thanks",
         label: "Thank",
-        note: "madloba",
+        note: "madloba on leaving / after fare.",
         optional: true,
         cueLatin: ["madloba"],
         vocabId: "madloba",
@@ -312,8 +328,9 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "barista",
     portrait: "/georgia/people/barista.jpg",
     objectIds: ["qava", "chai", "tsqali"],
-    context: "SCENE: café. Guest orders for two. Beginner tourist Georgian. Goals: order drinks, thank; they may point at a mystery item with es ra aris or ask for the bill.",
-    allowedLatin: ["gamarjoba", "madloba", "erti qava", "ori chai", "tsqali", "tu sheidzleba", "es ra aris", "angarishi", "gemrielia"],
+    context:
+      "SCENE: café. Guest orders for two. Confirm the order (erti qava? ori chai?) and wait for ki/adjust. Goals: order, thank; soft confirm answer; optional es ra aris / bill. hand_object on drinks.",
+    allowedLatin: ["gamarjoba", "madloba", "erti qava", "ori chai", "tsqali", "tu sheidzleba", "es ra aris", "angarishi", "gemrielia", "ki", "ara"],
     goals: [
       {
         id: "order",
@@ -322,14 +339,14 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         cueLatin: ["erti qava", "ori chai", "tsqali", "qava", "chai"],
         vocabId: "ori_chai",
       },
-      { id: "thanks", label: "Thank", note: "madloba.", cueLatin: ["madloba"], vocabId: "madloba" },
+      { id: "thanks", label: "Thank", note: "madloba after drinks arrive.", cueLatin: ["madloba"], vocabId: "madloba" },
       {
-        id: "bill_light",
-        label: "Ask / point (optional)",
-        note: "They may ask es ra aris or angarishi.",
+        id: "confirm",
+        label: "Confirm order",
+        note: "Answer server confirm with ki / ara / adjust.",
         optional: true,
-        cueLatin: ["es ra aris", "angarishi"],
-        vocabId: "es_ra_aris",
+        cueLatin: ["ki", "ara", "erti qava", "ori chai"],
+        vocabId: "ki",
       },
     ],
     speakFirst: true,
@@ -346,7 +363,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "desk",
     portrait: "/georgia/people/desk.jpg",
     context:
-      "SCENE: hotel desk misunderstanding. Speak mostly Georgian, a little fast at first. Guest should ask if you speak English, ask slowly, or ask to repeat/write. Be kind when they repair.",
+      "SCENE: hotel desk misunderstanding. Speak mostly Georgian, a little fast at first. Explicit two-beat: (1) guest asks English / slowly / repeat, (2) you slow down and they continue with madloba or another repair line. Be kind when they repair.",
     allowedLatin: ["gamarjoba", "inglisuri itsit", "nela", "gaimeoret", "gadatseret", "ar vitsi", "ar mesmis", "madloba", "ukatsravad"],
     goals: [
       {
@@ -359,14 +376,14 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       {
         id: "slowly",
         label: "Ask slowly / again",
-        note: "nela or gaimeoret.",
+        note: "nela or gaimeoret — second beat after English?",
         cueLatin: ["nela", "gaimeoret", "gadatseret"],
         vocabId: "nela",
       },
       {
         id: "survive",
         label: "Survive the mix-up",
-        note: "They get enough to continue.",
+        note: "Continue with madloba / ar mesmis after repair.",
         optional: true,
         cueLatin: ["ar vitsi", "ar mesmis", "madloba", "ukatsravad"],
         vocabId: "ar_mesmis",
@@ -386,15 +403,16 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "shop",
     portrait: "/georgia/people/shop.jpg",
     objectIds: ["tsqali"],
-    context: "SCENE: small shop. Prices first; card pay phrase lands in Scene B. Goals: ask price, buy water, thank. Soft souvenir OK. latin Georgian only.",
+    context:
+      "SCENE: small shop. Pattern: ask price → soft card/cash follow-up → thank. Card pay phrase also lands in Scene B. Soft souvenir OK. latin Georgian only.",
     allowedLatin: ["gamarjoba", "madloba", "ramdeni ghirs", "tsqali", "suveniri", "karti", "baratit sheidzleba", "tanxa", "cheki", "dzviria", "ghiaa", "tu sheidzleba"],
     goals: [
       { id: "price", label: "Ask price", note: "ramdeni ghirs?", cueLatin: ["ramdeni ghirs"], vocabId: "ramdeni_ghirs" },
       {
-        id: "buy",
-        label: "Buy",
-        note: "Water + pay word (souvenir optional).",
-        cueLatin: ["tsqali", "karti", "tanxa", "cheki", "baratit sheidzleba"],
+        id: "pay_follow",
+        label: "Card or cash",
+        note: "After price: baratit sheidzleba / karti / tanxa.",
+        cueLatin: ["karti", "tanxa", "cheki", "baratit sheidzleba"],
         vocabId: "karti",
       },
       { id: "thanks", label: "Thank", note: "madloba.", cueLatin: ["madloba"], vocabId: "madloba" },
@@ -499,11 +517,12 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "lift",
     portrait: "/georgia/people/lift.jpg",
     objectIds: ["skipasi"],
-    context: "SCENE: lift pass / piste board. Prefer sabagiro (not elevatori) and ghiaa for open. Pass, open/closed, help. Ski pass on the counter for pointing.",
-    allowedLatin: ["gamarjoba", "madloba", "ski pass", "sabagiro", "ghiaa", "gakhsnilia", "daketilia", "daxmareba", "mishvelet", "damekhmaret", "tsivi", "tu sheidzleba"],
+    context:
+      "SCENE: lift pass / piste board. Prefer sabagiro (not elevatori) and ghiaa for open. Hand the pass (hand_object skipasi) then soft follow-up: ghiaa? / ready? Credit open or ki/ara. Help optional. Ski pass on the counter for pointing.",
+    allowedLatin: ["gamarjoba", "madloba", "ski pass", "sabagiro", "ghiaa", "gakhsnilia", "daketilia", "daxmareba", "mishvelet", "damekhmaret", "tsivi", "tu sheidzleba", "ki", "ara"],
     goals: [
       { id: "pass", label: "Pass", note: "Mention ski pass.", cueLatin: ["ski pass", "skipasi", "pasi"], vocabId: "ski_pass" },
-      { id: "open", label: "Open?", note: "ghiaa / gakhsnilia / daketilia.", cueLatin: ["ghiaa", "gakhsnilia", "daketilia"], vocabId: "ghiaa" },
+      { id: "open", label: "Open? / ready", note: "After pass handoff: ghiaa / gakhsnilia / ki.", cueLatin: ["ghiaa", "gakhsnilia", "daketilia", "ki", "ara"], vocabId: "ghiaa" },
       {
         id: "lift_word",
         label: "Lift (sabagiro)",
@@ -535,8 +554,9 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "pharmacist",
     portrait: "/georgia/people/pharmacist.jpg",
     objectIds: ["tsamali"],
-    context: "SCENE: pharmacy. Prefer aptiaki. Humble phrases for headache / tsudad var / medicine. No medical drama. Medicine on the counter for pointing.",
-    allowedLatin: ["gamarjoba", "aptiaki", "apteka", "tavis tkivili", "tsamali", "tsudad var", "tu sheidzleba", "madloba", "ukatsravad"],
+    context:
+      "SCENE: pharmacy. Prefer aptiaki. Humble phrases for headache / tsudad var / medicine. hand_object tsamali after they ask. After madloba, soft 'else?' (ki/ara) is OK. No medical drama.",
+    allowedLatin: ["gamarjoba", "aptiaki", "apteka", "tavis tkivili", "tsamali", "tsudad var", "tu sheidzleba", "madloba", "ukatsravad", "ki", "ara"],
     goals: [
       {
         id: "ask_med",
@@ -548,9 +568,17 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       {
         id: "please_thanks",
         label: "Please / thanks",
-        note: "Polite close.",
+        note: "Polite close after receive.",
         cueLatin: ["tu sheidzleba", "madloba"],
         vocabId: "madloba",
+      },
+      {
+        id: "follow_up",
+        label: "Soft else?",
+        note: "Optional ki/ara if pharmacist asks anything else.",
+        optional: true,
+        cueLatin: ["ki", "ara"],
+        vocabId: "ki",
       },
     ],
     speakFirst: true,
@@ -567,8 +595,9 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     character: "waiter",
     portrait: "/georgia/people/waiter.jpg",
     objectIds: ["qava", "chai", "sashmeli"],
-    context: "SCENE: village restaurant. Prefer khortsis gareshe for without meat (not uetsxo). Khachapuri/khinkali/beer or wine, delicious, bill.",
-    allowedLatin: ["gamarjoba", "khachapuri", "khinkali", "ludi", "ghvino", "vegetariani", "khortsis gareshe", "gemrielia", "angarishi", "madloba", "tu sheidzleba"],
+    context:
+      "SCENE: village restaurant. Prefer khortsis gareshe for without meat (not uetsxo). After food order, soft drink follow-up (ghvino/ludi/tsqali?). Then delicious/bill. latin Georgian only.",
+    allowedLatin: ["gamarjoba", "khachapuri", "khinkali", "ludi", "ghvino", "vegetariani", "khortsis gareshe", "gemrielia", "angarishi", "madloba", "tu sheidzleba", "tsqali", "ki", "ara"],
     goals: [
       {
         id: "order_local",
@@ -576,6 +605,14 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         note: "Food/drink order.",
         cueLatin: ["khachapuri", "khinkali", "ludi", "ghvino", "vegetariani", "khortsis gareshe"],
         vocabId: "khachapuri",
+      },
+      {
+        id: "drink_follow",
+        label: "Drink follow-up",
+        note: "Optional answer if waiter offers wine/beer/water.",
+        optional: true,
+        cueLatin: ["ghvino", "ludi", "tsqali", "ki", "ara"],
+        vocabId: "ghvino_d13",
       },
       { id: "bill", label: "Bill", note: "angarishi.", cueLatin: ["angarishi"], vocabId: "angarishi" },
       { id: "thanks", label: "Thank", note: "madloba.", cueLatin: ["madloba"], vocabId: "madloba" },
@@ -593,7 +630,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     npcName: "Receptionist",
     character: "desk",
     portrait: "/georgia/people/desk.jpg",
-    context: "SCENE: hotel checkout morning. Prefer nakhvamdis goodbye (accept gagimarjos). Checkout + thanks. Short and warm.",
+    context:
+      "SCENE: hotel checkout morning. Prefer nakhvamdis goodbye (accept gagimarjos). Pattern: checkout → madloba → nakhvamdis as second beat. Short and warm.",
     allowedLatin: ["gamarjoba", "gatsereba", "madloba", "nakhvamdis", "gagimarjos", "taksi", "tu sheidzleba", "ki", "ara"],
     goals: [
       {
@@ -604,9 +642,16 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         vocabId: "check_out",
       },
       {
+        id: "thanks",
+        label: "Thank",
+        note: "madloba after keys / checkout.",
+        cueLatin: ["madloba"],
+        vocabId: "madloba",
+      },
+      {
         id: "goodbye",
         label: "Goodbye",
-        note: "nakhvamdis (gagimarjos OK).",
+        note: "nakhvamdis second beat (gagimarjos OK as accept).",
         cueLatin: ["nakhvamdis", "gagimarjos"],
         vocabId: "nakhvamdis",
       },
@@ -753,8 +798,8 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     portrait: "/georgia/people/desk.jpg",
     objectIds: ["gasaghebi"],
     context:
-      "SCENE: hotel desk follow-up. Hand the key (hand_object gasaghebi). Guest asks wifi / wifi paroli. Recycle greet+thanks. latin Georgian only — no English glosses.",
-    allowedLatin: ["gamarjoba", "madloba", "gasaghebi", "wifi", "wifi paroli", "tu sheidzleba", "sauzme", "otaghi"],
+      "SCENE: hotel desk follow-up. Hand the key (hand_object gasaghebi). Guest asks wifi / wifi paroli, then thanks. After madloba, soft follow-up OK (sauzme? / wifi ok?). latin Georgian only — no English glosses.",
+    allowedLatin: ["gamarjoba", "madloba", "gasaghebi", "wifi", "wifi paroli", "tu sheidzleba", "sauzme", "otaghi", "ki", "ara"],
     goals: [
       {
         id: "key",
@@ -770,7 +815,15 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         cueLatin: ["wifi", "wifi paroli", "interneti"],
         vocabId: "wifi",
       },
-      { id: "thanks", label: "Thank", note: "madloba", cueLatin: ["madloba"], vocabId: "madloba" },
+      { id: "thanks", label: "Thank", note: "madloba after receive.", cueLatin: ["madloba"], vocabId: "madloba" },
+      {
+        id: "follow_up",
+        label: "Answer soft follow-up",
+        note: "Optional: sauzme / ki / ara after desk follow-up.",
+        optional: true,
+        cueLatin: ["sauzme", "ki", "ara"],
+        vocabId: "sauzme",
+      },
     ],
     speakFirst: true,
     endLabel: "Upstairs →",
