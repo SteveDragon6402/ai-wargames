@@ -53,7 +53,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     scriptLessonId: "script_day2_drinks",
     readingId: "meal_card",
     unlockedPlaces: ["airport"],
-    focusNote: "Order with erti + drink; B near-reinforces Day-1 drinks.",
+    focusNote: "Order with erti + drink; recycle cabin drinks on the second chat.",
   },
   {
     day: 3,
@@ -92,7 +92,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     scriptLessonId: "script_day5_cafe",
     readingId: "cafe_menu",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe"],
-    focusNote: "Order for two + bill; B past drinks only — not café echo.",
+    focusNote: "Order for two and ask for the bill; second chat recycles earlier drinks.",
   },
   {
     day: 6,
@@ -105,7 +105,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     scriptLessonId: "script_day6_light",
     readingId: "hotel_message",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe"],
-    focusNote: "Repair kit, then resume; B past hotel — not repair echo.",
+    focusNote: "Repair kit, then resume; second chat recycles hotel lines.",
   },
   {
     day: 7,

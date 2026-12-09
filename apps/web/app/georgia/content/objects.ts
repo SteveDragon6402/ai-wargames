@@ -23,7 +23,7 @@ export const GEORGIA_OBJECTS: Record<string, GeorgiaPointObject> = {
   sashmeli: {
     id: "sashmeli",
     latin: "sashmeli",
-    ka: "საშმელი",
+    ka: "საჭმელი",
     en: "snack / food",
     image: "/georgia/objects/sashmeli.jpg",
   },

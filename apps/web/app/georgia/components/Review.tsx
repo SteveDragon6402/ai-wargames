@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { georgiaAnswersMatch } from "../lib/answers";
-import { acceptLatinForTouristLine, canonicalizeTouristLatin } from "../lib/review-canon";
+import {
+  acceptLatinForTouristLine,
+  canonicalizeTouristLatin,
+  forcePureTouristLatin,
+  isPureTouristLatin,
+} from "../lib/review-canon";
 import { hear } from "../lib/voice";
 import { Coach } from "./Coach";
 import { bindReviewAsk } from "./SelectionMenu";
@@ -39,22 +44,27 @@ function PracticeCards({
   items: { topic: string; said: string; correct: string }[];
   voice: string;
 }) {
+  const cleanItems = items
+    .map((item) => {
+      const correct = canonicalizeTouristLatin(item.correct) || forcePureTouristLatin(item.correct);
+      if (!correct || !isPureTouristLatin(correct)) return null;
+      return { ...item, correct, said: forcePureTouristLatin(item.said) };
+    })
+    .filter((item): item is { topic: string; said: string; correct: string } => Boolean(item));
+
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState("");
   const [missed, setMissed] = useState(false);
   const [ok, setOk] = useState(false);
   const [finished, setFinished] = useState(false);
-  const raw = items[index];
-  const card = raw
-    ? { ...raw, correct: canonicalizeTouristLatin(raw.correct) || raw.correct }
-    : undefined;
+  const card = cleanItems[index];
 
-  if (finished || !card) {
+  if (finished || !card || cleanItems.length === 0) {
     return <p className="mt-2 text-[15px] text-[#31443b]">You have the line.</p>;
   }
 
   function advance() {
-    if (index + 1 >= items.length) setFinished(true);
+    if (index + 1 >= cleanItems.length) setFinished(true);
     else {
       setIndex((n) => n + 1);
       setTyped("");
@@ -66,12 +76,12 @@ function PracticeCards({
   return (
     <div className="mt-3 rounded-xl border border-[#1c2a24]/15 bg-white/80 p-4">
       <p className="text-[12px] font-semibold uppercase tracking-wider text-[#5a7368]">
-        Practice {index + 1} of {items.length}
+        Practice {index + 1} of {cleanItems.length}
         {card.topic ? ` · ${card.topic}` : ""}
       </p>
       <p className="mt-2 text-[15px]">You said: {card.said}</p>
       <p className="mt-2 text-[16px]">
-        In Georgian: <strong className="font-mono">{card.correct}</strong>
+        Type this (latin): <strong className="font-mono">{card.correct}</strong>
         <button
           type="button"
           className="ml-2 rounded border border-[#1c2a24]/20 bg-white px-2 py-0.5 text-[12px] font-semibold"
@@ -80,7 +90,7 @@ function PracticeCards({
           Hear it
         </button>
       </p>
-      <p className="mt-1 text-[15px]">Type that line (latin OK).</p>
+      <p className="mt-1 text-[15px]">Latin letters only — no Mkhedruli in the box.</p>
       {ok ? <p className="mt-3 text-[16px] text-emerald-950">Yes. That&apos;s the line.</p> : null}
       {missed && !ok ? <p className="mt-2 text-[15px] text-amber-950">Look at the line and type it again.</p> : null}
       {ok ? (
