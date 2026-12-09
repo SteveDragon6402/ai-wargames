@@ -36,6 +36,14 @@ test("almost-match catches one letter off", () => {
   assert.equal(georgiaAnswerIsAlmost("zzzzzz", spec), false);
 });
 
+test("georgiaAnswersMatch accepts phonetic alias kava for qava", () => {
+  const spec = { latin: "qava", ka: "ყავა", acceptLatin: ["kava"] };
+  assert.equal(georgiaAnswersMatch("kava", spec), true);
+  assert.equal(georgiaAnswersMatch("qava", spec), true);
+  assert.equal(georgiaAnswersMatch("kawa", spec), false);
+  assert.equal(georgiaAnswerIsAlmost("kawa", spec), true);
+});
+
 test("looksMostlyEnglish flags English escape hatch", () => {
   assert.equal(looksMostlyEnglish("hello"), true);
   assert.equal(looksMostlyEnglish("I have a reservation"), true);

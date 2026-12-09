@@ -2,10 +2,9 @@
 
 import { useMemo, useState } from "react";
 import {
-  englishGlossMatch,
-  georgiaAnswerIsAlmost,
-  georgiaAnswersMatch,
-} from "../lib/answers";
+  evaluateFlashcardCheck,
+  type FlashcardCheckVerdict,
+} from "../lib/flashcard-check";
 import { buildGeorgiaPracticeDeck } from "../lib/practice-deck";
 import { hear } from "../lib/voice";
 
@@ -50,15 +49,19 @@ export function GeorgiaPractice({
   const [index, setIndex] = useState(0);
   const [taught, setTaught] = useState(false);
   const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<null | "yes" | "almost" | "retry" | "no">(null);
+  const [verdict, setVerdict] = useState<FlashcardCheckVerdict | null>(null);
+  const [feedback, setFeedback] = useState("");
   const [misses, setMisses] = useState(0);
+  const [blankMisses, setBlankMisses] = useState(0);
   const card = cards[index];
 
   function resetCard() {
     setTaught(false);
     setTyped("");
     setVerdict(null);
+    setFeedback("");
     setMisses(0);
+    setBlankMisses(0);
   }
 
   if (!card) {
@@ -74,33 +77,29 @@ export function GeorgiaPractice({
   }
 
   const last = index === cards.length - 1;
-  /** Lock only after correct or second miss that reveals the line (mirrors LessonStage). */
+  /** Lock after correct or reveal (3rd wrong / 2nd blank). */
   const locked = verdict === "yes" || verdict === "no";
   const prompt = card.direction === "from" ? `${card.ka}  ·  ${card.latin}` : card.en;
 
   function check() {
-    if (!typed.trim() || locked) return;
-    const right =
-      card.direction === "from"
-        ? englishGlossMatch(typed, card.en)
-        : georgiaAnswersMatch(typed, { latin: card.latin, ka: card.ka, acceptLatin: card.acceptLatin });
-    if (right) {
-      setVerdict("yes");
-      playYes();
-      return;
-    }
-    const nextMisses = misses + 1;
-    setMisses(nextMisses);
-    if (card.direction === "to" && georgiaAnswerIsAlmost(typed, { latin: card.latin, acceptLatin: card.acceptLatin })) {
-      setVerdict("almost");
-      return;
-    }
-    // First miss: restate meaning, keep the box open (same soft path as lesson drills).
-    if (nextMisses < 2) {
-      setVerdict("retry");
-      return;
-    }
-    setVerdict("no");
+    if (locked) return;
+    const result = evaluateFlashcardCheck({
+      typed,
+      card: {
+        direction: card.direction,
+        latin: card.latin,
+        ka: card.ka,
+        en: card.en,
+        acceptLatin: card.acceptLatin,
+      },
+      misses,
+      blankMisses,
+    });
+    setMisses(result.misses);
+    setBlankMisses(result.blankMisses);
+    setVerdict(result.verdict);
+    setFeedback(result.feedback);
+    if (result.playYes) playYes();
   }
 
   function next() {
@@ -110,6 +109,9 @@ export function GeorgiaPractice({
       setIndex((n) => n + 1);
     }
   }
+
+  const softVerdict =
+    verdict === "almost" || verdict === "retry" || verdict === "retry2" || verdict === "blank";
 
   return (
     <section className="rounded-2xl border border-[#1c2a24]/15 bg-white/85 p-5 shadow-sm" aria-label="Flashcards">
@@ -172,7 +174,10 @@ export function GeorgiaPractice({
               placeholder={card.direction === "from" ? "Type the English" : "Type latin"}
               onChange={(event) => {
                 setTyped(event.target.value);
-                if (verdict === "almost" || verdict === "retry") setVerdict(null);
+                if (softVerdict) {
+                  setVerdict(null);
+                  setFeedback("");
+                }
               }}
             />
             {locked ? null : (
@@ -182,21 +187,10 @@ export function GeorgiaPractice({
             )}
           </form>
           {verdict === "yes" ? (
-            <p className="mt-3 text-[16px] text-emerald-900">
-              Yes. {card.direction === "from" ? card.en : `${card.latin} · ${card.ka}`}
-            </p>
+            <p className="mt-3 text-[16px] text-emerald-900">{feedback}</p>
           ) : null}
-          {verdict === "almost" ? <p className="mt-3 text-[16px] text-amber-900">Almost. One letter is off.</p> : null}
-          {verdict === "retry" ? (
-            <p className="mt-3 text-[16px] text-amber-950">
-              {card.direction === "from" ? (
-                "Not that gloss — think of the English for this line. Try again."
-              ) : (
-                <>
-                  Meaning: <strong>{card.en}</strong>. Try again without the full answer.
-                </>
-              )}
-            </p>
+          {softVerdict ? (
+            <p className="mt-3 text-[16px] text-amber-950">{feedback}</p>
           ) : null}
           {verdict === "no" ? (
             <p className="mt-3 text-[16px]">
