@@ -2,9 +2,13 @@
  * Georgia Tourist Mode save shape (parallel to sejour, additive).
  */
 
+import { normalizeLatin } from "./answers";
+
 export const GEORGIA_SAVE_KEY = "georgia:v1";
 
 export const GEORGIA_MAX_DAY = 18;
+
+export const GEORGIA_PHRASE_CAP = 200;
 
 export type GeorgiaPlaceId =
   | "airport"
@@ -79,6 +83,59 @@ function isPlace(value: unknown): value is GeorgiaPlaceId {
   );
 }
 
+function parsePhrase(raw: unknown): GeorgiaPhrase | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<GeorgiaPhrase>;
+  const latin = typeof item.latin === "string" ? item.latin.trim().slice(0, 120) : "";
+  const en = typeof item.en === "string" ? item.en.trim().slice(0, 160) : "";
+  if (!latin || !en) return null;
+  const ka = typeof item.ka === "string" ? item.ka.trim().slice(0, 120) : "";
+  const day = Number.isInteger(item.day) && (item.day as number) >= 0 ? (item.day as number) : 0;
+  const source = typeof item.source === "string" ? item.source.trim().slice(0, 40) || "you" : "you";
+  const id =
+    typeof item.id === "string" && item.id.trim()
+      ? item.id.trim().slice(0, 80)
+      : `${day}-${normalizeLatin(latin).slice(0, 40) || "phrase"}`;
+  return { id, ka, latin, en, day, source };
+}
+
+/** Dedupe by normalized latin; newest latin/en/ka win when merging. Cap 200. */
+export function addGeorgiaPhrase(
+  phrases: readonly GeorgiaPhrase[],
+  input: { latin: string; en: string; ka?: string; source?: string; day?: number; id?: string },
+): GeorgiaPhrase[] {
+  const latin = input.latin.trim().slice(0, 120);
+  const en = input.en.trim().slice(0, 160);
+  if (!latin || !en) return [...phrases];
+  const key = normalizeLatin(latin);
+  if (!key) return [...phrases];
+  const next: GeorgiaPhrase = {
+    id: input.id?.trim().slice(0, 80) || `${input.day ?? 0}-${key.slice(0, 40)}`,
+    ka: (input.ka ?? "").trim().slice(0, 120),
+    latin,
+    en,
+    day: input.day ?? 0,
+    source: (input.source ?? "you").trim().slice(0, 40) || "you",
+  };
+  const without = phrases.filter((p) => normalizeLatin(p.latin) !== key);
+  return [...without, next].slice(-GEORGIA_PHRASE_CAP);
+}
+
+export function addGeorgiaPhrases(
+  phrases: readonly GeorgiaPhrase[],
+  batch: readonly { latin: string; en: string; ka?: string; source?: string; day?: number; id?: string }[],
+): GeorgiaPhrase[] {
+  let next = [...phrases];
+  for (const item of batch) next = addGeorgiaPhrase(next, item);
+  return next;
+}
+
+export function phraseAlreadySaved(phrases: readonly GeorgiaPhrase[], latin: string): boolean {
+  const key = normalizeLatin(latin);
+  if (!key) return false;
+  return phrases.some((p) => normalizeLatin(p.latin) === key);
+}
+
 export function parseGeorgiaSave(raw: unknown): GeorgiaSave | null {
   if (!raw || typeof raw !== "object") return null;
   const item = raw as Partial<GeorgiaSave>;
@@ -91,10 +148,13 @@ export function parseGeorgiaSave(raw: unknown): GeorgiaSave | null {
     item.listeningMode === "on" || item.listeningMode === "off" || item.listeningMode === "auto"
       ? item.listeningMode
       : "auto";
+  const phrases = Array.isArray(item.phrases)
+    ? item.phrases.map(parsePhrase).filter((p): p is GeorgiaPhrase => Boolean(p)).slice(0, GEORGIA_PHRASE_CAP)
+    : [];
   return {
     version: 1,
     day,
-    phrases: Array.isArray(item.phrases) ? (item.phrases as GeorgiaPhrase[]).slice(0, 200) : [],
+    phrases,
     mastered: Array.isArray(item.mastered)
       ? item.mastered.filter((id): id is string => typeof id === "string").slice(0, 96)
       : [],

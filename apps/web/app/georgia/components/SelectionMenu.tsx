@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { phraseAlreadySaved, type GeorgiaPhrase } from "../lib/save";
 import { hear } from "../lib/voice";
 
 let reviewAsk: ((text: string) => void) | null = null;
@@ -78,8 +79,14 @@ async function translate(text: string): Promise<{ latin: string; en: string; ka?
   }
 }
 
-/** Hear or translate whatever is highlighted (French SelectionMenu port). */
-export function SelectionMenu() {
+/** Hear, translate, or add a highlight to the phrasebook (French SelectionMenu port). */
+export function SelectionMenu({
+  phrases = [],
+  onAdd,
+}: {
+  phrases?: GeorgiaPhrase[];
+  onAdd?: (latin: string, en: string, ka?: string) => void | Promise<{ added?: boolean } | unknown>;
+} = {}) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -154,6 +161,40 @@ export function SelectionMenu() {
           >
             {busy ? "…" : "Translate"}
           </button>
+          {onAdd ? (
+            <button
+              type="button"
+              className="rounded-lg border border-[#1c2a24]/20 bg-white px-3 py-1.5 text-[13px] font-semibold"
+              onClick={() => {
+                if (busy) return;
+                setBusy(true);
+                setNote("");
+                void translate(pick.text).then(async (result) => {
+                  setBusy(false);
+                  if ("error" in result) {
+                    setNote(result.error);
+                    return;
+                  }
+                  if (!result.latin.trim()) {
+                    setNote("Couldn't find latin for that.");
+                    return;
+                  }
+                  if (phraseAlreadySaved(phrases, result.latin)) {
+                    setNote("Already in the phrasebook.");
+                    return;
+                  }
+                  const outcome = await onAdd(result.latin, result.en, result.ka);
+                  const added =
+                    outcome && typeof outcome === "object" && "added" in outcome
+                      ? Boolean((outcome as { added?: boolean }).added)
+                      : true;
+                  setNote(added ? "In the phrasebook." : "Already in the phrasebook.");
+                });
+              }}
+            >
+              Add to phrasebook
+            </button>
+          ) : null}
           {pick.ask && reviewAsk ? (
             <button
               type="button"

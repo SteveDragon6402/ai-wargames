@@ -18,6 +18,7 @@ import { GeorgiaPractice } from "./GeorgiaPractice";
 import { LessonStage } from "./LessonStage";
 import { ReadingPanel } from "./ReadingPanel";
 import { Review, type GeorgiaReviewLine } from "./Review";
+import { Phrasebook } from "./Phrasebook";
 import { Roleplay, type RoleplayMiss } from "./Roleplay";
 import { SelectionMenu } from "./SelectionMenu";
 import { TransitionScreen } from "./TransitionScreen";
@@ -56,6 +57,11 @@ export function Georgia() {
   const [reviewLines, setReviewLines] = useState<GeorgiaReviewLine[]>([]);
   const [reviewPhrases, setReviewPhrases] = useState<{ latin: string; en: string; ka?: string }[]>([]);
   const [checkpointScore, setCheckpointScore] = useState<string | null>(null);
+  const [phrasebookOpen, setPhrasebookOpen] = useState(false);
+
+  function addFromSelection(latin: string, en: string, ka?: string) {
+    return stay.addOwnPhrase({ latin, en, ka, source: "highlight" });
+  }
 
   function startDay(target: number) {
     setActiveDay(target);
@@ -167,7 +173,14 @@ export function Georgia() {
             }}
           />
         </div>
-        <SelectionMenu />
+        <SelectionMenu phrases={stay.save.phrases} onAdd={addFromSelection} />
+        {phrasebookOpen ? (
+          <Phrasebook
+            phrases={stay.save.phrases}
+            onClose={() => setPhrasebookOpen(false)}
+            onAdd={(latin, en, ka) => stay.addOwnPhrase({ latin, en, ka, source: "you" })}
+          />
+        ) : null}
       </main>
     );
   }
@@ -196,7 +209,14 @@ export function Georgia() {
             }}
           />
         </div>
-        <SelectionMenu />
+        <SelectionMenu phrases={stay.save.phrases} onAdd={addFromSelection} />
+        {phrasebookOpen ? (
+          <Phrasebook
+            phrases={stay.save.phrases}
+            onClose={() => setPhrasebookOpen(false)}
+            onAdd={(latin, en, ka) => stay.addOwnPhrase({ latin, en, ka, source: "you" })}
+          />
+        ) : null}
       </main>
     );
   }
@@ -209,9 +229,18 @@ export function Georgia() {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#3d6b5a]">Tourist Mode — Georgia</p>
             <h1 className="ga-display mt-1 text-3xl text-[#1c2a24]">{plan.title}</h1>
           </div>
-          <p className="text-sm tabular-nums text-[#5a7368]">
-            Day {day} / {GEORGIA_MAX_DAY}
-          </p>
+          <div className="text-right">
+            <p className="text-sm tabular-nums text-[#5a7368]">
+              Day {day} / {GEORGIA_MAX_DAY}
+            </p>
+            <button
+              type="button"
+              className="mt-1 text-[13px] font-semibold text-[#3d6b5a] underline"
+              onClick={() => setPhrasebookOpen(true)}
+            >
+              Phrasebook ({stay.save.phrases.length})
+            </button>
+          </div>
         </header>
 
         {phase === "hub" ? (
@@ -239,6 +268,13 @@ export function Georgia() {
                 : !stay.save.tutorialDone && stay.currentDay === 1
                   ? "Start tutorial →"
                   : `Start Day ${stay.currentDay} →`}
+            </button>
+            <button
+              type="button"
+              className="ga-button mt-3 w-full"
+              onClick={() => setPhrasebookOpen(true)}
+            >
+              Phrasebook ({stay.save.phrases.length})
             </button>
             {stay.save.day >= 1 ? (
               <div className="mt-4 flex flex-wrap gap-2">
@@ -322,6 +358,9 @@ export function Georgia() {
               setMisses(result.misses);
               setGoalsDone(result.goalsDone);
               setReviewLines(turnsToReviewLines(result.history));
+              if (result.phrases.length) {
+                void stay.mergePhrases(result.phrases, "roleplay");
+              }
               setPhase("review");
             }}
           />
@@ -337,7 +376,10 @@ export function Georgia() {
             }
             scene={scene.id}
             voice={scene.character}
-            onDrill={(phrases) => setReviewPhrases(phrases)}
+            onDrill={(phrases) => {
+              setReviewPhrases(phrases);
+              if (phrases.length) void stay.mergePhrases(phrases, "review");
+            }}
             onContinue={() => setPhase("flashcards")}
           />
         ) : null}
@@ -369,7 +411,14 @@ export function Georgia() {
         ) : null}
 
       </div>
-      <SelectionMenu />
+      <SelectionMenu phrases={stay.save.phrases} onAdd={addFromSelection} />
+      {phrasebookOpen ? (
+        <Phrasebook
+          phrases={stay.save.phrases}
+          onClose={() => setPhrasebookOpen(false)}
+          onAdd={(latin, en, ka) => stay.addOwnPhrase({ latin, en, ka, source: "you" })}
+        />
+      ) : null}
     </main>
   );
 }

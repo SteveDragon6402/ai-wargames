@@ -2,12 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  addGeorgiaPhrase,
+  addGeorgiaPhrases,
   emptyGeorgiaSave,
   parseGeorgiaSave,
+  phraseAlreadySaved,
   type GeorgiaListeningMode,
+  type GeorgiaPhrase,
   type GeorgiaPlaceId,
   type GeorgiaSave,
   GEORGIA_MAX_DAY,
+  GEORGIA_PHRASE_CAP,
   GEORGIA_SAVE_KEY,
 } from "../lib/save";
 import { getGeorgiaDayPlan } from "../content/plan";
@@ -104,7 +109,7 @@ export function useGeorgia() {
       },
     ) => {
       const plan = getGeorgiaDayPlan(day);
-      const phrases = vocabForDay(day).map((item) => ({
+      const dayBulk = vocabForDay(day).map((item) => ({
         id: item.id,
         ka: item.ka,
         latin: item.latin,
@@ -112,6 +117,9 @@ export function useGeorgia() {
         day,
         source: `day${day}`,
       }));
+      // Keep learner-added phrases; only refresh this day's bulk vocab source.
+      const kept = save.phrases.filter((p) => !(p.day === day && p.source === `day${day}`));
+      const phrases = addGeorgiaPhrases(kept, dayBulk).slice(-GEORGIA_PHRASE_CAP);
 
       const visitBump: Partial<Record<GeorgiaPlaceId, number>> = {};
       for (const id of payload.scenariosDone) {
@@ -122,7 +130,7 @@ export function useGeorgia() {
       const next: GeorgiaSave = {
         ...save,
         day: Math.max(save.day, day),
-        phrases: [...save.phrases.filter((p) => p.day !== day), ...phrases].slice(0, 200),
+        phrases,
         lessonsDone: Array.from(new Set([...save.lessonsDone, ...payload.lessonsDone])),
         scenariosDone: Array.from(new Set([...save.scenariosDone, ...payload.scenariosDone])),
         readingsDone: Array.from(new Set([...save.readingsDone, ...payload.readingsDone])),
@@ -177,6 +185,44 @@ export function useGeorgia() {
     await persist(fresh, "georgia_reset");
   }, []);
 
+  const addOwnPhrase = useCallback(
+    async (input: { latin: string; en: string; ka?: string; source?: string }) => {
+      const day = Math.min(GEORGIA_MAX_DAY, Math.max(1, save.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : save.day + 1));
+      if (phraseAlreadySaved(save.phrases, input.latin)) {
+        return { added: false as const, phrases: save.phrases };
+      }
+      const phrases = addGeorgiaPhrase(save.phrases, {
+        ...input,
+        day,
+        source: input.source ?? "you",
+      });
+      const next: GeorgiaSave = { ...save, phrases };
+      setSave(next);
+      await persist(next, "georgia_phrase_add");
+      return { added: true as const, phrases: next.phrases };
+    },
+    [save],
+  );
+
+  const mergePhrases = useCallback(
+    async (
+      batch: readonly { latin: string; en: string; ka?: string; source?: string }[],
+      source = "scene",
+    ) => {
+      if (!batch.length) return save.phrases;
+      const day = Math.min(GEORGIA_MAX_DAY, Math.max(1, save.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : save.day + 1));
+      const phrases = addGeorgiaPhrases(
+        save.phrases,
+        batch.map((item) => ({ ...item, day, source: item.source ?? source })),
+      );
+      const next: GeorgiaSave = { ...save, phrases };
+      setSave(next);
+      await persist(next, "georgia_phrases_merge", { count: batch.length });
+      return phrases as GeorgiaPhrase[];
+    },
+    [save],
+  );
+
   return {
     loaded,
     save,
@@ -187,5 +233,7 @@ export function useGeorgia() {
     markCheckpointDone,
     setListeningMode,
     resetLocal,
+    addOwnPhrase,
+    mergePhrases,
   };
 }
