@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { getGeorgiaDayFlow } from "../content/flow";
-import { isRecallDay } from "../content/plan";
+import { isRecallDay, planSceneIds } from "../content/plan";
 import { lessonById } from "../content/lessons";
 import { readingById } from "../content/readings";
-import { sceneForDay } from "../content/scenes";
+import { scenesForDay } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
 import { useGeorgia } from "../hooks/useGeorgia";
 import { isCheckpointDay } from "../lib/checkpoints";
@@ -46,12 +46,13 @@ export function Georgia() {
   const plan = flow.plan;
   const lesson = lessonById(plan.lessonId);
   const reading = readingById(plan.readingId);
-  const scene = sceneForDay(day);
+  const dayScenes = useMemo(() => scenesForDay(day), [day]);
   const dayVocab = useMemo(() => vocabForDay(day), [day]);
   const dayVocabLatin = useMemo(() => dayVocab.map((v) => v.latin), [dayVocab]);
   const recall = isRecallDay(day);
 
   const [phase, setPhase] = useState<Phase>("hub");
+  const [sceneIndex, setSceneIndex] = useState(0);
   const [misses, setMisses] = useState<RoleplayMiss[]>([]);
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
   const [reviewLines, setReviewLines] = useState<GeorgiaReviewLine[]>([]);
@@ -59,12 +60,16 @@ export function Georgia() {
   const [checkpointScore, setCheckpointScore] = useState<string | null>(null);
   const [phrasebookOpen, setPhrasebookOpen] = useState(false);
 
+  const scene = dayScenes[Math.min(sceneIndex, dayScenes.length - 1)] ?? dayScenes[0]!;
+  const dualDay = dayScenes.length > 1;
+
   function addFromSelection(latin: string, en: string, ka?: string) {
     return stay.addOwnPhrase({ latin, en, ka, source: "highlight" });
   }
 
   function startDay(target: number) {
     setActiveDay(target);
+    setSceneIndex(0);
     setMisses([]);
     setGoalsDone([]);
     setReviewLines([]);
@@ -88,7 +93,7 @@ export function Georgia() {
   function finishReadingAndMaybeCheckpoint() {
     void stay
       .completeDay(day, {
-        scenariosDone: [plan.sceneId],
+        scenariosDone: planSceneIds(plan),
         lessonsDone: recall ? [] : [plan.lessonId],
         readingsDone: reading ? [plan.readingId] : [],
         gaps: misses.map((m) => ({ id: m.id, note: m.note })),
@@ -111,13 +116,15 @@ export function Georgia() {
     }));
   }
 
-  const required = requiredGoals(scene.goals);
-  const requiredHit = required.filter((g) => goalsDone.includes(g.id)).length;
+  const allRequired = dayScenes.flatMap((s) =>
+    requiredGoals(s.goals).map((g) => ({ ...g, id: `${s.id}:${g.id}` })),
+  );
+  const requiredHit = allRequired.filter((g) => goalsDone.includes(g.id)).length;
   const goalSummary =
-    required.length > 0
-      ? requiredHit >= required.length
-        ? `Hit ${requiredHit}/${required.length} aims — nice work.`
-        : `Hit ${requiredHit}/${required.length} aims — flashcards will catch the rest.`
+    allRequired.length > 0
+      ? requiredHit >= allRequired.length
+        ? `Hit ${requiredHit}/${allRequired.length} aims — nice work.`
+        : `Hit ${requiredHit}/${allRequired.length} aims — flashcards will catch the rest.`
       : undefined;
 
   const practiceExtra =
@@ -246,8 +253,10 @@ export function Georgia() {
         {phase === "hub" ? (
           <section className="ga-sheet rounded-xl p-5">
             <p className="text-[15px] leading-relaxed text-[#31443b]">
-              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About thirty minutes: short vocab/lesson → one
-              conversation (point + gesture) → review → flashcards
+              {getGeorgiaDayFlow(stay.currentDay).plan.focusNote} About{" "}
+              {stay.currentDay === 1 ? "10–15" : "15–20"} minutes: short lesson →
+              {stay.currentDay === 1 ? " one conversation" : " two conversations"} (point + gesture) → review →
+              flashcards
               {stay.currentDay >= 15 ? " · recall block" : ""}.
             </p>
             <p className="mt-3 text-[13px] text-[#5a7368]">
@@ -329,7 +338,7 @@ export function Georgia() {
             day={day}
             items={dayVocab.filter((v) => v.core).slice(0, 6)}
             onDone={afterLessonOrVocab}
-            doneLabel="Enter the scene →"
+            doneLabel={dualDay ? "Enter scene 1 →" : "Enter the scene →"}
           />
         ) : null}
 
@@ -347,23 +356,35 @@ export function Georgia() {
         ) : null}
 
         {phase === "roleplay" ? (
+          <>
+          {dualDay ? (
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#3d6b5a]">
+              Conversation {sceneIndex + 1} of {dayScenes.length} · {scene.title}
+            </p>
+          ) : null}
           <Roleplay
-            key={`${day}-${scene.id}`}
+            key={`${day}-${scene.id}-${sceneIndex}`}
             scene={scene}
             day={day}
             placeVisits={stay.save.visits[scene.place] ?? 0}
             listeningMode={stay.save.listeningMode ?? "auto"}
             knownLatin={[...dayVocabLatin, ...scene.allowedLatin]}
             onDone={(result) => {
-              setMisses(result.misses);
-              setGoalsDone(result.goalsDone);
-              setReviewLines(turnsToReviewLines(result.history));
+              const scopedGoals = result.goalsDone.map((id) => `${scene.id}:${id}`);
+              setMisses((prev) => [...prev, ...result.misses]);
+              setGoalsDone((prev) => Array.from(new Set([...prev, ...scopedGoals])));
+              setReviewLines((prev) => [...prev, ...turnsToReviewLines(result.history)]);
               if (result.phrases.length) {
                 void stay.mergePhrases(result.phrases, "roleplay");
               }
-              setPhase("review");
+              if (sceneIndex + 1 < dayScenes.length) {
+                setSceneIndex(sceneIndex + 1);
+              } else {
+                setPhase("review");
+              }
             }}
           />
+          </>
         ) : null}
 
         {phase === "review" ? (

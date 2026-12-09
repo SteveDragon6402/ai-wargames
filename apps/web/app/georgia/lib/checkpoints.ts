@@ -1,4 +1,4 @@
-import { vocabBeforeDay, vocabForDay, type GeorgiaVocabItem } from "../content/vocab";
+import { vocabById, vocabBeforeDay, vocabForDay, type GeorgiaVocabItem } from "../content/vocab";
 import { normalizeLatin } from "./answers";
 
 /** Tourist checkpoint days (French weeklies 7/14/21/28 → Georgia ~3/7/10/14). */
@@ -30,8 +30,34 @@ function toItem(v: GeorgiaVocabItem): CheckpointItem {
   };
 }
 
-/** ~6 production checks from today + prior core vocab. */
+/** Prefer specific ids; fall back to day cores when missing. */
+function itemsFromIds(ids: string[], fallbackDay: number): CheckpointItem[] {
+  const items: CheckpointItem[] = [];
+  for (const id of ids) {
+    const v = vocabById(id);
+    if (v && !items.some((p) => p.id === v.id)) items.push(toItem(v));
+  }
+  if (items.length >= 6) return items.slice(0, 6);
+  const filler = vocabForDay(fallbackDay).filter((v) => v.core);
+  for (const v of filler) {
+    if (items.length >= 6) break;
+    if (!items.some((p) => p.id === v.id)) items.push(toItem(v));
+  }
+  return items.slice(0, 6);
+}
+
+/**
+ * ~6 production checks.
+ * CP3: polite + drink pack + taxi/hotel · later CPs filled in curriculum packages.
+ */
 export function buildCheckpoint(day: number): CheckpointItem[] {
+  if (day === 3) {
+    return itemsFromIds(
+      ["gamarjoba", "madloba", "tsqali", "qava", "taksi", "sastumro", "gaacheret", "ki"],
+      3,
+    );
+  }
+
   const today = vocabForDay(day).filter((v) => v.core);
   const prior = vocabBeforeDay(day);
   const pool = [...today, ...prior.filter((v) => !today.some((t) => t.id === v.id))];

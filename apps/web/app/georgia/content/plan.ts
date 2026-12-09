@@ -5,42 +5,52 @@ export interface GeorgiaDayPlan {
   week: 1 | 2;
   title: string;
   lessonId: string;
+  /** Scene A (always). */
   sceneId: string;
+  /** Scene B for Day 2+ dual interactions (omit on Day 1). */
+  sceneIdB?: string;
   readingId: string;
   unlockedPlaces: GeorgiaPlaceId[];
   focusNote: string;
+}
+
+/** Ordered scene ids for the day (1 on Day 1, 2 on Day 2+). */
+export function planSceneIds(plan: GeorgiaDayPlan): string[] {
+  return plan.sceneIdB ? [plan.sceneId, plan.sceneIdB] : [plan.sceneId];
 }
 
 export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
   {
     day: 1,
     week: 1,
-    title: "Cabin basics",
+    title: "Cabin drink pack",
     lessonId: "cabin_basics",
     sceneId: "cabin_day1",
     readingId: "cabin_card",
     unlockedPlaces: ["airport"],
-    focusNote: "Hello, thanks, water — plus kartuli ar vitsi survival.",
+    focusNote: "Hello, thanks, and the full drink/snack pack — water, coffee, tea, wine, snack.",
   },
   {
     day: 2,
     week: 1,
-    title: "In-flight food",
+    title: "Meal cart + cabin reinforce",
     lessonId: "inflight_food",
     sceneId: "inflight_meal_day2",
+    sceneIdB: "cabin_reinforce_day2",
     readingId: "meal_card",
     unlockedPlaces: ["airport"],
-    focusNote: "Order a drink on the meal cart.",
+    focusNote: "Order with erti + drink; second cabin beat recycles the drink pack.",
   },
   {
     day: 3,
     week: 1,
-    title: "Taxi",
+    title: "Taxi + arrivals",
     lessonId: "taxi_basics",
-    sceneId: "taxi_day3",
+    sceneId: "arrivals_taxi_day3",
+    sceneIdB: "taxi_day3",
     readingId: "airport_signs",
     unlockedPlaces: ["airport", "taxi"],
-    focusNote: "Taxi to the hotel — destination and stop.",
+    focusNote: "Find a taxi, then ride to the hotel — stop here / how much?",
   },
   {
     day: 4,
@@ -50,7 +60,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "hotel_checkin_day4",
     readingId: "hotel_welcome",
     unlockedPlaces: ["airport", "taxi", "hotel"],
-    focusNote: "Reservation, we are two, key, wifi.",
+    focusNote: "Reservation as two, then key / wifi follow-up.",
   },
   {
     day: 5,
@@ -60,7 +70,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "cafe_day5",
     readingId: "cafe_menu",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe"],
-    focusNote: "Coffee/tea for two; ask what is this?",
+    focusNote: "Drinks for two; mystery dish or soft bill — Georgian-only staff.",
   },
   {
     day: 6,
@@ -70,7 +80,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "english_repair_day6",
     readingId: "hotel_message",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe"],
-    focusNote: "Repair strategies when Georgian fails.",
+    focusNote: "Repair kit when Georgian fails; Scene B mostly recycles café/hotel.",
   },
   {
     day: 7,
@@ -80,7 +90,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "shop_day7",
     readingId: "price_tags",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop"],
-    focusNote: "How much? Card, cash, receipt.",
+    focusNote: "How much? Then card / receipt — checkpoint 7.",
   },
   {
     day: 8,
@@ -90,7 +100,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "mountain_taxi_day8",
     readingId: "transfer_voucher",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop"],
-    focusNote: "Destination, stop, cold/snow/good.",
+    focusNote: "Gudauri transfer, then soft weather chat in the taxi.",
   },
   {
     day: 9,
@@ -100,7 +110,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "directions_day9",
     readingId: "timetable",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop"],
-    focusNote: "Where is…? Left, right, straight.",
+    focusNote: "Where is…? Left, right, straight — Scene B recycles.",
   },
   {
     day: 10,
@@ -110,7 +120,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "rental_day10",
     readingId: "rental_board",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "rental"],
-    focusNote: "Two sets and size.",
+    focusNote: "Two sets, then size/fit follow-up — checkpoint 10.",
   },
   {
     day: 11,
@@ -120,7 +130,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "lift_day11",
     readingId: "piste_board",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "rental", "slopes"],
-    focusNote: "Pass, open/closed, help.",
+    focusNote: "Ski pass, sabagiro, open/closed; Scene B recycles weather/pass.",
   },
   {
     day: 12,
@@ -130,7 +140,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "pharmacy_day12",
     readingId: "pharmacy_hours",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "rental", "slopes", "pharmacy"],
-    focusNote: "Headache / medicine politely.",
+    focusNote: "Aptiaki / unwell / medicine; then directions recycle.",
   },
   {
     day: 13,
@@ -140,7 +150,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "dinner_day13",
     readingId: "restaurant_menu",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Local food, wine or beer, and the bill.",
+    focusNote: "Local food + without meat; drink/bill recycle.",
   },
   {
     day: 14,
@@ -150,9 +160,8 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "capstone_day14",
     readingId: "postcard",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Checkout, goodbye, recycle survival phrases.",
+    focusNote: "Checkout + nakhvamdis; farewell taxi recycle — checkpoint 14.",
   },
-  // Days 15–18 — recall / repetition (overnight brief; French uses /course/vocab + weeklies instead)
   {
     day: 15,
     week: 2,
@@ -161,7 +170,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "recall_cafe_day15",
     readingId: "cafe_menu",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Recall greetings and café orders — no new vocabulary.",
+    focusNote: "Recall polite + drinks — no new vocabulary.",
   },
   {
     day: 16,
@@ -171,7 +180,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "recall_shop_day16",
     readingId: "price_tags",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Recall desk + prices without English gloss crutches.",
+    focusNote: "Recall shop pay + hotel wifi/key — no new vocabulary.",
   },
   {
     day: 17,
@@ -181,7 +190,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "recall_rental_day17",
     readingId: "rental_board",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Recall rental and piste survival lines.",
+    focusNote: "Recall rental + lift/open — no new vocabulary.",
   },
   {
     day: 18,
@@ -191,7 +200,7 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     sceneId: "recall_capstone_day18",
     readingId: "postcard",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Final recall: checkout, thanks, goodbye.",
+    focusNote: "Final recall: dinner bill + checkout/goodbye.",
   },
 ];
 

@@ -15,9 +15,9 @@ export const GEORGIA_READINGS: GeorgiaReading[] = [
   {
     id: "cabin_card",
     title: "Seat-pocket card",
-    bodyKa: "წყალი · საჭმელი · მადლობა · გამარჯობა",
-    bodyLatin: "tsqali · sashmeli · madloba · gamarjoba",
-    glossEn: "Water · Food · Thank you · Hello",
+    bodyKa: "წყალი · საჭმელი · ყავა · ჩაი · ღვინო · გამარჯობა",
+    bodyLatin: "tsqali · sashmeli · qava · chai · ghvino · gamarjoba",
+    glossEn: "Water · Snack · Coffee · Tea · Wine · Hello",
     promptEn: "Which word means water? Type the latin.",
     ask: "latin",
     expectLatin: "tsqali",

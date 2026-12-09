@@ -41,6 +41,13 @@ export const GEORGIA_OBJECTS: Record<string, GeorgiaPointObject> = {
     en: "tea",
     image: "/georgia/objects/chai.jpg",
   },
+  ghvino: {
+    id: "ghvino",
+    latin: "ghvino",
+    ka: "ღვინო",
+    en: "wine",
+    image: "/georgia/objects/ghvino.jpg",
+  },
   suveniri: {
     id: "suveniri",
     latin: "suveniri",
