@@ -1,16 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeLatin } from "../lib/answers";
-import { GEORGIA_DAY_PLANS } from "./plan";
+import { GEORGIA_DAY_PLANS, planSceneIds } from "./plan";
 import { getGeorgiaDayFlow } from "./flow";
 import { GEORGIA_LESSONS, lessonById } from "./lessons";
 import { readingById } from "./readings";
-import { GEORGIA_SCENES, sceneById, sceneForDay } from "./scenes";
+import { GEORGIA_SCENES, sceneById, sceneForDay, scenesForDay } from "./scenes";
 import { vocabForDay } from "./vocab";
 
-test("all 18 days have lesson/reading/vocab, one AI scene, and open framing", () => {
+test("all 18 days have lesson/reading/vocab, planned AI scenes, and open framing", () => {
   assert.equal(GEORGIA_DAY_PLANS.length, 18);
-  assert.equal(GEORGIA_SCENES.length, 18);
   for (const plan of GEORGIA_DAY_PLANS) {
     assert.ok(lessonById(plan.lessonId), `missing lesson ${plan.lessonId} for day ${plan.day}`);
     const lesson = lessonById(plan.lessonId)!;
@@ -24,28 +23,45 @@ test("all 18 days have lesson/reading/vocab, one AI scene, and open framing", ()
     }
     assert.ok(readingById(plan.readingId), `missing reading ${plan.readingId} for day ${plan.day}`);
     assert.ok(vocabForDay(plan.day).filter((v) => v.core).length >= 4, `day ${plan.day} needs ≥4 core vocab`);
-    const scene = sceneById(plan.sceneId);
-    assert.ok(scene, `missing scene ${plan.sceneId} on day ${plan.day}`);
-    assert.equal(scene!.day, plan.day, `scene day mismatch for ${plan.sceneId}`);
-    assert.ok(scene!.goals.length >= 1, `scene ${plan.sceneId} needs goals`);
-    assert.ok(scene!.allowedLatin.length >= 3, `scene ${plan.sceneId} needs allowed latin`);
+    const ids = planSceneIds(plan);
+    assert.ok(ids.length >= 1 && ids.length <= 2, `day ${plan.day} needs 1–2 scenes`);
+    if (plan.day === 1) assert.equal(ids.length, 1, "day 1 stays single-scene");
+    if (plan.day === 2 || plan.day === 3) assert.equal(ids.length, 2, `day ${plan.day} needs dual scenes`);
+    for (const sceneId of ids) {
+      const scene = sceneById(sceneId);
+      assert.ok(scene, `missing scene ${sceneId} on day ${plan.day}`);
+      assert.equal(scene!.day, plan.day, `scene day mismatch for ${sceneId}`);
+      assert.ok(scene!.goals.length >= 1, `scene ${sceneId} needs goals`);
+      assert.ok(scene!.allowedLatin.length >= 3, `scene ${sceneId} needs allowed latin`);
+    }
     assert.equal(sceneForDay(plan.day).id, plan.sceneId);
+    assert.deepEqual(
+      scenesForDay(plan.day).map((s) => s.id),
+      ids,
+    );
     const flow = getGeorgiaDayFlow(plan.day);
     assert.ok(flow.open.title, `day ${plan.day} needs open title`);
   }
 });
 
-test("day 1 is cabin immersion (not quiz multi-scene)", () => {
+test("day 1 is cabin drink-pack immersion (single scene)", () => {
   const plan = GEORGIA_DAY_PLANS[0]!;
   assert.equal(plan.sceneId, "cabin_day1");
+  assert.equal(plan.sceneIdB, undefined);
   assert.equal(plan.lessonId, "cabin_basics");
   const scene = sceneForDay(1);
   assert.equal(scene.role, "cabin_crew");
   assert.ok(scene.allowedLatin.includes("gamarjoba"));
   assert.ok(scene.allowedLatin.includes("tsqali"));
+  assert.ok(scene.allowedLatin.includes("qava"));
+  assert.ok(scene.allowedLatin.includes("chai"));
+  assert.ok(scene.allowedLatin.includes("ghvino"));
   assert.ok(scene.portrait.includes("/georgia/people/"));
   assert.ok(scene.objectIds?.includes("tsqali"));
   assert.ok(scene.objectIds?.includes("sashmeli"));
+  assert.ok(scene.objectIds?.includes("qava"));
+  assert.ok(scene.objectIds?.includes("chai"));
+  assert.ok(scene.objectIds?.includes("ghvino"));
 });
 
 test("every scene has an NPC portrait path", () => {
@@ -63,10 +79,16 @@ test("tray/menu/shop-like days attach pointing objects", () => {
   }
 });
 
-test("days 2–18 keep one AI scene each (immersion + recall loop)", () => {
-  const expected: Record<number, string> = {
-    2: "inflight_meal_day2",
-    3: "taxi_day3",
+test("days 2–3 use dual scenes; later days keep scene A ids", () => {
+  assert.deepEqual(
+    scenesForDay(2).map((s) => s.id),
+    ["inflight_meal_day2", "cabin_reinforce_day2"],
+  );
+  assert.deepEqual(
+    scenesForDay(3).map((s) => s.id),
+    ["arrivals_taxi_day3", "taxi_day3"],
+  );
+  const expectedA: Record<number, string> = {
     4: "hotel_checkin_day4",
     5: "cafe_day5",
     6: "english_repair_day6",
@@ -83,10 +105,11 @@ test("days 2–18 keep one AI scene each (immersion + recall loop)", () => {
     17: "recall_rental_day17",
     18: "recall_capstone_day18",
   };
-  for (const [day, sceneId] of Object.entries(expected)) {
+  for (const [day, sceneId] of Object.entries(expectedA)) {
     const n = Number(day);
     assert.equal(sceneForDay(n).id, sceneId);
     assert.equal(GEORGIA_DAY_PLANS[n - 1]!.sceneId, sceneId);
+    assert.equal(GEORGIA_DAY_PLANS[n - 1]!.sceneIdB, undefined);
   }
 });
 

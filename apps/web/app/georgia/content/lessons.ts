@@ -31,9 +31,9 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   {
     id: "cabin_basics",
     day: 1,
-    title: "Hello, thanks, water",
+    title: "Hello + drink pack",
     teach:
-      "Cabin words first. Greet with gamarjoba, thank with madloba, point at water with tsqali. Kartuli ar vitsi when you don't speak Georgian. Ki / ara for yes and no. Type latin — Listen plays the Georgian.",
+      "Cabin cart day. Greet with gamarjoba, thank with madloba, and point or say drinks: tsqali, sashmeli, qava (kava OK), chai, ghvino. Kartuli ar vitsi when stuck. Ki / ara for yes and no. Type latin — Listen plays Georgian.",
     examples: [
       { usage: "Greet", ka: "გამარჯობა", latin: "gamarjoba", en: "hello" },
       { usage: "Thank", ka: "მადლობა", latin: "madloba", en: "thank you" },
@@ -41,8 +41,11 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
       { usage: "Yes / no", ka: "არა", latin: "ara", en: "no" },
       { usage: "Excuse me", ka: "უკაცრავად", latin: "ukatsravad", en: "excuse me / sorry" },
       { usage: "Please", ka: "თუ შეიძლება", latin: "tu sheidzleba", en: "please / if possible" },
-      { usage: "Water / food", ka: "წყალი", latin: "tsqali", en: "water" },
-      { usage: "Water / food", ka: "საჭმელი", latin: "sashmeli", en: "food" },
+      { usage: "Drinks", ka: "წყალი", latin: "tsqali", en: "water" },
+      { usage: "Drinks", ka: "საჭმელი", latin: "sashmeli", en: "snack / food" },
+      { usage: "Drinks", ka: "ყავა", latin: "qava", en: "coffee" },
+      { usage: "Drinks", ka: "ჩაი", latin: "chai", en: "tea" },
+      { usage: "Drinks", ka: "ღვინო", latin: "ghvino", en: "wine" },
       { usage: "Survival", ka: "ქართული არ ვიცი", latin: "kartuli ar vitsi", en: "I don't speak Georgian" },
     ],
     drills: [
@@ -56,9 +59,18 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
         expectKa: "გამარჯობა",
       },
       {
+        id: "d1_coffee",
+        promptEn: "You want coffee from the cart. What would you say?",
+        softHint: "The coffee word — starts with q… (or the k… form).",
+        meaningEn: "You were asking for coffee.",
+        expectLatin: "qava",
+        acceptLatin: ["kava", "erti qava", "qava tu sheidzleba"],
+        expectKa: "ყავა",
+      },
+      {
         id: "d1_water",
         promptEn: "You want water. What would you say? (pointing words OK)",
-        softHint: "The drink word from the Water / food lines.",
+        softHint: "The drink word from the Drinks lines — starts with ts…",
         meaningEn: "You were asking for water.",
         expectLatin: "tsqali",
         acceptLatin: ["ts'qali", "tsota tsqali", "tsot'a tsqali", "erti tsqali", "tsqali tu sheidzleba"],
@@ -78,9 +90,11 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   {
     id: "inflight_food",
     day: 2,
-    title: "In-flight drinks",
-    teach: "Meal cart words: coffee, tea, water. Add please. Close with thanks or delicious.",
+    title: "One coffee, please",
+    teach: "Order frame: erti + drink (erti qava). Recycle coffee/tea/water. Close with thanks or gemrielia.",
     examples: [
+      { usage: "Order", ka: "ერთი", latin: "erti", en: "one" },
+      { usage: "Order", ka: "ერთი ყავა", latin: "erti qava", en: "one coffee" },
       { usage: "Drinks", ka: "ყავა", latin: "qava", en: "coffee" },
       { usage: "Drinks", ka: "ჩაი", latin: "chai", en: "tea" },
       { usage: "Drinks", ka: "წყალი", latin: "tsqali", en: "water" },
@@ -93,11 +107,11 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     drills: [
       {
         id: "d2_coffee",
-        promptEn: "You want coffee. What would you say?",
-        softHint: "Drink + optional please.",
-        meaningEn: "You were ordering coffee.",
-        expectLatin: "qava",
-        acceptLatin: ["erti qava", "qava tu sheidzleba", "kava"],
+        promptEn: "You want one coffee. What would you say?",
+        softHint: "Number + drink.",
+        meaningEn: "You were ordering one coffee.",
+        expectLatin: "erti qava",
+        acceptLatin: ["erti kava", "qava", "qava tu sheidzleba", "kava"],
       },
       {
         id: "d2_no",

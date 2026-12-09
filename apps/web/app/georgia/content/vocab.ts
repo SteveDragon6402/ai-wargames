@@ -35,15 +35,17 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "ukatsravad", ka: "უკაცრავად", latin: "ukatsravad", en: "sorry / excuse me", domain: "greetings_politeness", day: 1, core: true, acceptLatin: ["ukacrad"] }),
   v({ id: "tu_sheidzleba", ka: "თუ შეიძლება", latin: "tu sheidzleba", en: "please / if possible", domain: "greetings_politeness", day: 1, core: true }),
   v({ id: "tsqali", ka: "წყალი", latin: "tsqali", en: "water", domain: "food_drink", day: 1, core: true, acceptLatin: ["ts'qali", "wyali", "tsota tsqali"] }),
-  v({ id: "sashmeli", ka: "საჭმელი", latin: "sashmeli", en: "food", domain: "food_drink", day: 1, core: false, acceptLatin: ["sachmeli"] }),
+  v({ id: "sashmeli", ka: "საჭმელი", latin: "sashmeli", en: "snack / food", domain: "food_drink", day: 1, core: true, acceptLatin: ["sachmeli"] }),
+  v({ id: "qava", ka: "ყავა", latin: "qava", en: "coffee", domain: "food_drink", day: 1, core: true, acceptLatin: ["kava"] }),
+  v({ id: "chai", ka: "ჩაი", latin: "chai", en: "tea", domain: "food_drink", day: 1, core: true }),
+  v({ id: "ghvino", ka: "ღვინო", latin: "ghvino", en: "wine", domain: "food_drink", day: 1, core: true, acceptLatin: ["ghvino tu sheidzleba"] }),
   v({ id: "kartuli_ar_vitsi", ka: "ქართული არ ვიცი", latin: "kartuli ar vitsi", en: "I don't speak Georgian", domain: "greetings_politeness", day: 1, core: true, acceptLatin: ["kartuli ar vici", "ar vitsi kartuli"] }),
 
-  // Day 2 — in-flight food
-  v({ id: "qava", ka: "ყავა", latin: "qava", en: "coffee", domain: "food_drink", day: 2, core: true, acceptLatin: ["kava"] }),
-  v({ id: "chai", ka: "ჩაი", latin: "chai", en: "tea", domain: "food_drink", day: 2, core: true }),
+  // Day 2 — order frame (+ light ori foreshadow)
   v({ id: "erti_qava", ka: "ერთი ყავა", latin: "erti qava", en: "one coffee", domain: "food_drink", day: 2, core: true, acceptLatin: ["erti kava"] }),
   v({ id: "gemrielia", ka: "გემრიელია", latin: "gemrielia", en: "it's delicious", domain: "food_drink", day: 2, core: true, acceptLatin: ["dzalian gemrielia"] }),
   v({ id: "erti", ka: "ერთი", latin: "erti", en: "one", domain: "food_drink", day: 2, core: true }),
+  v({ id: "ori_d2", ka: "ორი", latin: "ori", en: "two", domain: "food_drink", day: 2, core: true }),
 
   // Day 3 — taxi
   v({ id: "taksi", ka: "ტაქსი", latin: "taksi", en: "taxi", domain: "taxi_directions", day: 3, core: true, acceptLatin: ["taxi", "t'aksi"] }),
@@ -54,7 +56,26 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "ramdeni_ghirs", ka: "რამდენი ღირს?", latin: "ramdeni ghirs", en: "how much does it cost?", domain: "shopping_money", day: 3, core: true, acceptLatin: ["ramdeni girs"] }),
 
   // Day 4 — hotel check-in
-  v({ id: "rezervatsia_makvs", ka: "რეზერვაცია მაქვს", latin: "rezervatsia makvs", en: "I have a reservation", domain: "hotel_stay", day: 4, core: true, acceptLatin: ["rezervacia makvs", "me rezervatsia makvs"] }),
+  v({
+    id: "javshani_makvs",
+    ka: "ჯავშანი მაქვს",
+    latin: "javshani makvs",
+    en: "I have a reservation",
+    domain: "hotel_stay",
+    day: 4,
+    core: true,
+    acceptLatin: ["rezervatsia makvs", "rezervacia makvs", "me rezervatsia makvs"],
+  }),
+  v({
+    id: "rezervatsia_makvs",
+    ka: "რეზერვაცია მაქვს",
+    latin: "rezervatsia makvs",
+    en: "I have a reservation",
+    domain: "hotel_stay",
+    day: 4,
+    core: false,
+    acceptLatin: ["javshani makvs", "rezervacia makvs"],
+  }),
   v({ id: "ori", ka: "ორი", latin: "ori", en: "two", domain: "hotel_stay", day: 4, core: true }),
   v({ id: "chven_ortni_vart", ka: "ჩვენ ორნი ვართ", latin: "chven ortni vart", en: "we are two", domain: "hotel_stay", day: 4, core: true, acceptLatin: ["chven ori vart"] }),
   v({ id: "otaghi", ka: "ოთახი", latin: "otaghi", en: "room", domain: "hotel_stay", day: 4, core: true }),
@@ -131,7 +152,7 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "ludi", ka: "ლუდი", latin: "ludi", en: "beer", domain: "food_drink", day: 13, core: true }),
   v({ id: "uetsxo", ka: "უეცხო", latin: "uetsxo", en: "without meat", domain: "food_drink", day: 13, core: false }),
   v({ id: "vegetariani", ka: "ვეგეტარიანი", latin: "vegetariani", en: "vegetarian", domain: "food_drink", day: 13, core: true }),
-  v({ id: "ghvino", ka: "ღვინო", latin: "ghvino", en: "wine", domain: "food_drink", day: 13, core: true, acceptLatin: ["erti ghvino"] }),
+  v({ id: "ghvino_d13", ka: "ღვინო", latin: "ghvino", en: "wine", domain: "food_drink", day: 13, core: true, acceptLatin: ["erti ghvino"] }),
 
   // Day 14 — capstone
   v({ id: "gagimarjos", ka: "გაგიმარჯოს", latin: "gagimarjos", en: "goodbye / take care", domain: "greetings_politeness", day: 14, core: true, acceptLatin: ["nakhvamdis", "naxvamdis"] }),

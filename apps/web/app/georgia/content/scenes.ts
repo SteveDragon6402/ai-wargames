@@ -1,5 +1,6 @@
-/** One contained AI roleplay scene per day (not quiz prompts). */
+/** Contained AI roleplay scenes (Day 1 = one; Day 2+ = A + B). */
 
+import { getGeorgiaDayPlan, planSceneIds } from "./plan";
 import { georgiaObjectsByIds, type GeorgiaPointObject } from "./objects";
 
 export type GeorgiaNpcRole =
@@ -77,14 +78,14 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     day: 1,
     place: "cabin",
     title: "On the flight",
-    framing: "You are in your cabin seat. A flight attendant stops by with a smile. Type latin Georgian — broken is fine.",
+    framing: "Cabin seat. The cart arrives — water, snack, coffee, tea, wine. Type latin Georgian; pointing works.",
     role: "cabin_crew",
     npcName: "Flight attendant",
     character: "attendant",
     portrait: "/georgia/people/attendant.jpg",
-    objectIds: ["tsqali", "sashmeli"],
+    objectIds: ["tsqali", "sashmeli", "qava", "chai", "ghvino"],
     context:
-      "SCENE: airplane cabin on a flight to Georgia. You are the flight attendant. The guest is a beginner tourist practicing a few Georgian words. Keep the exchange short and warm. Offer water or a snack. React kindly to broken tourist Georgian — they may say kartuli ar vitsi. Goals they should try: greet you, thank you, ask for water or food (pointing/words), answer yes/no. When most goals are met, wind down politely so they can leave.",
+      "SCENE: airplane cabin to Georgia. You are the flight attendant with a drink cart (water, snack, coffee, tea, wine). Beginner tourist. Short warm latin Georgian — NEVER English in parentheses. Goals: greet, ask for at least one drink/snack (pointing OK), please or thanks, yes/no to an offer. Call hand_object when you give them something (tsqali/qava/chai/ghvino/sashmeli). Wind down when aims are met.",
     allowedLatin: [
       "gamarjoba",
       "madloba",
@@ -95,18 +96,28 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
       "tsqali",
       "tsot'a tsqali",
       "sashmeli",
+      "qava",
+      "kava",
+      "chai",
+      "ghvino",
       "kartuli ar vitsi",
       "erti",
     ],
     goals: [
       { id: "greet", label: "Say hello", note: "They greet you (gamarjoba).", cueLatin: ["gamarjoba"], vocabId: "gamarjoba" },
-      { id: "thanks", label: "Thank someone", note: "They thank you (madloba).", cueLatin: ["madloba"], vocabId: "madloba" },
       {
-        id: "water_or_food",
-        label: "Ask for water or food",
-        note: "They ask for water (tsqali) or food/snack with pointing words.",
-        cueLatin: ["tsqali", "sashmeli", "tsot'a tsqali"],
+        id: "ask_drink",
+        label: "Ask for a drink or snack",
+        note: "They ask for water, snack, coffee, tea, or wine (pointing OK).",
+        cueLatin: ["tsqali", "sashmeli", "qava", "kava", "chai", "ghvino", "tsot'a tsqali"],
         vocabId: "tsqali",
+      },
+      {
+        id: "please_or_thanks",
+        label: "Please or thanks",
+        note: "They use tu sheidzleba or madloba.",
+        cueLatin: ["tu sheidzleba", "madloba", "madlobt"],
+        vocabId: "madloba",
       },
       { id: "yes_no", label: "Answer yes or no", note: "They use ki or ara.", cueLatin: ["ki", "ara"], vocabId: "ki" },
     ],
@@ -118,44 +129,111 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     day: 2,
     place: "cabin",
     title: "In-flight meal",
-    framing: "Meal service reaches your row. Order a drink or snack in latin Georgian.",
+    framing: "Meal service. Order with erti + drink if you can — recycle yesterday's cart words.",
     role: "meal_crew",
     npcName: "Cabin crew",
     character: "attendant",
     portrait: "/georgia/people/attendant.jpg",
-    objectIds: ["qava", "chai", "tsqali", "sashmeli"],
+    objectIds: ["qava", "chai", "tsqali", "sashmeli", "ghvino"],
     context:
-      "SCENE: in-flight meal cart. You offer drinks and a simple snack. Guest is a beginner. Stay in short Georgian lines mixed with understanding broken tourist speech. Goals: order a drink, accept or refuse, thank you.",
-    allowedLatin: ["gamarjoba", "madloba", "tu sheidzleba", "qava", "chai", "tsqali", "ki", "ara", "erti", "gemrielia"],
+      "SCENE: in-flight meal cart. Offer drinks/snack. Push erti qava / coffee/tea/water. Beginner latin Georgian only — no English glosses. Goals: order a drink, accept/refuse, thanks. hand_object when giving drinks.",
+    allowedLatin: [
+      "gamarjoba",
+      "madloba",
+      "tu sheidzleba",
+      "qava",
+      "kava",
+      "chai",
+      "tsqali",
+      "ghvino",
+      "ki",
+      "ara",
+      "erti",
+      "erti qava",
+      "gemrielia",
+    ],
     goals: [
       {
         id: "order_drink",
         label: "Order a drink",
-        note: "They order coffee/tea/water.",
-        cueLatin: ["qava", "chai", "tsqali", "erti qava"],
-        vocabId: "qava",
+        note: "They order coffee/tea/water (erti qava welcome).",
+        cueLatin: ["qava", "chai", "tsqali", "erti qava", "kava"],
+        vocabId: "erti_qava",
       },
       { id: "accept_refuse", label: "Accept or refuse", note: "They say ki or ara to an offer.", cueLatin: ["ki", "ara"], vocabId: "ki" },
       { id: "thanks", label: "Thank", note: "They say madloba.", cueLatin: ["madloba"], vocabId: "madloba" },
     ],
     speakFirst: true,
-    endLabel: "Finish meal chat",
+    endLabel: "Next cabin beat →",
+  },
+  {
+    id: "cabin_reinforce_day2",
+    day: 2,
+    place: "cabin",
+    title: "Second offer",
+    framing: "A second pass — refuse wine or take a snack, then thank. Mostly Day-1 recycle.",
+    role: "cabin_crew",
+    npcName: "Flight attendant",
+    character: "attendant",
+    portrait: "/georgia/people/attendant.jpg",
+    objectIds: ["ghvino", "sashmeli", "tsqali"],
+    context:
+      "SCENE: short cabin reinforce. Offer wine or snack again. Guest recycles polite + drink pack. Goals: greet or excuse, refuse or take, thanks. No new teaching. latin Georgian only.",
+    allowedLatin: ["gamarjoba", "ukatsravad", "madloba", "ki", "ara", "ghvino", "sashmeli", "tsqali", "tu sheidzleba"],
+    goals: [
+      {
+        id: "greet_or_excuse",
+        label: "Greet or excuse me",
+        note: "gamarjoba or ukatsravad.",
+        cueLatin: ["gamarjoba", "ukatsravad"],
+        vocabId: "gamarjoba",
+      },
+      {
+        id: "refuse_or_take",
+        label: "Refuse or take",
+        note: "ara / ki / drink or snack word.",
+        cueLatin: ["ara", "ki", "ghvino", "sashmeli", "tsqali"],
+        vocabId: "ara",
+      },
+      { id: "thanks", label: "Thank", note: "madloba", cueLatin: ["madloba"], vocabId: "madloba" },
+    ],
+    speakFirst: true,
+    endLabel: "Finish cabin chat",
+  },
+  {
+    id: "arrivals_taxi_day3",
+    day: 3,
+    place: "taxi",
+    title: "Arrivals curb",
+    framing: "Outside arrivals — confirm you need a taxi.",
+    role: "taxi_driver",
+    npcName: "Taxi driver",
+    character: "driver",
+    portrait: "/georgia/people/driver.jpg",
+    context:
+      "SCENE: airport curb. You are a taxi driver. Guest greets and confirms taksi. Short latin Georgian, no English glosses. Goals: greet, say taksi.",
+    allowedLatin: ["gamarjoba", "madloba", "taksi", "tu sheidzleba", "ki", "ara"],
+    goals: [
+      { id: "greet", label: "Greet", note: "Hello.", cueLatin: ["gamarjoba"], vocabId: "gamarjoba" },
+      { id: "taxi", label: "Say taxi", note: "They say taksi.", cueLatin: ["taksi"], vocabId: "taksi" },
+    ],
+    speakFirst: true,
+    endLabel: "Get in →",
   },
   {
     id: "taxi_day3",
     day: 3,
     place: "taxi",
     title: "Taxi to the hotel",
-    framing: "Outside arrivals, a driver waits. Get to the hotel with a few words.",
+    framing: "In the taxi. Hotel destination, stop here, optional price.",
     role: "taxi_driver",
     npcName: "Taxi driver",
     character: "driver",
     portrait: "/georgia/people/driver.jpg",
     context:
-      "SCENE: taxi at Tbilisi airport. You are the driver. Guest is a tourist beginner. Understand latin-typed Georgian. Goals: they greet, say hotel/sastumro, maybe ask price, say stop here / aq.",
+      "SCENE: taxi ride to the hotel. Guest says sastumro, gaacheret / price. latin Georgian only. Goals: hotel, stop or price, thanks welcome.",
     allowedLatin: ["gamarjoba", "madloba", "taksi", "sastumro", "aq", "ik", "gaacheret", "ramdeni ghirs", "tu sheidzleba"],
     goals: [
-      { id: "greet", label: "Greet", note: "Hello.", cueLatin: ["gamarjoba"], vocabId: "gamarjoba" },
       { id: "hotel", label: "Say hotel", note: "They name hotel / sastumro.", cueLatin: ["sastumro"], vocabId: "sastumro" },
       {
         id: "stop_or_price",
@@ -163,6 +241,14 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
         note: "Stop here or ask how much.",
         cueLatin: ["gaacheret", "gaacheret aq", "ramdeni ghirs"],
         vocabId: "gaacheret",
+      },
+      {
+        id: "thanks",
+        label: "Thank",
+        note: "madloba",
+        optional: true,
+        cueLatin: ["madloba"],
+        vocabId: "madloba",
       },
     ],
     speakFirst: true,
@@ -648,11 +734,23 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
 ];
 
-export function sceneForDay(day: number): GeorgiaScene {
-  const clamped = Math.max(1, Math.min(18, day));
-  return GEORGIA_SCENES.find((s) => s.day === clamped) ?? GEORGIA_SCENES[0]!;
-}
-
 export function sceneById(id: string): GeorgiaScene | undefined {
   return GEORGIA_SCENES.find((s) => s.id === id);
+}
+
+/** Ordered scenes for the day (1 on Day 1; 2 when plan.sceneIdB is set). */
+export function scenesForDay(day: number): GeorgiaScene[] {
+  const plan = getGeorgiaDayPlan(day);
+  const scenes = planSceneIds(plan)
+    .map((id) => sceneById(id))
+    .filter((s): s is GeorgiaScene => Boolean(s));
+  if (scenes.length) return scenes;
+  const clamped = Math.max(1, Math.min(18, day));
+  const fallback = GEORGIA_SCENES.find((s) => s.day === clamped);
+  return fallback ? [fallback] : [GEORGIA_SCENES[0]!];
+}
+
+/** Scene A for the day (compat for single-scene callers). */
+export function sceneForDay(day: number): GeorgiaScene {
+  return scenesForDay(day)[0]!;
 }
