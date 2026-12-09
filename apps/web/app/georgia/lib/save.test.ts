@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyGeorgiaSave, parseGeorgiaSave } from "./save";
+import {
+  addGeorgiaPhrase,
+  emptyGeorgiaSave,
+  parseGeorgiaSave,
+  phraseAlreadySaved,
+} from "./save";
 
 test("empty Georgia save starts at airport day 0", () => {
   const save = emptyGeorgiaSave();
@@ -24,4 +29,31 @@ test("parseGeorgiaSave accepts scaffold payload and rejects wrong version", () =
 
   assert.equal(parseGeorgiaSave({ version: 2, day: 0 }), null);
   assert.equal(parseGeorgiaSave(null), null);
+});
+
+test("addGeorgiaPhrase dedupes by latin and round-trips through parse", () => {
+  const once = addGeorgiaPhrase([], {
+    latin: "gamarjoba",
+    en: "hello",
+    ka: "გამარჯობა",
+    day: 1,
+    source: "you",
+  });
+  assert.equal(once.length, 1);
+  assert.equal(
+    addGeorgiaPhrase(once, { latin: "Gamarjoba!", en: "hi again", day: 1, source: "you" }).length,
+    1,
+  );
+  assert.equal(phraseAlreadySaved(once, "gamarjoba"), true);
+
+  const parsed = parseGeorgiaSave({
+    version: 1,
+    day: 1,
+    phrases: once,
+    unlocked: ["airport"],
+  });
+  assert.ok(parsed);
+  assert.equal(parsed!.phrases.length, 1);
+  assert.equal(parsed!.phrases[0]!.latin, "gamarjoba");
+  assert.equal(parsed!.phrases[0]!.en, "hello");
 });
