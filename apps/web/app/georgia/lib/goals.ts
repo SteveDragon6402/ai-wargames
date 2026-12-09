@@ -64,3 +64,13 @@ export function goalProgressLabel(goals: GeorgiaSceneGoal[], goalsDone: readonly
   const done = required.filter((g) => goalsDone.includes(g.id)).length;
   return `${done}/${required.length} aims`;
 }
+
+/** True when every required (non-optional) goal is done. Empty required list = not complete. */
+export function requiredGoalsComplete(
+  goals: GeorgiaSceneGoal[],
+  goalsDone: readonly string[],
+): boolean {
+  const required = requiredGoals(goals);
+  if (required.length === 0) return false;
+  return required.every((g) => goalsDone.includes(g.id));
+}
