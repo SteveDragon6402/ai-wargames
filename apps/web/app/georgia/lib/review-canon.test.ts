@@ -6,7 +6,8 @@ import {
   canonicalizePhrase,
   canonicalizePracticeItem,
   canonicalizeTouristLatin,
-  sanitizeTouristLatin,
+  forcePureTouristLatin,
+  isPureTouristLatin,
 } from "./review-canon";
 
 test("canonicalize maps invented polite forms to curriculum chunks", () => {
@@ -16,9 +17,23 @@ test("canonicalize maps invented polite forms to curriculum chunks", () => {
   assert.equal(canonicalizeTouristLatin("ki, gmadloba"), "ki, madloba");
 });
 
-test("sanitize strips Mkhedruli; EN hint recovers thank-you garble", () => {
-  assert.equal(sanitizeTouristLatin("ki, gმადloba"), "ki, globa");
+test("mixed Mkhedruli in latin becomes pure typeable latin", () => {
+  assert.equal(
+    canonicalizeTouristLatin("gamarjoba, k'argad khხართ?"),
+    "gamarjoba, k'argad khart?",
+  );
   assert.equal(canonicalizeTouristLatin("ki, gმადloba", "Yes, thank you."), "ki, madloba");
+});
+
+test("practice drops gamarjoba → how-are-you invention", () => {
+  assert.equal(
+    canonicalizePracticeItem({
+      topic: "Hello (full greeting)",
+      said: "gamarjoba",
+      correct: "gamarjoba, k'argad khხართ?",
+    }),
+    null,
+  );
 });
 
 test("practice item dropped when student already used curriculum English?", () => {
@@ -37,6 +52,13 @@ test("practice item dropped when student already used curriculum English?", () =
   });
   assert.ok(kept);
   assert.equal(kept!.correct, "qava");
+});
+
+test("forcePureTouristLatin never leaves Mkhedruli", () => {
+  const out = forcePureTouristLatin("gamarjoba, k'argad khხართ?");
+  assert.equal(isPureTouristLatin(out), true);
+  assert.match(out, /khart/i);
+  assert.ok(!/[\u10A0-\u10FF]/.test(out));
 });
 
 test("flashcard accepts angarishi + tu sheidzleba and ki madloba", () => {
