@@ -12,10 +12,36 @@ import {
   mergeGoalIds,
   missForUnmetGoal,
   requiredGoals,
+  requiredGoalsComplete,
 } from "../lib/goals";
 import { romanizeSpokenLine, stripEnglishSpoilers } from "../lib/npc-line";
 import { hear, stopHearing, talkGeorgia, type GeorgiaTalkTurn } from "../lib/voice";
 import { HelpPanel } from "./HelpPanel";
+
+/** Subtle flourish when all required scene aims tick — once per scene. */
+function playGoalsComplete() {
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return;
+  const ctx = new Ctx();
+  const now = ctx.currentTime;
+  // Higher triad than flashcard yes — short celebration, not a jingle.
+  [659.25, 783.99, 987.77].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const start = now + i * 0.07;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.055, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.22);
+  });
+  window.setTimeout(() => void ctx.close(), 700);
+}
 
 export interface RoleplayMiss {
   id: string;
@@ -72,6 +98,8 @@ export function Roleplay({
   const [busy, setBusy] = useState(scene.speakFirst);
   const [error, setError] = useState<string | null>(null);
   const [goalsDone, setGoalsDone] = useState<string[]>([]);
+  const [goalsCueFired, setGoalsCueFired] = useState(false);
+  const [goalsCuePulse, setGoalsCuePulse] = useState(false);
   const [phrases, setPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
   const [pointed, setPointed] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(Boolean(boardMenu));
@@ -232,12 +260,20 @@ export function Roleplay({
   }
 
   const goalProgress = goalProgressLabel(scene.goals, goalsDone);
-  const requiredComplete =
-    requiredGoals(scene.goals).length > 0 &&
-    requiredGoals(scene.goals).every((g) => goalsDone.includes(g.id));
+  const requiredComplete = requiredGoalsComplete(scene.goals, goalsDone);
   const missingGoals = requiredGoals(scene.goals)
     .filter((g) => !goalsDone.includes(g.id))
     .map((g) => g.id);
+
+  // Fire celebration once when the last required aim ticks (optional goals ignored).
+  useEffect(() => {
+    if (!requiredComplete || goalsCueFired) return;
+    setGoalsCueFired(true);
+    setGoalsCuePulse(true);
+    playGoalsComplete();
+    const timer = window.setTimeout(() => setGoalsCuePulse(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [requiredComplete, goalsCueFired]);
 
   return (
     <section className="ga-sheet flex flex-col overflow-hidden rounded-xl" aria-label={scene.title} data-voice={scene.character}>
@@ -343,28 +379,36 @@ export function Roleplay({
           </div>
         ) : null}
 
-        <ul className="flex flex-wrap gap-1.5">
-          {scene.goals.map((g) => {
-            const done = goalsDone.includes(g.id);
-            const optional = Boolean(g.optional);
-            return (
-              <li
-                key={g.id}
-                className={`rounded-md px-2 py-1 text-[12px] font-semibold ${
-                  done
-                    ? "bg-[#d9ebe0] text-[#1c3a2c]"
-                    : optional
-                      ? "border border-dashed border-[#1c2a24]/25 text-[#5a7368]"
-                      : "bg-[#e8efe9] text-[#5a7368]"
-                }`}
-              >
-                {done ? "✓ " : ""}
-                {g.label}
-                {optional && !done ? " · optional" : ""}
-              </li>
-            );
-          })}
-        </ul>
+        <div className={goalsCuePulse ? "ga-goals-strip ga-goals-complete-pulse" : "ga-goals-strip"}>
+          <ul className="flex flex-wrap gap-1.5">
+            {scene.goals.map((g) => {
+              const done = goalsDone.includes(g.id);
+              const optional = Boolean(g.optional);
+              return (
+                <li
+                  key={g.id}
+                  className={`rounded-md px-2 py-1 text-[12px] font-semibold ${
+                    done
+                      ? "bg-[#d9ebe0] text-[#1c3a2c]"
+                      : optional
+                        ? "border border-dashed border-[#1c2a24]/25 text-[#5a7368]"
+                        : "bg-[#e8efe9] text-[#5a7368]"
+                  }`}
+                >
+                  {done ? "✓ " : ""}
+                  {g.label}
+                  {optional && !done ? " · optional" : ""}
+                </li>
+              );
+            })}
+          </ul>
+          {requiredComplete ? (
+            <p className="ga-goals-complete-msg" role="status">
+              You completed the tasks for this interaction. Feel free to keep chatting. Click continue when
+              you&apos;re ready.
+            </p>
+          ) : null}
+        </div>
       </header>
 
       <div ref={chatRef} className="ga-chat" aria-live="polite">
@@ -458,7 +502,9 @@ export function Roleplay({
             <button type="button" className="ga-button" onClick={finish}>
               {scene.endLabel}
             </button>
-            {requiredComplete ? <span className="text-[13px] text-[#3d6b5a]">Enough for today — leave when ready.</span> : null}
+            {requiredComplete ? (
+              <span className="text-[13px] text-[#3d6b5a]">Tasks done — keep chatting, or continue when ready.</span>
+            ) : null}
           </div>
         </form>
       </footer>

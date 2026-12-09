@@ -6,6 +6,7 @@ import {
   goalsMissingForHelp,
   missForUnmetGoal,
   requiredGoals,
+  requiredGoalsComplete,
 } from "./goals";
 
 const cabinGoals: GeorgiaSceneGoal[] = [
@@ -52,4 +53,13 @@ test("goalsMissingForHelp is meaning-only for required goals", () => {
   assert.ok(lines.some((line) => line.includes("thanks")));
   assert.ok(!lines.some((line) => /\bmadloba\b/i.test(line)), "must not spoon cue latin");
   assert.ok(!lines.some((line) => line.includes("weather_soft")));
+});
+
+test("requiredGoalsComplete ignores optional goals", () => {
+  const requiredIds = requiredGoals(cabinGoals).map((g) => g.id);
+  assert.equal(requiredGoalsComplete(cabinGoals, requiredIds), true);
+  assert.equal(requiredGoalsComplete(cabinGoals, ["greet", "thanks"]), false);
+  // Optional still missing must not block.
+  assert.equal(requiredGoalsComplete(cabinGoals, [...requiredIds]), true);
+  assert.equal(requiredGoalsComplete([], []), false);
 });
