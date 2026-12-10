@@ -239,10 +239,11 @@ test("days 2–14 have mid-day script lessons wired", () => {
     assert.ok(lesson!.targets.length >= 1 && lesson!.targets.length <= 4);
     assert.ok(lesson!.targets.every((t) => t.ka && t.latin && t.en));
     assert.ok(lesson!.threeWay || lesson!.targets.length >= 1, `day ${plan.day} needs 3-way or targets`);
-    if (lesson!.whyScreens) {
-      for (const screen of lesson!.whyScreens) {
-        assert.ok(screen.body && screen.recall?.correctId, `why screen ${screen.id} needs recall`);
-      }
+    assert.ok(lesson!.whyScreens?.length, `day ${plan.day} needs phonetics why screen`);
+    for (const screen of lesson!.whyScreens ?? []) {
+      assert.ok(screen.body && screen.recall?.correctId, `why screen ${screen.id} needs recall`);
+      const hero = screen.breakdownKa ?? screen.calloutKa;
+      assert.ok(hero && /[\u10A0-\u10FF]/.test(hero), `why screen ${screen.id} needs Mkhedruli for letter tiles`);
     }
   }
 });

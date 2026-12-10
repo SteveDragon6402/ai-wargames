@@ -124,6 +124,11 @@ async function playPcm(response: Response, mine: number): Promise<string | null>
 /** Overnight mute: set NEXT_PUBLIC_GEORGIA_VOICE_MUTE=1 (cloud Runtime Secret / env) so Roleplay skips ElevenLabs; unset for morning. */
 const VOICE_MUTED = process.env.NEXT_PUBLIC_GEORGIA_VOICE_MUTE === "1";
 
+/** True when autoplay + Hear are silenced. Letter tiles still render; clicks soft-no-op with muted UI. */
+export function isGeorgiaVoiceMuted(): boolean {
+  return VOICE_MUTED;
+}
+
 /** Prefer Mkhedruli for TTS when available. No-ops when NEXT_PUBLIC_GEORGIA_VOICE_MUTE=1 (incl. auto-play + Hear again). */
 export async function hear(character: string, text: string, fallbackLatin?: string): Promise<string | null> {
   if (VOICE_MUTED) return null;

@@ -34,7 +34,8 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
     id: "cabin_basics",
     day: 1,
     title: "Hello + drink pack",
-    whyTip: "Thank after something is handed to you — madloba lands after the bottle, not before.",
+    whyTip:
+      "Madloba after the bottle, not before. Script peek: tomorrow tap ყავა as q/k · a · v · a.",
     teach:
       "Cabin cart day. Greet with gamarjoba, thank with madloba, and point or say drinks: tsqali, sashmeli, qava (kava OK), chai, ghvino. Kartuli ar vitsi when stuck. Ki / ara for yes and no. Type latin — Listen plays Georgian.",
     examples: [

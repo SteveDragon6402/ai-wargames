@@ -9,6 +9,7 @@ import {
   type ScriptSignTarget,
   type ScriptWhyScreen,
 } from "../content/script-lessons";
+import { ScriptLetterTiles, ScriptWordBreakdown } from "./ScriptLetterTiles";
 
 function shuffle<T>(items: T[]): T[] {
   const next = [...items];
@@ -76,7 +77,7 @@ function buildSteps(lesson: GeorgiaScriptLesson): Step[] {
 
 /**
  * Mid-day Mkhedruli sign recognition (Day 2+).
- * Why screens + micro-recall, 3-way Ka pick, then Ka→EN match.
+ * Why screens with letter phonetics + micro-recall, 3-way Ka pick, then Ka→EN match.
  */
 export function ScriptSignsStage({
   day,
@@ -143,6 +144,8 @@ export function ScriptSignsStage({
         ? "3-way"
         : "match";
 
+  const whyBreakdownKa = step.kind === "why" ? step.screen.breakdownKa ?? step.screen.calloutKa : undefined;
+
   return (
     <section className="ga-sheet rounded-xl p-5" aria-label={`Day ${day} sign recognition`}>
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#3d6b5a]">
@@ -160,10 +163,13 @@ export function ScriptSignsStage({
         <div className="mt-6 rounded-xl border border-[#1c2a24]/12 bg-white/80 p-5">
           <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[#5a7368]">Quick why</p>
           <p className="mt-3 text-[16px] leading-relaxed text-[#31443b]">{step.screen.body}</p>
-          {step.screen.calloutKa ? (
+          {step.screen.calloutKa && step.screen.calloutKa !== whyBreakdownKa ? (
             <p className="mt-4 text-center font-serif text-3xl text-[#1c2a24]" lang="ka">
               {step.screen.calloutKa}
             </p>
+          ) : null}
+          {whyBreakdownKa ? (
+            <ScriptLetterTiles ka={whyBreakdownKa} size="lg" />
           ) : null}
           {step.screen.calloutNote ? (
             <p className="mt-2 text-center text-[14px] text-[#5a7368]">{step.screen.calloutNote}</p>
@@ -202,6 +208,13 @@ export function ScriptSignsStage({
               );
             })}
           </div>
+          {revealed && step.screen.breakdownKa ? (
+            <ScriptWordBreakdown
+              ka={step.screen.breakdownKa}
+              latin={step.screen.breakdownLatin ?? ""}
+              en={step.screen.calloutNote}
+            />
+          ) : null}
         </>
       ) : null}
 
@@ -211,10 +224,7 @@ export function ScriptSignsStage({
             <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[#5a7368]">3-way pick</p>
             <p className="mt-3 text-[17px] font-semibold text-[#1c2a24]">{step.promptEn}</p>
             {revealed ? (
-              <p className="mt-3 text-[15px] text-[#31443b]">
-                <span className="font-mono font-semibold">{step.correct.latin}</span>
-                <span className="text-[#5a7368]"> — {step.correct.en}</span>
-              </p>
+              <ScriptWordBreakdown ka={step.correct.ka} latin={step.correct.latin} en={step.correct.en} />
             ) : (
               <p className="mt-3 text-[13px] text-[#5a7368]">Tap the Mkhedruli sign — English after you try.</p>
             )}
@@ -255,12 +265,9 @@ export function ScriptSignsStage({
               {step.target.ka}
             </p>
             {revealed ? (
-              <p className="mt-3 text-[15px] text-[#31443b]">
-                <span className="font-mono font-semibold">{step.target.latin}</span>
-                <span className="text-[#5a7368]"> — {step.target.en}</span>
-              </p>
+              <ScriptWordBreakdown ka={step.target.ka} latin={step.target.latin} en={step.target.en} />
             ) : (
-              <p className="mt-3 text-[13px] text-[#5a7368]">Pick the meaning — English after you try.</p>
+              <p className="mt-3 text-[13px] text-[#5a7368]">Pick the meaning — spell it out after you try.</p>
             )}
           </div>
           <div className="mt-4 grid gap-2">
