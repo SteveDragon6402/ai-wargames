@@ -306,6 +306,15 @@ export function Roleplay({
           </div>
         </div>
 
+        {scene.phoneCue ? (
+          <p
+            className="rounded-lg border border-[#3d6b5a]/35 bg-[rgba(217,235,224,.55)] px-3 py-2 text-[13px] font-semibold tracking-wide text-[#1c2a24]"
+            role="status"
+          >
+            Phone call · Room service
+          </p>
+        ) : null}
+
         {aidNote ? <p className="text-[12px] italic text-[#5a7368]">{aidNote}</p> : null}
 
         {helpOpen ? (

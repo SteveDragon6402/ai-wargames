@@ -1,9 +1,16 @@
 import type { GeorgiaPlaceId } from "../lib/save";
 import { GEORGIA_DAY_PRESET_MAP, type GeorgiaDayMode } from "./presets";
 
+export interface GeorgiaDayBridge {
+  eyebrow: string;
+  title: string;
+  body: string;
+  cta: string;
+}
+
 export interface GeorgiaDayPlan {
   day: number;
-  week: 1 | 2;
+  week: 1 | 2 | 3;
   title: string;
   mode: GeorgiaDayMode;
   lessonId: string;
@@ -16,6 +23,11 @@ export interface GeorgiaDayPlan {
    * Sits between Scene A and Scene B.
    */
   scriptLessonId?: string;
+  /**
+   * Optional full-screen interstitial after mid-script / before Scene B
+   * (e.g. D6 hotel → room-service phone cutaway).
+   */
+  bridgeBeforeB?: GeorgiaDayBridge;
   readingId: string;
   unlockedPlaces: GeorgiaPlaceId[];
   focusNote: string;
@@ -27,8 +39,8 @@ export function planSceneIds(plan: GeorgiaDayPlan): string[] {
 }
 
 /**
- * Interleaved T/C/R spine (georgia-reinforcement-addendum §3).
- * Calendar checkpoints: D3 / D8 / D12 / D14 (labels CP3 / CP7 / CP10 / CP14).
+ * 18-day ski-tourist spine (georgia-curriculum-restructure-2026-12-10).
+ * Calendar checkpoints: D3 / D8 / D12 / D18 (labels CP3 / CP7 / CP10 / CP14).
  */
 export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
   {
@@ -46,92 +58,98 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
     day: 2,
     week: 1,
     mode: "T",
-    title: "Meal cart + cabin reinforce",
+    title: "Meal cart + drinks loop",
     lessonId: "inflight_food",
     sceneId: "inflight_meal_day2",
     sceneIdB: "cabin_reinforce_day2",
     scriptLessonId: "script_day2_drinks",
     readingId: "meal_card",
     unlockedPlaces: ["airport"],
-    focusNote: "Order with erti + drink; recycle cabin drinks on the second chat.",
+    focusNote: "Order with erti/ori + drink; B reinforces D1 drinks and D2 one/two.",
   },
   {
     day: 3,
     week: 1,
     mode: "C",
-    title: "Taxi + hotel teach",
+    title: "Taxi, then hotel teach",
     lessonId: "taxi_hotel_band",
-    sceneId: "taxi_hotel_day3",
+    sceneId: "taxi_only_day3",
     sceneIdB: "hotel_teach_day3",
     scriptLessonId: "script_day3_airport",
     readingId: "airport_signs",
     unlockedPlaces: ["airport", "taxi", "hotel"],
-    focusNote: "Taxi to hotel, then present-teach key / wifi / sauzme — CP3.",
+    focusNote: "A taxi only → signs → B hotel teach (reservation, we-two, key, wifi) — CP3.",
   },
   {
     day: 4,
     week: 1,
     mode: "R",
-    title: "Reinforce order + check-in",
+    title: "Reinforce taxi + hotel",
     lessonId: "reinforce_early",
-    sceneId: "reinforce_order_day4",
+    sceneId: "taxi_water_day4",
     sceneIdB: "hotel_stay_day4",
     scriptLessonId: "script_day4_hotel",
     readingId: "hotel_welcome",
     unlockedPlaces: ["airport", "taxi", "hotel"],
-    focusNote: "Pure reinforce: past drinks/order + past hotel stay.",
+    focusNote: "Pure reinforce: taxi with water offer (D1 vocab) + past hotel stay.",
   },
   {
     day: 5,
     week: 1,
-    mode: "T",
-    title: "Café + bill",
-    lessonId: "cafe_order",
-    sceneId: "cafe_day5",
-    sceneIdB: "past_drinks_day5",
+    mode: "C",
+    title: "Café, bill & pay",
+    lessonId: "cafe_pay",
+    sceneId: "cafe_pay_day5",
+    sceneIdB: "past_hotel_day5",
     scriptLessonId: "script_day5_cafe",
     readingId: "cafe_menu",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe"],
-    focusNote: "Order for two and ask for the bill; second chat recycles earlier drinks.",
+    focusNote: "Café order + bill + pay cluster; B hotel echo (not café).",
   },
   {
     day: 6,
     week: 1,
     mode: "C",
-    title: "Repair → resume",
+    title: "Repair → room service",
     lessonId: "repair_english",
     sceneId: "english_repair_day6",
-    sceneIdB: "past_hotel_day6",
+    sceneIdB: "room_service_day6",
     scriptLessonId: "script_day6_light",
+    bridgeBeforeB: {
+      eyebrow: "Cutaway · Your room",
+      title: "You're in your room",
+      body: "You're hungry — ordering room service. Clear the desk chat; this is a phone call from the room.",
+      cta: "Call room service →",
+    },
     readingId: "hotel_message",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe"],
-    focusNote: "Repair kit, then resume; second chat recycles hotel lines.",
+    focusNote: "Repair kit, then hotel→room cutaway: phone room-service order recycles drinks/food.",
   },
   {
     day: 7,
     week: 1,
     mode: "R",
-    title: "Early-band remix",
+    title: "Early-band consolidation",
     lessonId: "reinforce_mid",
     sceneId: "remix_cafe_day7",
     sceneIdB: "remix_hotel_day7",
     scriptLessonId: "script_day7_doors",
     readingId: "price_tags",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop"],
-    focusNote: "Pure remix: café/bill + hotel/taxi past.",
+    focusNote: "Full consolidation: café/bill/pay + hotel past.",
   },
   {
     day: 8,
     week: 1,
-    mode: "C",
-    title: "Shop & pay",
-    lessonId: "shop_prices",
-    sceneId: "shop_day8",
+    mode: "R",
+    title: "Pay consolidation (shop)",
+    lessonId: "reinforce_pay_shop",
+    sceneId: "shop_pay_reinforce_day8",
     sceneIdB: "past_cafe_day8",
     scriptLessonId: "script_day8_doors",
     readingId: "price_tags",
     unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop"],
-    focusNote: "Price + card pay; B past café/bill — CP7 on calendar D8.",
+    focusNote: "Second consolidation — reinforce pay in a shop context (not first teach) — CP7.",
   },
   {
     day: 9,
@@ -188,33 +206,134 @@ export const GEORGIA_DAY_PLANS: GeorgiaDayPlan[] = [
   {
     day: 13,
     week: 2,
-    mode: "C",
-    title: "Pharmacy + mountain past",
-    lessonId: "pharmacy",
-    sceneId: "pharmacy_day13",
-    sceneIdB: "mountain_past_day13",
-    scriptLessonId: "script_day13_pharmacy",
-    readingId: "pharmacy_hours",
-    unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "rental", "slopes", "pharmacy"],
-    focusNote: "Present pharmacy teach; B past rental/lift/where.",
+    mode: "R",
+    title: "Mountain / pay / hotel remix",
+    lessonId: "reinforce_mountain",
+    sceneId: "remix_mountain_day13",
+    sceneIdB: "remix_hotel_pay_day13",
+    scriptLessonId: "script_day13_light",
+    readingId: "piste_board",
+    unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "rental", "slopes"],
+    focusNote: "New consolidation before pharmacy/dinner heavies — mountain + pay + hotel.",
   },
   {
     day: 14,
     week: 2,
     mode: "C",
-    title: "Dinner + checkout",
+    title: "Dinner + checkout teach",
     lessonId: "dinner_exit",
     sceneId: "dinner_exit_day14",
     sceneIdB: "farewell_taxi_day14",
     scriptLessonId: "script_day14_menu",
     readingId: "restaurant_menu",
-    unlockedPlaces: ["airport", "taxi", "hotel", "cafe", "shop", "restaurant", "rental", "slopes", "pharmacy"],
-    focusNote: "Capstone dinner+exit (G8); B past taxi — CP14.",
+    unlockedPlaces: [
+      "airport",
+      "taxi",
+      "hotel",
+      "cafe",
+      "shop",
+      "restaurant",
+      "rental",
+      "slopes",
+    ],
+    focusNote: "First dinner + checkout teach (moved before reinforce stretch).",
+  },
+  {
+    day: 15,
+    week: 3,
+    mode: "C",
+    title: "Pharmacy + dinner past",
+    lessonId: "pharmacy",
+    sceneId: "pharmacy_day15",
+    sceneIdB: "dinner_past_day15",
+    scriptLessonId: "script_day15_pharmacy",
+    readingId: "pharmacy_hours",
+    unlockedPlaces: [
+      "airport",
+      "taxi",
+      "hotel",
+      "cafe",
+      "shop",
+      "restaurant",
+      "rental",
+      "slopes",
+      "pharmacy",
+    ],
+    focusNote: "Present pharmacy teach; B reinforces dinner/bill (not pharmacy echo).",
+  },
+  {
+    day: 16,
+    week: 3,
+    mode: "R",
+    title: "Dinner / hotel / pay reinforce",
+    lessonId: "reinforce_late_dinner",
+    sceneId: "remix_dinner_day16",
+    sceneIdB: "remix_checkout_day16",
+    scriptLessonId: "script_day16_light",
+    readingId: "restaurant_menu",
+    unlockedPlaces: [
+      "airport",
+      "taxi",
+      "hotel",
+      "cafe",
+      "shop",
+      "restaurant",
+      "rental",
+      "slopes",
+      "pharmacy",
+    ],
+    focusNote: "Reinforce-only: dinner/bill + checkout/hotel/pay.",
+  },
+  {
+    day: 17,
+    week: 3,
+    mode: "R",
+    title: "Mountain / where / repair",
+    lessonId: "reinforce_late_mountain",
+    sceneId: "remix_where_day17",
+    sceneIdB: "remix_repair_day17",
+    scriptLessonId: "script_day17_light",
+    readingId: "piste_board",
+    unlockedPlaces: [
+      "airport",
+      "taxi",
+      "hotel",
+      "cafe",
+      "shop",
+      "restaurant",
+      "rental",
+      "slopes",
+      "pharmacy",
+    ],
+    focusNote: "Reinforce-only: where/mountain + repair recovery.",
+  },
+  {
+    day: 18,
+    week: 3,
+    mode: "R",
+    title: "Trip close remix",
+    lessonId: "reinforce_capstone",
+    sceneId: "remix_pharmacy_day18",
+    sceneIdB: "remix_exit_day18",
+    scriptLessonId: "script_day18_light",
+    readingId: "pharmacy_hours",
+    unlockedPlaces: [
+      "airport",
+      "taxi",
+      "hotel",
+      "cafe",
+      "shop",
+      "restaurant",
+      "rental",
+      "slopes",
+      "pharmacy",
+    ],
+    focusNote: "Final reinforce — pharmacy + dinner/exit recycle — CP14.",
   },
 ];
 
-export const GEORGIA_TEACH_DAYS = 14;
-export const GEORGIA_MAX_DAY = 14;
+export const GEORGIA_TEACH_DAYS = 18;
+export const GEORGIA_MAX_DAY = 18;
 
 export function getGeorgiaDayPlan(day: number): GeorgiaDayPlan {
   const clamped = Math.max(1, Math.min(GEORGIA_MAX_DAY, day));

@@ -297,7 +297,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     id: "script_day8_doors",
     day: 8,
     title: "Open / closed",
-    framing: "Shop door signs — open and closed.",
+    framing: "Shop door signs — open and closed (pay consolidation day — light spoken load).",
+    light: true,
     whyScreens: [
       {
         id: "d8_status",
@@ -464,41 +465,41 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
   },
 
   {
-    id: "script_day13_pharmacy",
+    id: "script_day13_light",
     day: 13,
-    title: "Pharmacy door",
-    framing: "The pharmacy door word — aptiaki.",
+    title: "Mountain / doors (light)",
+    framing: "Consolidation remix — lift / hotel / café before dinner and pharmacy.",
+    light: true,
     whyScreens: [
       {
-        id: "d13_pharm",
-        body: "აფთიაქი looks dense — spell a · p · t · i · a · k · i before you ask for the door.",
-        calloutKa: "აფთიაქი",
-        calloutNote: "pharmacy",
-        breakdownKa: "აფთიაქი",
-        breakdownLatin: "aptiaki",
+        id: "d13_lift",
+        body: "Quick recycle — tap საბაგირო again before the 3-way pick.",
+        calloutKa: "საბაგირო",
+        calloutNote: "lift",
+        breakdownKa: "საბაგირო",
+        breakdownLatin: "sabagiro",
         recall: {
-          promptEn: "Which sign is the pharmacy?",
+          promptEn: "Which sign is the lift?",
           options: [
-            { id: "pharm", label: "აფთიაქი" },
-            { id: "cafe", label: "კაფე" },
+            { id: "lift", label: "საბაგირო" },
+            { id: "hotel", label: "სასტუმრო" },
           ],
-          correctId: "pharm",
+          correctId: "lift",
         },
       },
     ],
-    targets: [APTIAKI],
-    distractors: [KAFE, TUALETI],
+    targets: [SABAGIRO, t("sastumro", "სასტუმრო", "sastumro", "hotel"), KAFE],
     threeWay: {
-      promptEn: "Which of these three signs means pharmacy?",
-      correctId: "aptiaki",
-      optionIds: ["aptiaki", "kafe", "tualeti"],
+      promptEn: "Which of these three signs means the lift?",
+      correctId: "sabagiro",
+      optionIds: ["sabagiro", "sastumro", "kafe"],
     },
   },
   {
     id: "script_day14_menu",
     day: 14,
     title: "Restaurant menu",
-    framing: "Menu header and local dishes / drinks.",
+    framing: "Menu header and local dishes / drinks — first dinner teach day.",
     whyScreens: [
       {
         id: "d14_meniu",
@@ -527,6 +528,131 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
       promptEn: "Which of these three signs means menu?",
       correctId: "meniu",
       optionIds: ["meniu", "khachapuri", "ludi"],
+    },
+  },
+  {
+    id: "script_day15_pharmacy",
+    day: 15,
+    title: "Pharmacy door",
+    framing: "The pharmacy door word — aptiaki.",
+    whyScreens: [
+      {
+        id: "d15_pharm",
+        body: "აფთიაქი looks dense — spell a · p · t · i · a · k · i before you ask for the door.",
+        calloutKa: "აფთიაქი",
+        calloutNote: "pharmacy",
+        breakdownKa: "აფთიაქი",
+        breakdownLatin: "aptiaki",
+        recall: {
+          promptEn: "Which sign is the pharmacy?",
+          options: [
+            { id: "pharm", label: "აფთიაქი" },
+            { id: "cafe", label: "კაფე" },
+          ],
+          correctId: "pharm",
+        },
+      },
+    ],
+    targets: [APTIAKI],
+    distractors: [KAFE, TUALETI],
+    threeWay: {
+      promptEn: "Which of these three signs means pharmacy?",
+      correctId: "aptiaki",
+      optionIds: ["aptiaki", "kafe", "tualeti"],
+    },
+  },
+  {
+    id: "script_day16_light",
+    day: 16,
+    title: "Menu recycle (light)",
+    framing: "Light remix — menu and dishes on a reinforce day.",
+    light: true,
+    whyScreens: [
+      {
+        id: "d16_menu",
+        body: "Tap მენიუ again — m · e · n · i · u — before dinner remix.",
+        calloutKa: "მენიუ",
+        calloutNote: "menu",
+        breakdownKa: "მენიუ",
+        breakdownLatin: "meniu",
+        recall: {
+          promptEn: "Which sign means menu?",
+          options: [
+            { id: "menu", label: "მენიუ" },
+            { id: "beer", label: "ლუდი" },
+          ],
+          correctId: "menu",
+        },
+      },
+    ],
+    targets: [MENIU, t("khachapuri", "ხაჭაპური", "khachapuri", "khachapuri"), t("ludi", "ლუდი", "ludi", "beer")],
+    threeWay: {
+      promptEn: "Which of these three signs means menu?",
+      correctId: "meniu",
+      optionIds: ["meniu", "khachapuri", "ludi"],
+    },
+  },
+  {
+    id: "script_day17_light",
+    day: 17,
+    title: "Where recycle (light)",
+    framing: "Light remix — toilet and café doors.",
+    light: true,
+    whyScreens: [
+      {
+        id: "d17_toilet",
+        body: "Useful-sign recycle — tap ტუალეტი letter by letter again.",
+        calloutKa: "ტუალეტი",
+        calloutNote: "toilet",
+        breakdownKa: "ტუალეტი",
+        breakdownLatin: "tualeti",
+        recall: {
+          promptEn: "Which sign is toilet?",
+          options: [
+            { id: "toilet", label: "ტუალეტი" },
+            { id: "cafe", label: "კაფე" },
+          ],
+          correctId: "toilet",
+        },
+      },
+    ],
+    targets: [TUALETI, KAFE, SABAGIRO],
+    threeWay: {
+      promptEn: "Which of these three signs is toilet?",
+      correctId: "tualeti",
+      optionIds: ["tualeti", "kafe", "sabagiro"],
+    },
+  },
+  {
+    id: "script_day18_light",
+    day: 18,
+    title: "Pharmacy recycle (light)",
+    framing: "Final light remix — pharmacy door before the last checkpoint.",
+    light: true,
+    whyScreens: [
+      {
+        id: "d18_pharm",
+        body: "Last door recycle — tap აფთიაქი once more.",
+        calloutKa: "აფთიაქი",
+        calloutNote: "pharmacy",
+        breakdownKa: "აფთიაქი",
+        breakdownLatin: "aptiaki",
+        recall: {
+          promptEn: "Which sign is the pharmacy?",
+          options: [
+            { id: "pharm", label: "აფთიაქი" },
+            { id: "cafe", label: "კაფე" },
+          ],
+          correctId: "pharm",
+        },
+      },
+    ],
+    targets: [APTIAKI, KAFE],
+    distractors: [TUALETI],
+    threeWay: {
+      promptEn: "Which of these three signs means pharmacy?",
+      correctId: "aptiaki",
+      optionIds: ["aptiaki", "kafe", "tualeti"],
     },
   },
 ];

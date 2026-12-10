@@ -25,7 +25,7 @@ test("tutorDropsBy never frames taught words as untaught (chai on Day 2 B)", () 
 });
 
 test("Day 3 taught set keeps Day 1 drinks after script+lesson progress", () => {
-  const scene = sceneById("taxi_hotel_day3");
+  const scene = sceneById("taxi_only_day3");
   assert.ok(scene);
   const taught = taughtLatinForDay(3, scene);
   assert.ok(taught.includes("chai"));

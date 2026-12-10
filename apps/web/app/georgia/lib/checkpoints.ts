@@ -2,10 +2,10 @@ import { vocabById, vocabBeforeDay, vocabForDay, type GeorgiaVocabItem } from ".
 import { normalizeLatin } from "./answers";
 
 /**
- * Tourist checkpoint calendar days (C20).
- * Labels CP3 / CP7 / CP10 / CP14 ↔ calendar D3 / D8 / D12 / D14.
+ * Tourist checkpoint calendar days.
+ * Labels CP3 / CP7 / CP10 / CP14 ↔ calendar D3 / D8 / D12 / D18.
  */
-export const CHECKPOINT_DAYS = [3, 8, 12, 14] as const;
+export const CHECKPOINT_DAYS = [3, 8, 12, 18] as const;
 
 export type CheckpointDay = (typeof CHECKPOINT_DAYS)[number];
 
@@ -15,7 +15,7 @@ export function isCheckpointDay(day: number): day is CheckpointDay {
 
 /** Legacy label for a calendar checkpoint day. */
 export function checkpointLabel(day: number): string {
-  const map: Record<number, string> = { 3: "CP3", 8: "CP7", 12: "CP10", 14: "CP14" };
+  const map: Record<number, string> = { 3: "CP3", 8: "CP7", 12: "CP10", 18: "CP14" };
   return map[day] ?? `CP${day}`;
 }
 
@@ -56,7 +56,7 @@ function itemsFromIds(ids: string[], fallbackDay: number): CheckpointItem[] {
 }
 
 /**
- * ~6 production checks — ≥40% older-core; locked probes per addendum §7.
+ * ~6 production checks — ≥40% older-core; locked probes per restructure.
  */
 export function buildCheckpoint(day: number): CheckpointItem[] {
   // CP3 @ calendar D3
@@ -66,7 +66,7 @@ export function buildCheckpoint(day: number): CheckpointItem[] {
       3,
     );
   }
-  // CP7 @ calendar D8
+  // CP7 @ calendar D8 — pay taught on D5, reinforced here
   if (day === 8) {
     return itemsFromIds(
       [
@@ -98,11 +98,11 @@ export function buildCheckpoint(day: number): CheckpointItem[] {
       12,
     );
   }
-  // CP14 @ calendar D14 — pharmacy + dinner/bill + checkout/nakhvamdis mandatory
-  if (day === 14) {
+  // CP14 @ calendar D18 — pharmacy + dinner/bill + checkout/nakhvamdis mandatory
+  if (day === 18) {
     return itemsFromIds(
       ["aptiaki", "tsqali_med", "angarishi", "khachapuri", "check_out", "nakhvamdis", "ar_mesmis"],
-      14,
+      18,
     );
   }
 

@@ -93,7 +93,7 @@ export function buildGeorgiaPracticeDeck(
     ...prior.filter((item) => !mastered.has(item.id)),
     ...prior,
   ];
-  const srsCap = day >= 14 ? 8 : day >= 7 ? 5 : 3;
+  const srsCap = day >= 16 ? 8 : day >= 7 ? 5 : 3;
   let srsCount = 0;
   for (const item of due) {
     if (srsCount >= srsCap) break;
@@ -130,7 +130,7 @@ export function buildGeorgiaPracticeDeck(
     const priorScript = scriptTargetsThroughDay(day - 1);
     const scriptPool = [...todayScript, ...priorScript];
     let scriptCount = 0;
-    const scriptCap = day >= 14 ? 3 : 2;
+    const scriptCap = day >= 16 ? 3 : 2;
     for (const target of scriptPool) {
       if (scriptCount >= scriptCap) break;
       if (!take(`script:${target.latin}`)) continue;
@@ -149,7 +149,7 @@ export function buildGeorgiaPracticeDeck(
     }
   }
 
-  return cards.slice(0, day >= 14 ? 15 : 12);
+  return cards.slice(0, day >= 16 ? 15 : 12);
 }
 
 function asCard(item: GeorgiaVocabItem) {
