@@ -207,3 +207,8 @@ export function glossEnForLatin(latin: string): string | undefined {
 export function vocabBeforeDay(day: number): GeorgiaVocabItem[] {
   return GEORGIA_VOCAB_ITEMS.filter((item) => item.core && item.day < day && item.day >= 1);
 }
+
+/** Core vocab taught on or before this day (productive latin). */
+export function vocabThroughDay(day: number): GeorgiaVocabItem[] {
+  return GEORGIA_VOCAB_ITEMS.filter((item) => item.core && item.day >= 1 && item.day <= day);
+}

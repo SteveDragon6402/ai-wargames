@@ -2,12 +2,16 @@
 
 import { useMemo, useState } from "react";
 import type { GeorgiaLesson } from "../content/lessons";
-import { georgiaAnswerIsAlmost, georgiaAnswersMatch } from "../lib/answers";
+import {
+  evaluateFlashcardCheck,
+  type FlashcardCheckVerdict,
+} from "../lib/flashcard-check";
 import { hear } from "../lib/voice";
 
 /**
  * Short lesson: vocab on separate lines by usage, Listen on every item,
  * then brief “what would you say?” drills with soft hints (not full answers).
+ * Check path shares flashcard-check so one-letter-off never soft-locks.
  */
 export function LessonStage({
   lesson,
@@ -22,9 +26,11 @@ export function LessonStage({
   const [phase, setPhase] = useState<"words" | "drills">("words");
   const [drillIndex, setDrillIndex] = useState(0);
   const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<null | "yes" | "almost" | "retry" | "no">(null);
+  const [verdict, setVerdict] = useState<FlashcardCheckVerdict | null>(null);
+  const [feedback, setFeedback] = useState("");
   const [showSoftHint, setShowSoftHint] = useState(false);
   const [misses, setMisses] = useState(0);
+  const [blankMisses, setBlankMisses] = useState(0);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof lesson.examples>();
@@ -37,32 +43,29 @@ export function LessonStage({
   }, [lesson.examples]);
 
   const drill = lesson.drills[drillIndex];
-  /** Lock only after a correct answer or a second miss that reveals the line. */
+  /** Lock after correct or reveal (3rd wrong / 2nd blank) — same as flashcards. */
   const locked = verdict === "yes" || verdict === "no";
+  const softVerdict =
+    verdict === "almost" || verdict === "retry" || verdict === "retry2" || verdict === "blank";
 
   function checkDrill() {
-    if (!drill || !typed.trim() || locked) return;
-    const ok = georgiaAnswersMatch(typed, {
-      latin: drill.expectLatin,
-      ka: drill.expectKa,
-      acceptLatin: drill.acceptLatin,
+    if (!drill || locked) return;
+    const result = evaluateFlashcardCheck({
+      typed,
+      card: {
+        direction: "to",
+        latin: drill.expectLatin,
+        ka: drill.expectKa ?? "",
+        en: drill.meaningEn,
+        acceptLatin: drill.acceptLatin,
+      },
+      misses,
+      blankMisses,
     });
-    if (ok) {
-      setVerdict("yes");
-      return;
-    }
-    const next = misses + 1;
-    setMisses(next);
-    if (georgiaAnswerIsAlmost(typed, { latin: drill.expectLatin, acceptLatin: drill.acceptLatin })) {
-      setVerdict("almost");
-      return;
-    }
-    // First miss: restate meaning, keep the box open so they can retry.
-    if (next < 2) {
-      setVerdict("retry");
-      return;
-    }
-    setVerdict("no");
+    setMisses(result.misses);
+    setBlankMisses(result.blankMisses);
+    setVerdict(result.verdict);
+    setFeedback(result.feedback);
   }
 
   function nextDrill() {
@@ -73,8 +76,10 @@ export function LessonStage({
     setDrillIndex((n) => n + 1);
     setTyped("");
     setVerdict(null);
+    setFeedback("");
     setShowSoftHint(false);
     setMisses(0);
+    setBlankMisses(0);
   }
 
   if (phase === "words") {
@@ -170,7 +175,10 @@ export function LessonStage({
           aria-label="Type your line"
           onChange={(event) => {
             setTyped(event.target.value);
-            if (verdict === "almost" || verdict === "retry") setVerdict(null);
+            if (softVerdict) {
+              setVerdict(null);
+              setFeedback("");
+            }
           }}
         />
         <div className="flex flex-wrap gap-2">
@@ -197,10 +205,10 @@ export function LessonStage({
           {drill.expectKa ? <span> · {drill.expectKa}</span> : null}
         </p>
       ) : null}
-      {verdict === "almost" ? <p className="mt-4 text-[16px] text-amber-900">Almost — one letter is off. Try again.</p> : null}
-      {verdict === "retry" ? (
-        <p className="mt-4 text-[16px] text-amber-950">
-          {drill.meaningEn} Soft hint if you need it — try again without the full answer.
+      {softVerdict ? (
+        <p className="mt-4 text-[16px] text-amber-900">
+          {verdict === "retry" || verdict === "retry2" ? `${drill.meaningEn} ` : null}
+          {feedback}
         </p>
       ) : null}
       {verdict === "no" ? (

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses } from "@/lib/anthropic";
+import { sceneById } from "@/app/georgia/content/scenes";
+import { taughtLatinForDay } from "@/app/georgia/lib/spoken";
 
 export const maxDuration = 60;
 
@@ -50,15 +52,22 @@ export async function POST(req: NextRequest) {
     .slice(-8)
     .map((turn) => `${turn.who === "you" ? "Guest" : "Coach"}: ${String(turn.text).slice(0, 500)}`);
 
+  const sceneKey = typeof body?.scene === "string" ? body.scene : "cabin";
+  const scene = sceneById(sceneKey);
+  const taught = taughtLatinForDay(scene?.day ?? 1, scene);
+  const taughtNote = taught.length
+    ? `Already taught (NEVER say these were not taught / not in the script): ${taught.slice(0, 64).join(", ")}.`
+    : "";
+
   const response = await createMessage(client, {
     max_tokens: 700,
-    system: `You are the student's quiet Georgian travel coach after a tourist scene in Georgia. The scene is the context. The guest quoted something they said and asked a question. Answer that question warmly and clearly in English. Give short usable latin Georgian (and Mkhedruli when helpful). Do not start a new topic. Do not invent grammar lectures.`,
+    system: `You are the student's quiet Georgian travel coach after a tourist scene in Georgia. The scene is the context. The guest quoted something they said and asked a question. Answer that question warmly and clearly in English. Give short usable latin Georgian (and Mkhedruli when helpful). Do not start a new topic. Do not invent grammar lectures. ${taughtNote}`,
     tools: [TOOL],
     tool_choice: { type: "tool", name: "coach" },
     messages: [
       {
         role: "user",
-        content: `Scene (${typeof body?.scene === "string" ? body.scene : "cabin"}):\n${lines.join("\n") || "(nothing was said)"}\n\nQuoted:\n${quotes.map((quote) => `“${quote}”`).join("\n") || "(nothing quoted)"}\n\n${history.join("\n")}\nGuest: ${question}`,
+        content: `Scene (${sceneKey}):\n${lines.join("\n") || "(nothing was said)"}\n\nQuoted:\n${quotes.map((quote) => `“${quote}”`).join("\n") || "(nothing quoted)"}\n\n${history.join("\n")}\nGuest: ${question}`,
       },
     ],
   });

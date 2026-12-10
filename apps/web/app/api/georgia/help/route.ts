@@ -4,6 +4,7 @@ import { anthropicClient, createMessage, toolUses } from "@/lib/anthropic";
 import { sceneById } from "@/app/georgia/content/scenes";
 import { offlineHelp } from "@/app/georgia/lib/offline-help";
 import { scrubLatinFromProse } from "@/app/georgia/lib/npc-line";
+import { taughtLatinForDay } from "@/app/georgia/lib/spoken";
 
 export const maxDuration = 60;
 
@@ -54,9 +55,20 @@ export async function POST(req: NextRequest) {
   } | null;
 
   const scene = typeof body?.sceneId === "string" ? sceneById(body.sceneId) : undefined;
-  const fallbackAllowed = Array.isArray(body?.allowedLatin)
-    ? body!.allowedLatin!.filter((s): s is string => typeof s === "string").slice(0, 20)
-    : scene?.allowedLatin ?? [];
+  const taught = taughtLatinForDay(scene?.day ?? 1, scene);
+  const clientAllowed = Array.isArray(body?.allowedLatin)
+    ? body!.allowedLatin!.filter((s): s is string => typeof s === "string")
+    : [];
+  const mergedAllowed: string[] = [];
+  const seenAllowed = new Set<string>();
+  for (const form of [...clientAllowed, ...taught, ...(scene?.allowedLatin ?? [])]) {
+    const key = form.trim().toLowerCase();
+    if (!key || seenAllowed.has(key)) continue;
+    seenAllowed.add(key);
+    mergedAllowed.push(form.trim());
+    if (mergedAllowed.length >= 64) break;
+  }
+  const fallbackAllowed = mergedAllowed.slice(0, 24);
 
   const helpCount = typeof body?.helpCount === "number" && body.helpCount > 0 ? Math.min(6, body.helpCount) : 1;
   const client = anthropicClient();
@@ -68,7 +80,7 @@ export async function POST(req: NextRequest) {
     .slice(-16)
     .map((t) => `${t.who === "you" ? "Guest" : "NPC"}: ${String(t.text).slice(0, 300)}`)
     .join("\n");
-  const allowed = Array.isArray(body?.allowedLatin) ? body!.allowedLatin!.slice(0, 20).join(", ") : scene?.allowedLatin.join(", ") ?? "";
+  const allowed = mergedAllowed.join(", ");
   const missing = Array.isArray(body?.goalsMissing) ? body!.goalsMissing!.slice(0, 8).join("; ") : "";
   const note = typeof body?.playerMessage === "string" ? body.playerMessage.trim().slice(0, 400) : "";
 
@@ -83,7 +95,7 @@ export async function POST(req: NextRequest) {
     max_tokens: 600,
     system: `You are a quiet tourist coach for Georgian (latin typing). ${softRule}
 Wrong attempts: restate what they were trying to mean in English, then nudge.
-Stay inside today's words when possible: ${allowed || "survival greetings/food/hotel"}.
+Prefer words they have already been taught (lesson, prior days, script labels → latin, scene cues). NEVER say a listed word was not taught or not in the script: ${allowed || "survival greetings/food/hotel"}.
 Missing goals (private): ${missing || "none listed"}.
 Inject a short npcPromptInjection so the NPC helps without spoiling.`,
     tools: [TOOL],

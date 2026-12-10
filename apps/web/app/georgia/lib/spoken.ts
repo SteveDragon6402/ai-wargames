@@ -1,5 +1,6 @@
 import { sceneById, type GeorgiaScene } from "../content/scenes";
-import { GEORGIA_VOCAB_ITEMS, vocabForDay } from "../content/vocab";
+import { scriptTargetsThroughDay } from "../content/script-lessons";
+import { GEORGIA_VOCAB_ITEMS, vocabForDay, vocabThroughDay } from "../content/vocab";
 
 const GLUE = ["tu sheidzleba", "ki", "ara", "madloba", "erti", "ori"];
 
@@ -10,9 +11,47 @@ function rotate<T>(items: T[], start: number, count: number): T[] {
   return out;
 }
 
+function uniqueLatin(forms: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of forms) {
+    const latin = raw.trim();
+    if (!latin) continue;
+    const key = latin.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(latin);
+  }
+  return out;
+}
+
 export interface SpokenPush {
   latin: string;
   en: string;
+}
+
+/**
+ * Words the learner has already been taught by this day:
+ * prior+today core vocab, same-day/prior script recognition targets (Mkhedruli → productive latin),
+ * plus the active scene allowlist and goal cues.
+ * Used so Soft Help / tutor / NPC never deny a word that already appeared in lesson or script.
+ */
+export function taughtLatinForDay(
+  day: number,
+  scene?: Pick<GeorgiaScene, "allowedLatin" | "goals"> | null,
+): string[] {
+  const forms: string[] = [];
+  for (const item of vocabThroughDay(day)) {
+    forms.push(item.latin);
+  }
+  for (const target of scriptTargetsThroughDay(day)) {
+    forms.push(target.latin);
+  }
+  for (const latin of scene?.allowedLatin ?? []) forms.push(latin);
+  for (const goal of scene?.goals ?? []) {
+    for (const cue of goal.cueLatin ?? []) forms.push(cue);
+  }
+  return uniqueLatin(forms);
 }
 
 /**
@@ -75,6 +114,7 @@ export function tutorDropsBy(
 ): string {
   const scene = opts?.sceneId ? sceneById(opts.sceneId) : undefined;
   const spoken = spokenForDay(day, scene, opts?.goalsDone ?? []).map((item) => item.latin);
+  const taught = taughtLatinForDay(day, scene);
   const unmet =
     scene?.goals
       .filter((g) => !(opts?.goalsDone ?? []).includes(g.id))
@@ -82,5 +122,8 @@ export function tutorDropsBy(
       .slice(0, 4) ?? [];
   const stumble = extra[0]?.latin ? ` They had a hard time with « ${extra[0].latin} ».` : "";
   const aims = unmet.length ? ` Aims still open: ${unmet.join("; ")}.` : "";
-  return `Language tutor, stopping in for a second: "Hey. This person is trying to learn tourist Georgian. We're around ${spoken.join(", ")}.${aims}${stumble} If it comes up naturally, feel free to include it. No pressure."\n\nThe tutor leaves.`;
+  const taughtNote = taught.length
+    ? ` They already know these from lessons, prior days, and script labels (NEVER say any of these were not taught / not in the script): ${taught.slice(0, 64).join(", ")}.`
+    : "";
+  return `Language tutor, stopping in for a second: "Hey. This person is trying to learn tourist Georgian. We're gently pushing toward ${spoken.join(", ")}.${taughtNote}${aims}${stumble} If it comes up naturally, feel free to include it. No pressure."\n\nThe tutor leaves.`;
 }

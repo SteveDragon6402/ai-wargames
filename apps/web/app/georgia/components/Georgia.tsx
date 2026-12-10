@@ -16,6 +16,7 @@ import {
 } from "../lib/after-review";
 import { isCheckpointDay } from "../lib/checkpoints";
 import { GEORGIA_MAX_DAY } from "../lib/save";
+import { taughtLatinForDay } from "../lib/spoken";
 import type { GeorgiaTalkTurn } from "../lib/voice";
 import { requiredGoals } from "../lib/goals";
 import { Checkpoint } from "./Checkpoint";
@@ -56,7 +57,6 @@ export function Georgia() {
   const reading = readingById(plan.readingId);
   const dayScenes = useMemo(() => scenesForDay(day), [day]);
   const dayVocab = useMemo(() => vocabForDay(day), [day]);
-  const dayVocabLatin = useMemo(() => dayVocab.map((v) => v.latin), [dayVocab]);
   const recall = isRecallDay(day);
 
   const [phase, setPhase] = useState<Phase>("hub");
@@ -70,6 +70,7 @@ export function Georgia() {
   const [phrasebookOpen, setPhrasebookOpen] = useState(false);
 
   const scene = dayScenes[Math.min(sceneIndex, dayScenes.length - 1)] ?? dayScenes[0]!;
+  const knownLatin = useMemo(() => taughtLatinForDay(day, scene), [day, scene]);
   const dualDay = dayScenes.length > 1;
 
   function addFromSelection(latin: string, en: string, ka?: string) {
@@ -394,7 +395,7 @@ export function Georgia() {
             day={day}
             placeVisits={stay.save.visits[scene.place] ?? 0}
             listeningMode={stay.save.listeningMode ?? "auto"}
-            knownLatin={[...dayVocabLatin, ...scene.allowedLatin]}
+            knownLatin={knownLatin}
             onDone={(result) => {
               const scopedGoals = result.goalsDone.map((id) => `${scene.id}:${id}`);
               // Misses accumulate across A+B; review lines are per-scene only (T2/T3).

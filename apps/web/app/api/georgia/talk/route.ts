@@ -15,7 +15,7 @@ import {
   stripEnglishFromSpeech,
   stripEnglishSpoilers,
 } from "@/app/georgia/lib/npc-line";
-import { tutorDropsBy } from "@/app/georgia/lib/spoken";
+import { taughtLatinForDay, tutorDropsBy } from "@/app/georgia/lib/spoken";
 
 export const maxDuration = 60;
 
@@ -201,7 +201,9 @@ export async function POST(req: NextRequest) {
   const said = typeof body?.said === "string" ? body.said.trim().slice(0, 500) : "";
   const opening = Boolean(body?.opening) && !said;
   const difficulty = body?.difficulty === "gentle" || body?.difficulty === "stretch" ? body.difficulty : "steady";
-  const knownLatin = Array.isArray(body?.knownLatin) ? body.knownLatin.filter((x) => typeof x === "string").slice(0, 40) : [];
+  const knownLatin = Array.isArray(body?.knownLatin)
+    ? body.knownLatin.filter((x): x is string => typeof x === "string").slice(0, 80)
+    : [];
   const goalsDone = new Set(
     (Array.isArray(body?.goalsDone) ? body.goalsDone : []).filter((x): x is string => typeof x === "string"),
   );
@@ -213,7 +215,18 @@ export async function POST(req: NextRequest) {
   const pointedMenu = pointedId && boardMenu ? menuItemById(boardMenu, pointedId) : undefined;
   const gestureDesc = isGesture(body?.gesture) ? GESTURES[body.gesture] : "";
 
-  const allowed = scene?.allowedLatin ?? knownLatin;
+  /** Scene preference list + everything already taught (prior days / script → latin). */
+  const taught = taughtLatinForDay(day, scene);
+  const allowedSeen = new Set<string>();
+  const allowed: string[] = [];
+  for (const form of [...(scene?.allowedLatin ?? []), ...knownLatin, ...taught]) {
+    const key = form.trim().toLowerCase();
+    if (!key || allowedSeen.has(key)) continue;
+    allowedSeen.add(key);
+    allowed.push(form.trim());
+    if (allowed.length >= 96) break;
+  }
+  const scenePrefer = (scene?.allowedLatin ?? []).slice(0, 40).join(", ");
   const goals = scene?.goals ?? [];
   const missingGoals = goals.filter((g) => !goalsDone.has(g.id)).map((g) => `${g.id} (${g.note})`);
 
@@ -231,7 +244,13 @@ export async function POST(req: NextRequest) {
 
   const director: string[] = [];
   if (helpDirective) director.push(`[HIGH-PRIORITY DIRECTOR OVERRIDE]: ${helpDirective}`);
-  if (knownLatin.length) director.push(`Latin they have seen: ${knownLatin.join("; ")}`);
+  if (taught.length) {
+    director.push(
+      `Already taught (NEVER claim these were not taught / not in the script): ${taught.slice(0, 64).join("; ")}`,
+    );
+  } else if (knownLatin.length) {
+    director.push(`Latin they have seen: ${knownLatin.join("; ")}`);
+  }
   if (goals.length) {
     director.push(
       `Private goals (mark with goal_done when earned):\n${goals.map((g) => `- ${g.id}: ${g.note}`).join("\n")}`,
@@ -276,7 +295,8 @@ ${scene?.context ?? context}
 
 ${pointingNote}
 
-Allowed tourist latin (prefer staying near these): ${allowed.join(", ") || "(survival basics)"}.
+Prefer scene focus latin when offering choices: ${scenePrefer || "(survival basics)"}.
+Already-taught tourist latin (accept if the guest uses them — NEVER say these were not taught): ${allowed.join(", ") || "(survival basics)"}.
 
 ${speakRules}
 A bracketed line from the guest is their gesture: a nod, a head shake, a shrug, a wave, or fingers held up. It needs no Georgian. Answer the gesture even when they say nothing.
