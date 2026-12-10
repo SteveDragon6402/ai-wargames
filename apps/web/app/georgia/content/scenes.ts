@@ -925,7 +925,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "gudauri_day9",
-    day: 9,
+    day: 10,
     place: "taxi",
     title: "Toward Gudauri",
     framing: "Tell the driver Gudauri. Soft cold/snow/good if it comes up.",
@@ -978,7 +978,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "past_taxi_day9",
-    day: 9,
+    day: 10,
     place: "taxi",
     title: "Past taxi",
     framing: "Past-only stop/price — not Gudauri echo. Listen first.",
@@ -1021,7 +1021,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "remix_transit_day10",
-    day: 10,
+    day: 11,
     place: "taxi",
     title: "Transit remix",
     framing: "Pure remix — taxi / Gudauri past. Listen first.",
@@ -1065,7 +1065,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "remix_pay_day10",
-    day: 10,
+    day: 11,
     place: "shop",
     title: "Pay remix",
     framing: "Pure remix — pay/bill past. Listen first.",
@@ -1109,7 +1109,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "where_day11",
-    day: 11,
+    day: 12,
     place: "village",
     title: "Where is the toilet?",
     framing: "Ask where — toilet peak today. Soft past drink OK.",
@@ -1164,7 +1164,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "past_cafe_day11",
-    day: 11,
+    day: 12,
     place: "cafe",
     title: "Past café / pay",
     framing: "Past-only café/pay — not where echo. Listen first.",
@@ -1207,7 +1207,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "rental_lift_day12",
-    day: 12,
+    day: 13,
     place: "rental",
     title: "Rental + lift",
     framing: "Two sets and size, then pass / open on the board.",
@@ -1271,7 +1271,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "past_where_day12",
-    day: 12,
+    day: 13,
     place: "village",
     title: "Past where",
     framing: "Past-only where/toilet — not rental echo. Listen first.",
@@ -1317,7 +1317,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "remix_mountain_day13",
-    day: 13,
+    day: 14,
     place: "slopes",
     title: "Mountain remix",
     framing: "Consolidation — rental/lift/where past before pharmacy/dinner heavies. Listen first.",
@@ -1365,7 +1365,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "remix_hotel_pay_day13",
-    day: 13,
+    day: 14,
     place: "hotel",
     title: "Hotel + pay remix",
     framing: "Consolidation — hotel + pay/bill past. Listen first.",
@@ -1411,10 +1411,10 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "dinner_exit_day14",
-    day: 14,
+    day: 9,
     place: "restaurant",
     title: "Dinner + checkout",
-    framing: "First dinner + checkout teach — order, bill, then short checkout / goodbye.",
+    framing: "First dinner + checkout teach (before mountain arc) — order, bill, then short checkout / goodbye.",
     role: "waiter",
     npcName: "Waiter",
     character: "waiter",
@@ -1422,7 +1422,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
     objectIds: ["khachapuri", "khinkali", "ludi", "ghvino"],
     presetId: "a_dinner_exit",
     context:
-      "SCENE: village dinner FIRST TEACH then short exit close. Order khachapuri/khinkali, soft without-meat, bill (angarishi). After bill, short hotel desk close: gatsereba / nakhvamdis / madloba (2 clusters: dinner+bill and exit). latin Georgian only. Later days reinforce — this is the first productive dinner+exit teach.",
+      "SCENE: village dinner FIRST TEACH (mid-arc, before Gudauri) then short exit close. Order khachapuri/khinkali, soft without-meat, bill (angarishi). After bill, short hotel desk close: gatsereba / nakhvamdis / madloba (2 clusters: dinner+bill and exit). latin Georgian only. Late days reinforce only — this is the first productive dinner+exit teach.",
     allowedLatin: [
       "gamarjoba",
       "madloba",
@@ -1476,7 +1476,7 @@ export const GEORGIA_SCENES: GeorgiaScene[] = [
   },
   {
     id: "farewell_taxi_day14",
-    day: 14,
+    day: 9,
     place: "taxi",
     title: "Taxi farewell",
     framing: "Past-only taxi farewell — not dinner echo. Listen first.",

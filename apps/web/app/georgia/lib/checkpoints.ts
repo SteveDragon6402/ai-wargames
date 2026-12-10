@@ -3,9 +3,9 @@ import { normalizeLatin } from "./answers";
 
 /**
  * Tourist checkpoint calendar days.
- * Labels CP3 / CP7 / CP10 / CP14 ↔ calendar D3 / D8 / D12 / D18.
+ * Labels CP3 / CP7 / CP10 / CP14 ↔ calendar D3 / D8 / D13 / D18.
  */
-export const CHECKPOINT_DAYS = [3, 8, 12, 18] as const;
+export const CHECKPOINT_DAYS = [3, 8, 13, 18] as const;
 
 export type CheckpointDay = (typeof CHECKPOINT_DAYS)[number];
 
@@ -15,7 +15,7 @@ export function isCheckpointDay(day: number): day is CheckpointDay {
 
 /** Legacy label for a calendar checkpoint day. */
 export function checkpointLabel(day: number): string {
-  const map: Record<number, string> = { 3: "CP3", 8: "CP7", 12: "CP10", 18: "CP14" };
+  const map: Record<number, string> = { 3: "CP3", 8: "CP7", 13: "CP10", 18: "CP14" };
   return map[day] ?? `CP${day}`;
 }
 
@@ -82,8 +82,8 @@ export function buildCheckpoint(day: number): CheckpointItem[] {
       8,
     );
   }
-  // CP10 @ calendar D12 — repair mandatory
-  if (day === 12) {
+  // CP10 @ calendar D13 (rental) — repair mandatory
+  if (day === 13) {
     return itemsFromIds(
       [
         "angarishi",
@@ -95,7 +95,7 @@ export function buildCheckpoint(day: number): CheckpointItem[] {
         "ori_komplekti",
         "sabagiro",
       ],
-      12,
+      13,
     );
   }
   // CP14 @ calendar D18 — pharmacy + dinner/bill + checkout/nakhvamdis mandatory

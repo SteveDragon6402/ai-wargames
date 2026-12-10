@@ -100,11 +100,21 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
         "Open warm-up →",
       ),
       closeNote: "Pay reinforced in a new context.",
-      nextDayHint: "Tomorrow: taxi toward Gudauri.",
+      nextDayHint: "Tomorrow: first dinner + checkout teach.",
     },
     9: {
       open: t(
-        "Day 9 · Mountains · Combined",
+        "Day 9 · Dinner · Combined",
+        "Dinner + checkout",
+        "First teach of dinner dishes and checkout/goodbye — before the mountain arc. Scene B past taxi.",
+        "Open the lesson →",
+      ),
+      closeNote: "Dinner and checkout taught.",
+      nextDayHint: "Tomorrow: taxi toward Gudauri.",
+    },
+    10: {
+      open: t(
+        "Day 10 · Mountains · Combined",
         "Gudauri, please",
         "Destination, how long, soft weather. Scene B past taxi stop/price only.",
         "Open the lesson →",
@@ -112,9 +122,9 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
       closeNote: "Mountain taxi phrases saved.",
       nextDayHint: "Tomorrow: transit + pay remix.",
     },
-    10: {
+    11: {
       open: t(
-        "Day 10 · Remix · Reinforce",
+        "Day 11 · Remix · Reinforce",
         "Transit + pay",
         "Pure remix of taxi/Gudauri and pay/bill. Listen first.",
         "Open warm-up →",
@@ -122,9 +132,9 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
       closeNote: "Transit and pay reinforced.",
       nextDayHint: "Tomorrow: where is the toilet?",
     },
-    11: {
+    12: {
       open: t(
-        "Day 11 · Paths · Combined",
+        "Day 12 · Paths · Combined",
         "Where is the toilet?",
         "Useful-sign peak: toilet and where. Soft past drink OK; Scene B past café/pay.",
         "Open the lesson →",
@@ -132,9 +142,9 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
       closeNote: "Direction words will save foggy mornings.",
       nextDayHint: "Tomorrow: rental + lift — checkpoint.",
     },
-    12: {
+    13: {
       open: t(
-        "Day 12 · Snow · Combined",
+        "Day 13 · Snow · Combined",
         "Two sets + open?",
         "Rental kits and size, then pass/open. Scene B past where. Checkpoint today.",
         "Open the lesson →",
@@ -142,24 +152,14 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
       closeNote: "Rental and lift basics covered.",
       nextDayHint: "Tomorrow: mountain / pay / hotel consolidation.",
     },
-    13: {
+    14: {
       open: t(
-        "Day 13 · Remix · Reinforce",
+        "Day 14 · Remix · Reinforce",
         "Mountain, pay, hotel",
-        "New consolidation day before pharmacy and dinner heavies. Listen first.",
+        "Post-rental consolidation — dinner was already taught. Listen first.",
         "Open warm-up →",
       ),
       closeNote: "Mountain and pay/hotel remix saved.",
-      nextDayHint: "Tomorrow: first dinner + checkout teach.",
-    },
-    14: {
-      open: t(
-        "Day 14 · Dinner · Combined",
-        "Dinner + checkout",
-        "First teach of dinner dishes and checkout/goodbye. Scene B past taxi. Later days reinforce.",
-        "Open the lesson →",
-      ),
-      closeNote: "Dinner and checkout taught.",
       nextDayHint: "Tomorrow: pharmacy present teach.",
     },
     15: {
@@ -170,13 +170,13 @@ export function getGeorgiaDayFlow(day: number): GeorgiaDayFlow {
         "Open the lesson →",
       ),
       closeNote: "Humble pharmacy phrases saved.",
-      nextDayHint: "Tomorrow: reinforce-only dinner / hotel / pay.",
+      nextDayHint: "Tomorrow: reinforce-only dinner / checkout.",
     },
     16: {
       open: t(
         "Day 16 · Remix · Reinforce",
         "Dinner + checkout again",
-        "Reinforce-only: dinner/bill and checkout/hotel. Listen first.",
+        "Reinforce-only: dinner/bill and checkout first taught on day 9. Listen first.",
         "Open warm-up →",
       ),
       closeNote: "Dinner and exit reinforced.",
