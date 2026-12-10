@@ -1,7 +1,8 @@
 /**
  * Mid-day Mkhedruli sign/script recognition lessons (Day 2+).
- * Whole-word recognition only — chat stays latin.
+ * Letter phonetics + whole-word recognition — chat stays latin.
  * C14/C15: Ka→EN matching, why screens + micro-recall, 3-way picks, useful-sign ladder.
+ * Phonetics: clickable letters + phoneme breakdowns on why/reveal (not alphabet course).
  */
 
 export interface ScriptSignTarget {
@@ -23,6 +24,13 @@ export interface ScriptWhyScreen {
   body: string;
   calloutKa?: string;
   calloutNote?: string;
+  /**
+   * Hero word for letter tiles / phoneme drill (defaults to calloutKa).
+   * Prefer one short tourist word from today's targets.
+   */
+  breakdownKa?: string;
+  /** Latin of breakdownKa — shown after micro-recall when set. */
+  breakdownLatin?: string;
   recall: ScriptWhyRecall;
 }
 
@@ -70,13 +78,15 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     id: "script_day2_drinks",
     day: 2,
     title: "Drink labels",
-    framing: "Match the Mkhedruli labels you’d see on a meal cart.",
+    framing: "Match the Mkhedruli labels you’d see on a meal cart — letter by letter.",
     whyScreens: [
       {
         id: "d2_one_sound",
-        body: "Mkhedruli is roughly one letter, one sound — and there are no capital letters.",
-        calloutKa: "ა · ი · უ",
-        calloutNote: "Vowel shapes you’ll keep seeing.",
+        body: "One letter, one sound — no capitals. Tap ა ი უ to hear the vowels you’ll keep seeing.",
+        calloutKa: "აიუ",
+        calloutNote: "a · i · u — vowel shapes on every drink label.",
+        breakdownKa: "აიუ",
+        breakdownLatin: "a i u",
         recall: {
           promptEn: "Does Georgian script use capital letters?",
           options: [
@@ -88,9 +98,11 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
       },
       {
         id: "d2_familiar",
-        body: "Drink words on the cart look like the latin you already say — spot ყავა for qava.",
+        body: "Spell ყავა out loud: q/k · a · v · a — same sounds as the latin qava you already say.",
         calloutKa: "ყავა",
-        calloutNote: "coffee",
+        calloutNote: "coffee — tap each letter",
+        breakdownKa: "ყავა",
+        breakdownLatin: "qava",
         recall: {
           promptEn: "Which label is coffee?",
           options: [
@@ -121,9 +133,11 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     whyScreens: [
       {
         id: "d3_sound_match",
-        body: "Airport door words match the sounds you already say in latin — გასასვლელი ≈ gasasvleli.",
+        body: "Exit is long but phonetic — tap through გასასვლელი and match each latin chunk of gasasvleli.",
         calloutKa: "გასასვლელი",
-        calloutNote: "exit",
+        calloutNote: "exit — g · a · s · a · s · v · l · e · l · i",
+        breakdownKa: "გასასვლელი",
+        breakdownLatin: "gasasvleli",
         recall: {
           promptEn: "Which sign is exit?",
           options: [
@@ -154,11 +168,13 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     whyScreens: [
       {
         id: "d4_ending",
-        body: "Many door and noun words end with soft ი — watch it on სასტუმრო.",
+        body: "Spell სასტუმრო letter by letter — s · a · s · t' · u · m · r · o — same habit as drink labels.",
         calloutKa: "სასტუმრო",
         calloutNote: "hotel",
+        breakdownKa: "სასტუმრო",
+        breakdownLatin: "sastumro",
         recall: {
-          promptEn: "Which word ends with ი?",
+          promptEn: "Which sign is hotel?",
           options: [
             { id: "hotel", label: "სასტუმრო" },
             { id: "open", label: "ღიაა" },
@@ -183,6 +199,24 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     day: 5,
     title: "Café signs",
     framing: "Café and menu — recycle a drink noun. One unfamiliar door word may appear as a distractor.",
+    whyScreens: [
+      {
+        id: "d5_kafe",
+        body: "კაფე is almost latin already — k · a · p · e. Tap each letter, then spot it on the board.",
+        calloutKa: "კაფე",
+        calloutNote: "café",
+        breakdownKa: "კაფე",
+        breakdownLatin: "kafe",
+        recall: {
+          promptEn: "Which sign is café?",
+          options: [
+            { id: "cafe", label: "კაფე" },
+            { id: "menu", label: "მენიუ" },
+          ],
+          correctId: "cafe",
+        },
+      },
+    ],
     targets: [KAFE, MENIU, QAVA],
     // C15: toilet foreshadow as distractor only — not a Day 5 teach target.
     distractors: [TUALETI],
@@ -201,7 +235,11 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     whyScreens: [
       {
         id: "d6_recycle",
-        body: "Same door shapes as earlier — hotel and café. One tip, then a quick pick.",
+        body: "Same door letters as earlier — tap through სასტუმრო again before the quick pick.",
+        calloutKa: "სასტუმრო",
+        calloutNote: "hotel — recycle the letter sounds",
+        breakdownKa: "სასტუმრო",
+        breakdownLatin: "sastumro",
         recall: {
           promptEn: "Which sign is hotel?",
           options: [
@@ -226,6 +264,24 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     title: "Door recycle (light)",
     framing: "Light remix — café and hotel doors on a reinforce day.",
     light: true,
+    whyScreens: [
+      {
+        id: "d7_ghia",
+        body: "Short door status: ღიაა = gh · i · a · a. Tap ღ (gh) — you’ll reuse it on open/closed tomorrow.",
+        calloutKa: "ღიაა",
+        calloutNote: "open",
+        breakdownKa: "ღიაა",
+        breakdownLatin: "ghiaa",
+        recall: {
+          promptEn: "Which sign means open?",
+          options: [
+            { id: "open", label: "ღიაა" },
+            { id: "cafe", label: "კაფე" },
+          ],
+          correctId: "open",
+        },
+      },
+    ],
     targets: [
       t("sastumro", "სასტუმრო", "sastumro", "hotel"),
       KAFE,
@@ -244,10 +300,12 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     framing: "Shop door signs — open and closed.",
     whyScreens: [
       {
-        id: "d7_status",
-        body: "Door status words are short and useful — ღიაა for open.",
+        id: "d8_status",
+        body: "Door status is short — spell ღიაა letter by letter (gh · i · a · a), then contrast closed.",
         calloutKa: "ღიაა",
         calloutNote: "open",
+        breakdownKa: "ღიაა",
+        breakdownLatin: "ghiaa",
         recall: {
           promptEn: "Which sign means open?",
           options: [
@@ -274,6 +332,24 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     day: 9,
     title: "Transfer voucher",
     framing: "Gudauri on the voucher; recycle hotel.",
+    whyScreens: [
+      {
+        id: "d9_gudauri",
+        body: "Place names are phonetic too — გუდაური = g · u · d · a · u · r · i. Tap through it on the voucher.",
+        calloutKa: "გუდაური",
+        calloutNote: "Gudauri",
+        breakdownKa: "გუდაური",
+        breakdownLatin: "gudauri",
+        recall: {
+          promptEn: "Which sign is Gudauri?",
+          options: [
+            { id: "gudauri", label: "გუდაური" },
+            { id: "hotel", label: "სასტუმრო" },
+          ],
+          correctId: "gudauri",
+        },
+      },
+    ],
     targets: [
       t("gudauri", "გუდაური", "gudauri", "Gudauri"),
       t("sastumro", "სასტუმრო", "sastumro", "hotel"),
@@ -294,9 +370,11 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     whyScreens: [
       {
         id: "d11_toilet",
-        body: "Toilet on the door often looks familiar — ტუალეტი. Useful-sign peak today.",
+        body: "Useful-sign peak: spell ტუალეტი (t' · u · a · l · e · t' · i) — cognate-ish with toilet.",
         calloutKa: "ტუალეტი",
         calloutNote: "toilet",
+        breakdownKa: "ტუალეტი",
+        breakdownLatin: "tualeti",
         recall: {
           promptEn: "Which sign is toilet?",
           options: [
@@ -320,6 +398,24 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     title: "Transit recycle (light)",
     framing: "Light remix — Gudauri and hotel on a reinforce day.",
     light: true,
+    whyScreens: [
+      {
+        id: "d10_gudauri",
+        body: "Quick letter recycle — tap გუდაური again before the 3-way pick.",
+        calloutKa: "გუდაური",
+        calloutNote: "Gudauri",
+        breakdownKa: "გუდაური",
+        breakdownLatin: "gudauri",
+        recall: {
+          promptEn: "Which sign is Gudauri?",
+          options: [
+            { id: "gudauri", label: "გუდაური" },
+            { id: "cafe", label: "კაფე" },
+          ],
+          correctId: "gudauri",
+        },
+      },
+    ],
     targets: [
       t("gudauri", "გუდაური", "gudauri", "Gudauri"),
       t("sastumro", "სასტუმრო", "sastumro", "hotel"),
@@ -339,9 +435,11 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     whyScreens: [
       {
         id: "d12_lift",
-        body: "On the mountain, საბაგირო is the lift — recycle open/closed beside it.",
+        body: "Mountain board: საბაგირო = s · a · b · a · g · i · r · o. Tap through the lift word before open/closed.",
         calloutKa: "საბაგირო",
         calloutNote: "lift / cable car",
+        breakdownKa: "საბაგირო",
+        breakdownLatin: "sabagiro",
         recall: {
           promptEn: "Which sign is the lift?",
           options: [
@@ -373,9 +471,11 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     whyScreens: [
       {
         id: "d13_pharm",
-        body: "აფთიაქი is the pharmacy door — short and worth spotting before you ask.",
+        body: "აფთიაქი looks dense — spell a · p · t · i · a · k · i before you ask for the door.",
         calloutKa: "აფთიაქი",
         calloutNote: "pharmacy",
+        breakdownKa: "აფთიაქი",
+        breakdownLatin: "aptiaki",
         recall: {
           promptEn: "Which sign is the pharmacy?",
           options: [
@@ -399,6 +499,24 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     day: 14,
     title: "Restaurant menu",
     framing: "Menu header and local dishes / drinks.",
+    whyScreens: [
+      {
+        id: "d14_meniu",
+        body: "Menu header is short — მენიუ = m · e · n · i · u. Tap it, then match dishes by the same letter habit.",
+        calloutKa: "მენიუ",
+        calloutNote: "menu",
+        breakdownKa: "მენიუ",
+        breakdownLatin: "meniu",
+        recall: {
+          promptEn: "Which sign means menu?",
+          options: [
+            { id: "menu", label: "მენიუ" },
+            { id: "beer", label: "ლუდი" },
+          ],
+          correctId: "menu",
+        },
+      },
+    ],
     targets: [
       MENIU,
       t("khachapuri", "ხაჭაპური", "khachapuri", "khachapuri"),
