@@ -3,12 +3,16 @@
  */
 
 import { normalizeLatin } from "./answers";
+import type { GeorgiaAfterReview } from "./after-review";
 
 export const GEORGIA_SAVE_KEY = "georgia:v1";
 
 export const GEORGIA_MAX_DAY = 18;
 
 export const GEORGIA_PHRASE_CAP = 200;
+
+/** Cap mid-day conversation history so cloud saves stay small. */
+export const GEORGIA_HISTORY_CAP = 80;
 
 export type GeorgiaPlaceId =
   | "airport"
@@ -37,6 +41,66 @@ export interface GeorgiaGap {
 
 export type GeorgiaListeningMode = "auto" | "on" | "off";
 
+/** Day-flow screens that can be resumed (hub is "no mid-day progress"). */
+export type GeorgiaResumePhase =
+  | "tutorial"
+  | "open"
+  | "vocab"
+  | "lesson"
+  | "roleplay"
+  | "script"
+  | "bridge"
+  | "review"
+  | "flashcards"
+  | "reading"
+  | "checkpoint"
+  | "close";
+
+export interface GeorgiaSavedTurn {
+  who: "you" | "them";
+  text: string;
+  pointed?: string;
+  gesture?: string;
+}
+
+export interface GeorgiaSavedMiss {
+  id: string;
+  ka: string;
+  latin: string;
+  en: string;
+  note: string;
+}
+
+export interface GeorgiaSavedReviewLine {
+  role: "you" | "them";
+  text: string;
+  pointed?: string;
+}
+
+/**
+ * Mid-day resume snapshot — which day/step plus conversation so far.
+ * Cleared when the learner returns to hub or finishes the day.
+ */
+export interface GeorgiaInProgress {
+  day: number;
+  phase: GeorgiaResumePhase;
+  sceneIndex: number;
+  afterReview: GeorgiaAfterReview;
+  /** Current roleplay transcript (no audio blobs). */
+  history: GeorgiaSavedTurn[];
+  /** Unscoped goal ids for the active scene (Roleplay local state). */
+  roleplayGoalsDone: string[];
+  /** Phrases gathered in the active roleplay before Review. */
+  roleplayPhrases: { ka: string; latin: string; en: string }[];
+  /** Day-scoped goal ids (`sceneId:goalId`) accumulated across A/B. */
+  goalsDone: string[];
+  misses: GeorgiaSavedMiss[];
+  reviewLines: GeorgiaSavedReviewLine[];
+  reviewPhrases: { latin: string; en: string; ka?: string }[];
+  checkpointScore?: string | null;
+  updatedAt: string;
+}
+
 export interface GeorgiaSave {
   version: 1;
   /** Days already finished. On-screen day is usually day + 1 (capped at GEORGIA_MAX_DAY). */
@@ -55,6 +119,8 @@ export interface GeorgiaSave {
   listeningMode?: GeorgiaListeningMode;
   /** Checkpoint days completed (calendar D3 / D8 / D13 / D18). */
   checkpointsDone?: number[];
+  /** Automatic mid-day resume — absent/null means hub. */
+  inProgress?: GeorgiaInProgress | null;
 }
 
 export function emptyGeorgiaSave(): GeorgiaSave {
@@ -73,7 +139,166 @@ export function emptyGeorgiaSave(): GeorgiaSave {
     tutorialDone: false,
     listeningMode: "auto",
     checkpointsDone: [],
+    inProgress: null,
   };
+}
+
+const RESUME_PHASES: GeorgiaResumePhase[] = [
+  "tutorial",
+  "open",
+  "vocab",
+  "lesson",
+  "roleplay",
+  "script",
+  "bridge",
+  "review",
+  "flashcards",
+  "reading",
+  "checkpoint",
+  "close",
+];
+
+function isResumePhase(value: unknown): value is GeorgiaResumePhase {
+  return typeof value === "string" && (RESUME_PHASES as string[]).includes(value);
+}
+
+function isAfterReview(value: unknown): value is GeorgiaAfterReview {
+  return value === "script" || value === "roleplayB" || value === "flashcards";
+}
+
+function parseSavedTurn(raw: unknown): GeorgiaSavedTurn | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<GeorgiaSavedTurn>;
+  if (item.who !== "you" && item.who !== "them") return null;
+  if (typeof item.text !== "string" || !item.text.trim()) return null;
+  return {
+    who: item.who,
+    text: item.text.trim().slice(0, 400),
+    pointed: typeof item.pointed === "string" ? item.pointed.trim().slice(0, 40) : undefined,
+    gesture: typeof item.gesture === "string" ? item.gesture.trim().slice(0, 24) : undefined,
+  };
+}
+
+function parseSavedMiss(raw: unknown): GeorgiaSavedMiss | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<GeorgiaSavedMiss>;
+  if (typeof item.id !== "string" || !item.id.trim()) return null;
+  return {
+    id: item.id.trim().slice(0, 80),
+    ka: typeof item.ka === "string" ? item.ka.trim().slice(0, 120) : "",
+    latin: typeof item.latin === "string" ? item.latin.trim().slice(0, 120) : "",
+    en: typeof item.en === "string" ? item.en.trim().slice(0, 160) : "",
+    note: typeof item.note === "string" ? item.note.trim().slice(0, 200) : "",
+  };
+}
+
+function parseReviewLine(raw: unknown): GeorgiaSavedReviewLine | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<GeorgiaSavedReviewLine>;
+  if (item.role !== "you" && item.role !== "them") return null;
+  if (typeof item.text !== "string" || !item.text.trim()) return null;
+  return {
+    role: item.role,
+    text: item.text.trim().slice(0, 400),
+    pointed: typeof item.pointed === "string" ? item.pointed.trim().slice(0, 40) : undefined,
+  };
+}
+
+export function parseGeorgiaInProgress(raw: unknown): GeorgiaInProgress | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<GeorgiaInProgress>;
+  if (!Number.isInteger(item.day) || (item.day as number) < 1 || (item.day as number) > GEORGIA_MAX_DAY) {
+    return null;
+  }
+  if (!isResumePhase(item.phase)) return null;
+  const sceneIndex =
+    Number.isInteger(item.sceneIndex) && (item.sceneIndex as number) >= 0 ? (item.sceneIndex as number) : 0;
+  const afterReview: GeorgiaAfterReview = isAfterReview(item.afterReview) ? item.afterReview : "flashcards";
+  const history = Array.isArray(item.history)
+    ? item.history.map(parseSavedTurn).filter((t): t is GeorgiaSavedTurn => Boolean(t)).slice(-GEORGIA_HISTORY_CAP)
+    : [];
+  const roleplayGoalsDone = Array.isArray(item.roleplayGoalsDone)
+    ? item.roleplayGoalsDone.filter((id): id is string => typeof id === "string").slice(0, 32)
+    : [];
+  const roleplayPhrases = Array.isArray(item.roleplayPhrases)
+    ? item.roleplayPhrases
+        .filter(
+          (p): p is { ka: string; latin: string; en: string } =>
+            Boolean(p) &&
+            typeof p === "object" &&
+            typeof (p as { latin?: unknown }).latin === "string" &&
+            typeof (p as { en?: unknown }).en === "string",
+        )
+        .map((p) => ({
+          ka: typeof p.ka === "string" ? p.ka.trim().slice(0, 120) : "",
+          latin: p.latin.trim().slice(0, 120),
+          en: p.en.trim().slice(0, 160),
+        }))
+        .slice(0, 24)
+    : [];
+  const goalsDone = Array.isArray(item.goalsDone)
+    ? item.goalsDone.filter((id): id is string => typeof id === "string").slice(0, 64)
+    : [];
+  const misses = Array.isArray(item.misses)
+    ? item.misses.map(parseSavedMiss).filter((m): m is GeorgiaSavedMiss => Boolean(m)).slice(0, 24)
+    : [];
+  const reviewLines = Array.isArray(item.reviewLines)
+    ? item.reviewLines
+        .map(parseReviewLine)
+        .filter((l): l is GeorgiaSavedReviewLine => Boolean(l))
+        .slice(-GEORGIA_HISTORY_CAP)
+    : [];
+  const reviewPhrases = Array.isArray(item.reviewPhrases)
+    ? item.reviewPhrases
+        .filter(
+          (p): p is { latin: string; en: string; ka?: string } =>
+            Boolean(p) &&
+            typeof p === "object" &&
+            typeof (p as { latin?: unknown }).latin === "string" &&
+            typeof (p as { en?: unknown }).en === "string",
+        )
+        .map((p) => ({
+          latin: p.latin.trim().slice(0, 120),
+          en: p.en.trim().slice(0, 160),
+          ka: typeof p.ka === "string" ? p.ka.trim().slice(0, 120) : undefined,
+        }))
+        .slice(0, 24)
+    : [];
+  return {
+    day: item.day as number,
+    phase: item.phase,
+    sceneIndex,
+    afterReview,
+    history,
+    roleplayGoalsDone,
+    roleplayPhrases,
+    goalsDone,
+    misses,
+    reviewLines,
+    reviewPhrases,
+    checkpointScore: typeof item.checkpointScore === "string" ? item.checkpointScore.slice(0, 120) : null,
+    updatedAt: typeof item.updatedAt === "string" && item.updatedAt ? item.updatedAt : new Date(0).toISOString(),
+  };
+}
+
+/** Pick the fresher of two saves (higher day, else mid-day progress, else newer stamp). */
+export function preferGeorgiaSave(a: GeorgiaSave, b: GeorgiaSave): GeorgiaSave {
+  if (a.day !== b.day) return a.day > b.day ? a : b;
+  const aProg = a.inProgress ?? null;
+  const bProg = b.inProgress ?? null;
+  if (aProg && !bProg) return a;
+  if (bProg && !aProg) return b;
+  if (aProg && bProg) {
+    if (aProg.updatedAt !== bProg.updatedAt) {
+      return aProg.updatedAt >= bProg.updatedAt ? a : b;
+    }
+    const aDepth = aProg.history.length + aProg.goalsDone.length + aProg.sceneIndex;
+    const bDepth = bProg.history.length + bProg.goalsDone.length + bProg.sceneIndex;
+    return aDepth >= bDepth ? a : b;
+  }
+  // Same completed day, no mid-progress — prefer richer phrasebook.
+  if (a.phrases.length !== b.phrases.length) return a.phrases.length >= b.phrases.length ? a : b;
+  return a;
 }
 
 function isPlace(value: unknown): value is GeorgiaPlaceId {
@@ -183,5 +408,6 @@ export function parseGeorgiaSave(raw: unknown): GeorgiaSave | null {
     checkpointsDone: Array.isArray(item.checkpointsDone)
       ? item.checkpointsDone.filter((n): n is number => typeof n === "number" && Number.isInteger(n)).slice(0, 8)
       : [],
+    inProgress: item.inProgress == null ? null : parseGeorgiaInProgress(item.inProgress),
   };
 }

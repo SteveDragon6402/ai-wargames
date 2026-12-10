@@ -7,6 +7,8 @@ import {
   emptyGeorgiaSave,
   parseGeorgiaSave,
   phraseAlreadySaved,
+  preferGeorgiaSave,
+  type GeorgiaInProgress,
   type GeorgiaListeningMode,
   type GeorgiaPhrase,
   type GeorgiaPlaceId,
@@ -77,7 +79,7 @@ export function useGeorgia() {
         const raw = localStorage.getItem(GEORGIA_SAVE_KEY);
         if (raw) {
           const parsed = parseGeorgiaSave(JSON.parse(raw));
-          if (parsed && parsed.day >= next.day) next = parsed;
+          if (parsed) next = preferGeorgiaSave(parsed, next);
         }
       } catch {
         // ignore
@@ -155,6 +157,7 @@ export function useGeorgia() {
           ]),
         ).slice(0, 96),
         visits: { ...save.visits, ...visitBump },
+        inProgress: null,
       };
       setSave(next);
       await persist(next, `georgia_day${day}_complete`, { day });
@@ -192,6 +195,42 @@ export function useGeorgia() {
     const fresh = emptyGeorgiaSave();
     setSave(fresh);
     await persist(fresh, "georgia_reset");
+  }, []);
+
+  /** Persist mid-day position + conversation (localStorage + /api/save). */
+  const saveInProgress = useCallback(
+    async (snapshot: Omit<GeorgiaInProgress, "updatedAt">, event = "georgia_in_progress") => {
+      const inProgress: GeorgiaInProgress = {
+        ...snapshot,
+        updatedAt: new Date().toISOString(),
+      };
+      let next: GeorgiaSave = emptyGeorgiaSave();
+      setSave((curr) => {
+        next = { ...curr, inProgress };
+        return next;
+      });
+      await persist(next, event, { day: inProgress.day, phase: inProgress.phase });
+      return next;
+    },
+    [],
+  );
+
+  const clearInProgress = useCallback(async () => {
+    let next: GeorgiaSave | null = null;
+    let cleared = false;
+    setSave((curr) => {
+      if (!curr.inProgress) {
+        next = curr;
+        return curr;
+      }
+      cleared = true;
+      next = { ...curr, inProgress: null };
+      return next;
+    });
+    if (cleared && next) {
+      await persist(next, "georgia_clear_in_progress");
+    }
+    return next ?? emptyGeorgiaSave();
   }, []);
 
   const addOwnPhrase = useCallback(
@@ -242,6 +281,8 @@ export function useGeorgia() {
     markCheckpointDone,
     setListeningMode,
     resetLocal,
+    saveInProgress,
+    clearInProgress,
     addOwnPhrase,
     mergePhrases,
   };

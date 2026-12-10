@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getGeorgiaDayFlow } from "../content/flow";
 import { isRecallDay, planSceneIds } from "../content/plan";
 import { lessonById } from "../content/lessons";
@@ -15,7 +15,14 @@ import {
   type GeorgiaAfterReview,
 } from "../lib/after-review";
 import { isCheckpointDay } from "../lib/checkpoints";
-import { GEORGIA_MAX_DAY } from "../lib/save";
+import {
+  GEORGIA_MAX_DAY,
+  type GeorgiaInProgress,
+  type GeorgiaResumePhase,
+  type GeorgiaSavedMiss,
+  type GeorgiaSavedReviewLine,
+  type GeorgiaSavedTurn,
+} from "../lib/save";
 import { taughtLatinForDay } from "../lib/spoken";
 import type { GeorgiaTalkTurn } from "../lib/voice";
 import { requiredGoals } from "../lib/goals";
@@ -33,20 +40,25 @@ import { TransitionScreen } from "./TransitionScreen";
 import { Tutorial } from "./Tutorial";
 import { VocabIntro } from "./VocabIntro";
 
-type Phase =
-  | "hub"
-  | "tutorial"
-  | "open"
-  | "vocab"
-  | "lesson"
-  | "roleplay"
-  | "script"
-  | "bridge"
-  | "review"
-  | "flashcards"
-  | "reading"
-  | "checkpoint"
-  | "close";
+type Phase = "hub" | GeorgiaResumePhase;
+
+function toTalkTurns(history: GeorgiaSavedTurn[]): GeorgiaTalkTurn[] {
+  return history.map((turn) => ({
+    who: turn.who,
+    text: turn.text,
+    pointed: turn.pointed,
+    gesture: turn.gesture,
+  }));
+}
+
+function toSavedTurns(history: GeorgiaTalkTurn[]): GeorgiaSavedTurn[] {
+  return history.map((turn) => ({
+    who: turn.who,
+    text: turn.text,
+    pointed: turn.pointed,
+    gesture: turn.gesture,
+  }));
+}
 
 export function Georgia() {
   const stay = useGeorgia();
@@ -69,16 +81,106 @@ export function Georgia() {
   const [reviewPhrases, setReviewPhrases] = useState<{ latin: string; en: string; ka?: string }[]>([]);
   const [checkpointScore, setCheckpointScore] = useState<string | null>(null);
   const [phrasebookOpen, setPhrasebookOpen] = useState(false);
+  const [roleplayHistory, setRoleplayHistory] = useState<GeorgiaTalkTurn[]>([]);
+  const [roleplayGoalsDone, setRoleplayGoalsDone] = useState<string[]>([]);
+  const [roleplayPhrases, setRoleplayPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
+  const [resumeReady, setResumeReady] = useState(false);
+  const resumedOnce = useRef(false);
 
   const scene = dayScenes[Math.min(sceneIndex, dayScenes.length - 1)] ?? dayScenes[0]!;
   const knownLatin = useMemo(() => taughtLatinForDay(day, scene), [day, scene]);
   const dualDay = dayScenes.length > 1;
 
+  // Auto-resume mid-day position from cloud/local save once loaded.
+  useEffect(() => {
+    if (!stay.loaded || resumedOnce.current) return;
+    resumedOnce.current = true;
+    const snap = stay.save.inProgress;
+    if (snap && snap.phase) {
+      setActiveDay(snap.day);
+      setSceneIndex(Math.max(0, snap.sceneIndex));
+      setAfterReview(snap.afterReview);
+      setMisses(snap.misses as RoleplayMiss[]);
+      setGoalsDone(snap.goalsDone);
+      setReviewLines(snap.reviewLines as GeorgiaReviewLine[]);
+      setReviewPhrases(snap.reviewPhrases);
+      setCheckpointScore(snap.checkpointScore ?? null);
+      setRoleplayHistory(toTalkTurns(snap.history));
+      setRoleplayGoalsDone(snap.roleplayGoalsDone);
+      setRoleplayPhrases(snap.roleplayPhrases);
+      setPhase(snap.phase);
+    }
+    setResumeReady(true);
+  }, [stay.loaded, stay.save.inProgress]);
+
   function addFromSelection(latin: string, en: string, ka?: string) {
     return stay.addOwnPhrase({ latin, en, ka, source: "highlight" });
   }
 
-  function startDay(target: number) {
+  function snapshotFor(
+    nextPhase: GeorgiaResumePhase,
+    overrides: Partial<{
+      day: number;
+      sceneIndex: number;
+      afterReview: GeorgiaAfterReview;
+      history: GeorgiaTalkTurn[];
+      roleplayGoalsDone: string[];
+      roleplayPhrases: { ka: string; latin: string; en: string }[];
+      goalsDone: string[];
+      misses: RoleplayMiss[];
+      reviewLines: GeorgiaReviewLine[];
+      reviewPhrases: { latin: string; en: string; ka?: string }[];
+      checkpointScore: string | null;
+    }> = {},
+  ): Omit<GeorgiaInProgress, "updatedAt"> {
+    return {
+      day: overrides.day ?? (activeDay ?? stay.currentDay),
+      phase: nextPhase,
+      sceneIndex: overrides.sceneIndex ?? sceneIndex,
+      afterReview: overrides.afterReview ?? afterReview,
+      history: toSavedTurns(overrides.history ?? roleplayHistory),
+      roleplayGoalsDone: overrides.roleplayGoalsDone ?? roleplayGoalsDone,
+      roleplayPhrases: overrides.roleplayPhrases ?? roleplayPhrases,
+      goalsDone: overrides.goalsDone ?? goalsDone,
+      misses: (overrides.misses ?? misses) as GeorgiaSavedMiss[],
+      reviewLines: (overrides.reviewLines ?? reviewLines) as GeorgiaSavedReviewLine[],
+      reviewPhrases: overrides.reviewPhrases ?? reviewPhrases,
+      checkpointScore: overrides.checkpointScore ?? checkpointScore,
+    };
+  }
+
+  function persistPhase(
+    nextPhase: GeorgiaResumePhase,
+    overrides?: Parameters<typeof snapshotFor>[1],
+    event?: string,
+  ) {
+    void stay.saveInProgress(snapshotFor(nextPhase, overrides), event);
+  }
+
+  function goPhase(nextPhase: GeorgiaResumePhase, overrides?: Parameters<typeof snapshotFor>[1]) {
+    if (overrides?.day != null) setActiveDay(overrides.day);
+    if (overrides?.sceneIndex != null) setSceneIndex(overrides.sceneIndex);
+    if (overrides?.afterReview != null) setAfterReview(overrides.afterReview);
+    if (overrides?.misses != null) setMisses(overrides.misses);
+    if (overrides?.goalsDone != null) setGoalsDone(overrides.goalsDone);
+    if (overrides?.reviewLines != null) setReviewLines(overrides.reviewLines);
+    if (overrides?.reviewPhrases != null) setReviewPhrases(overrides.reviewPhrases);
+    if (overrides?.checkpointScore !== undefined) setCheckpointScore(overrides.checkpointScore);
+    if (overrides?.history != null) setRoleplayHistory(overrides.history);
+    if (overrides?.roleplayGoalsDone != null) setRoleplayGoalsDone(overrides.roleplayGoalsDone);
+    if (overrides?.roleplayPhrases != null) setRoleplayPhrases(overrides.roleplayPhrases);
+    setPhase(nextPhase);
+    persistPhase(nextPhase, overrides);
+  }
+
+  function clearRoleplayBuffers() {
+    setRoleplayHistory([]);
+    setRoleplayGoalsDone([]);
+    setRoleplayPhrases([]);
+  }
+
+  function startDay(target: number, opts?: { fresh?: boolean }) {
+    const fresh = opts?.fresh ?? true;
     setActiveDay(target);
     setSceneIndex(0);
     setAfterReview("flashcards");
@@ -87,32 +189,83 @@ export function Georgia() {
     setReviewLines([]);
     setReviewPhrases([]);
     setCheckpointScore(null);
+    clearRoleplayBuffers();
     if (!stay.save.tutorialDone && target === 1) {
-      setPhase("tutorial");
+      goPhase("tutorial", {
+        day: target,
+        sceneIndex: 0,
+        afterReview: "flashcards",
+        history: [],
+        roleplayGoalsDone: [],
+        roleplayPhrases: [],
+        goalsDone: [],
+        misses: [],
+        reviewLines: [],
+        reviewPhrases: [],
+        checkpointScore: null,
+      });
     } else {
-      setPhase("open");
+      goPhase("open", {
+        day: target,
+        sceneIndex: 0,
+        afterReview: "flashcards",
+        history: [],
+        roleplayGoalsDone: [],
+        roleplayPhrases: [],
+        goalsDone: [],
+        misses: [],
+        reviewLines: [],
+        reviewPhrases: [],
+        checkpointScore: null,
+      });
     }
+    if (fresh) {
+      // goPhase already persisted
+    }
+  }
+
+  function returnToHub() {
+    setActiveDay(null);
+    setSceneIndex(0);
+    setAfterReview("flashcards");
+    setMisses([]);
+    setGoalsDone([]);
+    setReviewLines([]);
+    setReviewPhrases([]);
+    setCheckpointScore(null);
+    clearRoleplayBuffers();
+    setPhase("hub");
+    void stay.clearInProgress();
   }
 
   function reviewContinue() {
     if (afterReview === "script") {
-      setPhase("script");
+      clearRoleplayBuffers();
+      goPhase("script", { history: [], roleplayGoalsDone: [], roleplayPhrases: [] });
       return;
     }
     if (afterReview === "roleplayB") {
-      setSceneIndex((idx) => Math.min(idx + 1, Math.max(0, dayScenes.length - 1)));
-      setPhase("roleplay");
+      const nextIndex = Math.min(sceneIndex + 1, Math.max(0, dayScenes.length - 1));
+      clearRoleplayBuffers();
+      goPhase("roleplay", {
+        sceneIndex: nextIndex,
+        history: [],
+        roleplayGoalsDone: [],
+        roleplayPhrases: [],
+      });
       return;
     }
-    setPhase("flashcards");
+    clearRoleplayBuffers();
+    goPhase("flashcards", { history: [], roleplayGoalsDone: [], roleplayPhrases: [] });
   }
 
   function afterOpen() {
-    setPhase(recall ? "vocab" : "lesson");
+    goPhase(recall ? "vocab" : "lesson");
   }
 
   function afterLessonOrVocab() {
-    setPhase("roleplay");
+    clearRoleplayBuffers();
+    goPhase("roleplay", { history: [], roleplayGoalsDone: [], roleplayPhrases: [] });
   }
 
   function finishReadingAndMaybeCheckpoint() {
@@ -126,9 +279,19 @@ export function Georgia() {
       })
       .then(() => {
         if (isCheckpointDay(day) && !(stay.save.checkpointsDone ?? []).includes(day)) {
-          setPhase("checkpoint");
+          goPhase("checkpoint", {
+            history: [],
+            roleplayGoalsDone: [],
+            roleplayPhrases: [],
+            reviewLines: [],
+          });
         } else {
-          setPhase("close");
+          goPhase("close", {
+            history: [],
+            roleplayGoalsDone: [],
+            roleplayPhrases: [],
+            reviewLines: [],
+          });
         }
       });
   }
@@ -169,7 +332,10 @@ export function Georgia() {
               .map((v) => ({ id: v.id, ka: v.ka, latin: v.latin, en: v.en }))
           : [];
 
-  if (!stay.loaded) {
+  const pending = stay.save.inProgress;
+  const canContinue = Boolean(pending && pending.phase && pending.phase !== "close");
+
+  if (!stay.loaded || !resumeReady) {
     return (
       <main className="flex min-h-dvh items-center justify-center text-[#1c2a24]">
         <p className="ga-display text-2xl">Landing in Georgia…</p>
@@ -186,10 +352,7 @@ export function Georgia() {
         nextHint={flow.nextDayHint}
         goalSummary={goalSummary}
         onAgain={() => startDay(day)}
-        onHub={() => {
-          setActiveDay(null);
-          setPhase("hub");
-        }}
+        onHub={returnToHub}
         onContinue={day < GEORGIA_MAX_DAY ? () => startDay(day + 1) : undefined}
       />
     );
@@ -201,7 +364,7 @@ export function Georgia() {
         <div className="mx-auto w-full max-w-xl">
           <Tutorial
             onDone={() => {
-              void stay.markTutorialDone().then(() => setPhase("open"));
+              void stay.markTutorialDone().then(() => goPhase("open"));
             }}
           />
         </div>
@@ -236,7 +399,10 @@ export function Georgia() {
         title={plan.bridgeBeforeB.title}
         body={plan.bridgeBeforeB.body}
         cta={plan.bridgeBeforeB.cta}
-        onContinue={() => setPhase("roleplay")}
+        onContinue={() => {
+          clearRoleplayBuffers();
+          goPhase("roleplay", { history: [], roleplayGoalsDone: [], roleplayPhrases: [] });
+        }}
       />
     );
   }
@@ -248,8 +414,16 @@ export function Georgia() {
           <Checkpoint
             day={day}
             onDone={(score) => {
-              setCheckpointScore(`Checkpoint ${score.correct}/${score.total}.`);
-              void stay.markCheckpointDone(day).then(() => setPhase("close"));
+              const note = `Checkpoint ${score.correct}/${score.total}.`;
+              setCheckpointScore(note);
+              void stay.markCheckpointDone(day).then(() =>
+                goPhase("close", {
+                  checkpointScore: note,
+                  history: [],
+                  roleplayGoalsDone: [],
+                  roleplayPhrases: [],
+                }),
+              );
             }}
           />
         </div>
@@ -305,17 +479,49 @@ export function Georgia() {
                 : ""}
               .
             </p>
-            <button
-              type="button"
-              className="ga-button ga-button-primary mt-6 w-full px-5 py-4 text-lg"
-              onClick={() => startDay(stay.currentDay)}
-            >
-              {stay.save.day >= GEORGIA_MAX_DAY
-                ? `Replay Day ${GEORGIA_MAX_DAY} →`
-                : !stay.save.tutorialDone && stay.currentDay === 1
-                  ? "Start tutorial →"
-                  : `Start Day ${stay.currentDay} →`}
-            </button>
+            {canContinue && pending ? (
+              <button
+                type="button"
+                className="ga-button ga-button-primary mt-6 w-full px-5 py-4 text-lg"
+                onClick={() => {
+                  setActiveDay(pending.day);
+                  setSceneIndex(pending.sceneIndex);
+                  setAfterReview(pending.afterReview);
+                  setMisses(pending.misses as RoleplayMiss[]);
+                  setGoalsDone(pending.goalsDone);
+                  setReviewLines(pending.reviewLines as GeorgiaReviewLine[]);
+                  setReviewPhrases(pending.reviewPhrases);
+                  setCheckpointScore(pending.checkpointScore ?? null);
+                  setRoleplayHistory(toTalkTurns(pending.history));
+                  setRoleplayGoalsDone(pending.roleplayGoalsDone);
+                  setRoleplayPhrases(pending.roleplayPhrases);
+                  setPhase(pending.phase);
+                }}
+              >
+                Continue Day {pending.day} →
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ga-button ga-button-primary mt-6 w-full px-5 py-4 text-lg"
+                onClick={() => startDay(stay.currentDay)}
+              >
+                {stay.save.day >= GEORGIA_MAX_DAY
+                  ? `Replay Day ${GEORGIA_MAX_DAY} →`
+                  : !stay.save.tutorialDone && stay.currentDay === 1
+                    ? "Start tutorial →"
+                    : `Start Day ${stay.currentDay} →`}
+              </button>
+            )}
+            {canContinue && pending ? (
+              <button
+                type="button"
+                className="ga-button mt-3 w-full"
+                onClick={() => startDay(pending.day)}
+              >
+                Restart Day {pending.day} from the beginning
+              </button>
+            ) : null}
             <button
               type="button"
               className="ga-button mt-3 w-full"
@@ -342,7 +548,7 @@ export function Georgia() {
               <a href="/" className="text-[14px] font-semibold text-[#3d6b5a] underline">
                 Back to mode select
               </a>
-              {stay.save.day >= 1 ? (
+              {stay.save.day >= 1 || stay.save.inProgress ? (
                 <button
                   type="button"
                   className="text-[13px] font-semibold text-[#5a7368] underline"
@@ -362,6 +568,7 @@ export function Georgia() {
                       setGoalsDone([]);
                       setReviewLines([]);
                       setReviewPhrases([]);
+                      clearRoleplayBuffers();
                       setPhase("hub");
                     });
                   }}
@@ -403,30 +610,60 @@ export function Georgia() {
             </p>
           ) : null}
           <Roleplay
-            key={`${day}-${scene.id}-${sceneIndex}`}
+            key={`${day}-${scene.id}-${sceneIndex}-${roleplayHistory.length > 0 ? "resume" : "fresh"}`}
             scene={scene}
             day={day}
             placeVisits={stay.save.visits[scene.place] ?? 0}
             listeningMode={stay.save.listeningMode ?? "auto"}
             knownLatin={knownLatin}
+            initialHistory={roleplayHistory}
+            initialGoalsDone={roleplayGoalsDone}
+            initialPhrases={roleplayPhrases}
+            onProgress={(snap) => {
+              setRoleplayHistory(snap.history);
+              setRoleplayGoalsDone(snap.goalsDone);
+              setRoleplayPhrases(snap.phrases);
+              persistPhase(
+                "roleplay",
+                {
+                  history: snap.history,
+                  roleplayGoalsDone: snap.goalsDone,
+                  roleplayPhrases: snap.phrases,
+                },
+                "georgia_turn",
+              );
+            }}
             onDone={(result) => {
               const scopedGoals = result.goalsDone.map((id) => `${scene.id}:${id}`);
               // Misses accumulate across A+B; review lines are per-scene only (T2/T3).
-              setMisses((prev) => [...prev, ...result.misses]);
-              setGoalsDone((prev) => Array.from(new Set([...prev, ...scopedGoals])));
-              setReviewLines(turnsToReviewLines(result.history));
+              const nextMisses = [...misses, ...result.misses];
+              const nextGoals = Array.from(new Set([...goalsDone, ...scopedGoals]));
+              const nextReviewLines = turnsToReviewLines(result.history);
+              setMisses(nextMisses);
+              setGoalsDone(nextGoals);
+              setReviewLines(nextReviewLines);
+              setRoleplayHistory(result.history);
+              setRoleplayGoalsDone(result.goalsDone);
+              setRoleplayPhrases(result.phrases);
               if (result.phrases.length) {
                 void stay.mergePhrases(result.phrases, "roleplay");
               }
-              setAfterReview(
-                afterReviewForSceneEnd({
-                  sceneIndex,
-                  sceneCount: dayScenes.length,
-                  hasScript: Boolean(plan.scriptLessonId),
-                }),
-              );
+              const nextAfter = afterReviewForSceneEnd({
+                sceneIndex,
+                sceneCount: dayScenes.length,
+                hasScript: Boolean(plan.scriptLessonId),
+              });
+              setAfterReview(nextAfter);
               // Always Review/Coach after every roleplay — never A → script skip (T1).
-              setPhase("review");
+              goPhase("review", {
+                afterReview: nextAfter,
+                misses: nextMisses,
+                goalsDone: nextGoals,
+                reviewLines: nextReviewLines,
+                history: result.history,
+                roleplayGoalsDone: result.goalsDone,
+                roleplayPhrases: result.phrases,
+              });
             }}
           />
           </>
@@ -438,7 +675,14 @@ export function Georgia() {
             scriptLessonId={plan.scriptLessonId}
             onDone={() => {
               setSceneIndex(1);
-              setPhase(plan.bridgeBeforeB ? "bridge" : "roleplay");
+              const nextPhase = plan.bridgeBeforeB ? "bridge" : "roleplay";
+              clearRoleplayBuffers();
+              goPhase(nextPhase as GeorgiaResumePhase, {
+                sceneIndex: 1,
+                history: [],
+                roleplayGoalsDone: [],
+                roleplayPhrases: [],
+              });
             }}
           />
         ) : null}
@@ -455,7 +699,11 @@ export function Georgia() {
             voice={scene.character}
             continueLabel={continueLabelForAfterReview(afterReview)}
             onDrill={(phrases) => {
-              setReviewPhrases((prev) => mergeReviewPhrases(prev, phrases));
+              setReviewPhrases((prev) => {
+                const merged = mergeReviewPhrases(prev, phrases);
+                persistPhase("review", { reviewPhrases: merged });
+                return merged;
+              });
               if (phrases.length) void stay.mergePhrases(phrases, "review");
             }}
             onContinue={reviewContinue}
@@ -470,7 +718,7 @@ export function Georgia() {
             masteredIds={stay.save.mastered}
             onDone={() => {
               // Mid-day script owns Mkhedruli teaching on Day 2+ — skip duplicate end reading.
-              if (day === 1 && reading) setPhase("reading");
+              if (day === 1 && reading) goPhase("reading");
               else finishReadingAndMaybeCheckpoint();
             }}
           />

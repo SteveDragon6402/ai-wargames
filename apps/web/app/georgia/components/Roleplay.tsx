@@ -81,6 +81,10 @@ export function Roleplay({
   day,
   placeVisits = 0,
   listeningMode = "auto",
+  initialHistory = [],
+  initialGoalsDone = [],
+  initialPhrases = [],
+  onProgress,
   onDone,
 }: {
   scene: GeorgiaScene;
@@ -88,37 +92,70 @@ export function Roleplay({
   day: number;
   placeVisits?: number;
   listeningMode?: GeorgiaListeningMode;
+  /** Resume mid-conversation after reload / re-login. */
+  initialHistory?: GeorgiaTalkTurn[];
+  initialGoalsDone?: string[];
+  initialPhrases?: { ka: string; latin: string; en: string }[];
+  /** Fired after every turn so the parent can persist server-side. */
+  onProgress?: (snapshot: {
+    history: GeorgiaTalkTurn[];
+    goalsDone: string[];
+    phrases: { ka: string; latin: string; en: string }[];
+  }) => void;
   onDone: (result: RoleplayResult) => void;
 }) {
   const objects = sceneObjects(scene);
   const boardMenu = menuForPlace(scene.place);
   const textHidden = hideNpcText(day, scene.place, listeningMode, placeVisits, Boolean(scene.listenFirst));
   const aidNote = fadeNote(day);
-  const [history, setHistory] = useState<GeorgiaTalkTurn[]>([]);
+  const resumed = initialHistory.length > 0;
+  const [history, setHistory] = useState<GeorgiaTalkTurn[]>(initialHistory);
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(scene.speakFirst);
+  const [busy, setBusy] = useState(scene.speakFirst && !resumed);
   const [error, setError] = useState<string | null>(null);
-  const [goalsDone, setGoalsDone] = useState<string[]>([]);
-  const [goalsCueFired, setGoalsCueFired] = useState(false);
+  const [goalsDone, setGoalsDone] = useState<string[]>(initialGoalsDone);
+  const [goalsCueFired, setGoalsCueFired] = useState(
+    () => requiredGoalsComplete(scene.goals, initialGoalsDone),
+  );
   const [goalsCuePulse, setGoalsCuePulse] = useState(false);
   const [handedIds, setHandedIds] = useState<string[]>([]);
-  const [phrases, setPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
+  const [phrases, setPhrases] = useState<{ ka: string; latin: string; en: string }[]>(initialPhrases);
   const [pointed, setPointed] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(Boolean(boardMenu));
   const [difficulty, setDifficulty] = useState<"gentle" | "steady" | "stretch">("gentle");
-  const [turnCount, setTurnCount] = useState(0);
+  const [turnCount, setTurnCount] = useState(() => initialHistory.filter((t) => t.who === "you").length);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpDirective, setHelpDirective] = useState("");
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const alive = useRef(true);
   const missesRef = useRef<RoleplayMiss[]>([]);
   const chatRef = useRef<HTMLDivElement>(null);
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
   const pointedObj = pointed ? objects.find((o) => o.id === pointed) : null;
   const pointedMenu = pointed && boardMenu ? boardMenu.items.find((item) => item.id === pointed) : null;
 
+  function emitProgress(
+    nextHistory: GeorgiaTalkTurn[],
+    nextGoals: string[],
+    nextPhrases: { ka: string; latin: string; en: string }[],
+  ) {
+    onProgressRef.current?.({
+      history: nextHistory.map((turn) => ({
+        who: turn.who,
+        text: turn.text,
+        pointed: turn.pointed,
+        gesture: turn.gesture,
+      })),
+      goalsDone: nextGoals,
+      phrases: nextPhrases,
+    });
+  }
+
   useEffect(() => {
     alive.current = true;
-    if (scene.speakFirst) void openLine();
+    // Only request an opening line for a fresh scene — never re-open when resuming.
+    if (scene.speakFirst && !resumed) void openLine();
     return () => {
       alive.current = false;
       stopHearing();
@@ -167,6 +204,7 @@ export function Roleplay({
     const spoken = stripEnglishSpoilers(romanizeSpokenLine(reply.line, reply.latinHint));
     const turn: GeorgiaTalkTurn = { who: "them", text: spoken, audio: reply.audio, latinHint: reply.latinHint };
     setHistory([turn]);
+    emitProgress([turn], [], phrases);
     void hear(scene.character, reply.audio || spoken, reply.latinHint || spoken);
   }
 
@@ -228,12 +266,14 @@ export function Roleplay({
         note: "Connection or model miss during roleplay.",
       });
       bumpDifficulty(localGoals, said);
+      emitProgress(nextHistory, localGoals, phrases);
       return;
     }
 
     const spoken = stripEnglishSpoilers(romanizeSpokenLine(reply.line, reply.latinHint));
     const them: GeorgiaTalkTurn = { who: "them", text: spoken, audio: reply.audio, latinHint: reply.latinHint };
-    setHistory([...nextHistory, them]);
+    const fullHistory = [...nextHistory, them];
+    setHistory(fullHistory);
     void hear(scene.character, reply.audio || spoken, reply.latinHint || spoken);
 
     const mergedGoals = mergeGoalIds(localGoals, reply.goalsDone);
@@ -244,12 +284,15 @@ export function Roleplay({
       setHandedIds((prev) => mergeGoalIds(prev, reply.handed));
     }
 
+    let nextPhrases = phrases;
     if (reply.phrases.length) {
-      setPhrases((prev) => [
-        ...prev,
+      nextPhrases = [
+        ...phrases,
         ...reply.phrases.map((p) => ({ ka: p.ka ?? "", latin: p.latin, en: p.en })),
-      ]);
+      ];
+      setPhrases(nextPhrases);
     }
+    emitProgress(fullHistory, mergedGoals, nextPhrases);
   }
 
   function finish() {
