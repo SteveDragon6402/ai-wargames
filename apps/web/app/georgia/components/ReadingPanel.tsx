@@ -2,41 +2,74 @@
 
 import { useState } from "react";
 import type { GeorgiaReading } from "../content/readings";
-import { englishGlossMatch, georgiaAnswersMatch, normalizeLatin } from "../lib/answers";
+import { englishGlossMatch, normalizeLatin } from "../lib/answers";
+import {
+  evaluateFlashcardCheck,
+  type FlashcardCheckVerdict,
+} from "../lib/flashcard-check";
 
 /** Hide English gloss until after the attempt (signs stay in Georgian/latin first). */
 export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onDone: () => void }) {
   const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<null | "yes" | "retry" | "no">(null);
+  const [verdict, setVerdict] = useState<FlashcardCheckVerdict | null>(null);
+  const [feedback, setFeedback] = useState("");
   const [misses, setMisses] = useState(0);
+  const [blankMisses, setBlankMisses] = useState(0);
   const locked = verdict === "yes" || verdict === "no";
+  const softVerdict =
+    verdict === "almost" || verdict === "retry" || verdict === "retry2" || verdict === "blank";
 
   function check() {
-    if (!typed.trim() || locked) return;
-    let ok = false;
+    if (locked) return;
     if (reading.ask === "latin") {
-      ok = georgiaAnswersMatch(typed, {
-        latin: reading.expectLatin ?? "",
-        acceptLatin: reading.acceptLatin,
+      const result = evaluateFlashcardCheck({
+        typed,
+        card: {
+          direction: "to",
+          latin: reading.expectLatin ?? "",
+          ka: "",
+          en: reading.glossEn,
+          acceptLatin: reading.acceptLatin,
+        },
+        misses,
+        blankMisses,
       });
-    } else {
-      const expect = reading.expectEn ?? "";
-      ok =
-        englishGlossMatch(typed, expect) ||
-        (reading.acceptLatin ?? []).some((form) => normalizeLatin(typed) === normalizeLatin(form));
+      setMisses(result.misses);
+      setBlankMisses(result.blankMisses);
+      setVerdict(result.verdict);
+      setFeedback(result.feedback);
+      return;
     }
+    if (!typed.trim()) {
+      const nextBlank = blankMisses + 1;
+      setBlankMisses(nextBlank);
+      if (nextBlank < 2) {
+        setVerdict("blank");
+        setFeedback("Your answer is blank — try again.");
+        return;
+      }
+      setVerdict("no");
+      setFeedback("");
+      return;
+    }
+    const expect = reading.expectEn ?? "";
+    const ok =
+      englishGlossMatch(typed, expect) ||
+      (reading.acceptLatin ?? []).some((form) => normalizeLatin(typed) === normalizeLatin(form));
     if (ok) {
       setVerdict("yes");
+      setFeedback("");
       return;
     }
     const nextMisses = misses + 1;
     setMisses(nextMisses);
-    // First miss: restate without dumping the answer (mirrors LessonStage).
-    if (nextMisses < 2) {
-      setVerdict("retry");
+    if (nextMisses >= 3) {
+      setVerdict("no");
+      setFeedback("");
       return;
     }
-    setVerdict("no");
+    setVerdict(nextMisses === 1 ? "retry" : "retry2");
+    setFeedback(nextMisses === 1 ? "Not quite — try again." : "Still not it — try one more time.");
   }
 
   return (
@@ -69,7 +102,10 @@ export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onD
           placeholder={reading.ask === "latin" ? "Type latin" : "Type answer"}
           onChange={(event) => {
             setTyped(event.target.value);
-            if (verdict === "retry") setVerdict(null);
+            if (softVerdict) {
+              setVerdict(null);
+              setFeedback("");
+            }
           }}
         />
         {!locked ? (
@@ -80,13 +116,7 @@ export function ReadingPanel({ reading, onDone }: { reading: GeorgiaReading; onD
       </form>
 
       {verdict === "yes" ? <p className="mt-3 text-[16px] text-emerald-900">Got it.</p> : null}
-      {verdict === "retry" ? (
-        <p className="mt-3 text-[16px] text-amber-950">
-          {reading.ask === "latin"
-            ? "Read the sign again — pick the latin that matches. Try once more."
-            : "Read the sign again — answer in English terms from what you see. Try once more."}
-        </p>
-      ) : null}
+      {softVerdict ? <p className="mt-3 text-[16px] text-amber-950">{feedback}</p> : null}
       {verdict === "no" ? (
         <p className="mt-3 text-[16px]">
           Meaning: <strong>{reading.glossEn}</strong>. Answer:{" "}

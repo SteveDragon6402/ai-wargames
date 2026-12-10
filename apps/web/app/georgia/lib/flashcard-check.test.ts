@@ -103,8 +103,37 @@ test("almost (one letter off) still counts toward three strikes", () => {
     misses: second.misses,
     blankMisses: 0,
   });
+  // Soft-lock guard: repeated near-miss must reveal + lock so Continue/Next appears.
   assert.equal(third.verdict, "no");
   assert.equal(third.locked, true);
+  assert.match(third.feedback, /qava/);
+});
+
+test("repeated near-miss never stays unlocked after strike cap (Day 3+ card shape)", () => {
+  const gasaghebi: FlashcardCheckCard = {
+    direction: "to",
+    latin: "gasaghebi",
+    ka: "გასაღები",
+    en: "key",
+  };
+  let misses = 0;
+  let locked = false;
+  let verdict: string | null = null;
+  for (let i = 0; i < 5; i++) {
+    const result = evaluateFlashcardCheck({
+      typed: "gasagheba",
+      card: gasaghebi,
+      misses,
+      blankMisses: 0,
+    });
+    misses = result.misses;
+    locked = result.locked;
+    verdict = result.verdict;
+    if (locked) break;
+  }
+  assert.equal(verdict, "no");
+  assert.equal(locked, true);
+  assert.ok(misses >= 3);
 });
 
 test("blank then blank reveals", () => {

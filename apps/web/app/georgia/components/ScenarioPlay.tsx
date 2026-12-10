@@ -2,11 +2,11 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { GeorgiaScenario } from "../content/scenarios";
+import { looksMostlyEnglish } from "../lib/answers";
 import {
-  georgiaAnswerIsAlmost,
-  georgiaAnswersMatch,
-  looksMostlyEnglish,
-} from "../lib/answers";
+  evaluateFlashcardCheck,
+  type FlashcardCheckVerdict,
+} from "../lib/flashcard-check";
 
 export interface ScenarioMiss {
   id: string;
@@ -26,14 +26,18 @@ export function ScenarioPlay({
   const prompts = scenario.prompts;
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState("");
-  const [verdict, setVerdict] = useState<null | "yes" | "almost" | "no" | "english">(null);
-  const [attemptMisses, setAttemptMisses] = useState(0);
+  const [verdict, setVerdict] = useState<FlashcardCheckVerdict | "english" | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const [misses, setMisses] = useState(0);
+  const [blankMisses, setBlankMisses] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const collectedRef = useRef<ScenarioMiss[]>([]);
   const failedEnglishRef = useRef(false);
 
   const prompt = prompts[index] ?? null;
   const locked = verdict === "yes" || verdict === "no" || verdict === "english";
+  const softVerdict =
+    verdict === "almost" || verdict === "retry" || verdict === "retry2" || verdict === "blank";
   const progressLabel = useMemo(() => `${Math.min(index + 1, prompts.length)} / ${prompts.length}`, [index, prompts.length]);
 
   if (!prompt) {
@@ -57,9 +61,10 @@ export function ScenarioPlay({
   }
 
   function check() {
-    if (!typed.trim() || locked || !prompt) return;
-    if (prompt.failEnglish && looksMostlyEnglish(typed)) {
+    if (locked || !prompt) return;
+    if (typed.trim() && prompt.failEnglish && looksMostlyEnglish(typed)) {
       setVerdict("english");
+      setFeedback("");
       failedEnglishRef.current = true;
       pushMiss({
         id: prompt.id,
@@ -70,24 +75,31 @@ export function ScenarioPlay({
       });
       return;
     }
-    if (georgiaAnswersMatch(typed, prompt.expect)) {
-      setVerdict("yes");
-      return;
-    }
-    const nextMisses = attemptMisses + 1;
-    setAttemptMisses(nextMisses);
-    if (georgiaAnswerIsAlmost(typed, prompt.expect) && nextMisses < 2) {
-      setVerdict("almost");
-      return;
-    }
-    setVerdict("no");
-    pushMiss({
-      id: prompt.id,
-      ka: prompt.expect.ka ?? "",
-      latin: prompt.expect.latin,
-      en: prompt.hintEn,
-      note: "Missed in scenario — reinforce later.",
+    const result = evaluateFlashcardCheck({
+      typed,
+      card: {
+        direction: "to",
+        latin: prompt.expect.latin,
+        ka: prompt.expect.ka ?? "",
+        en: prompt.hintEn,
+        acceptLatin: prompt.expect.acceptLatin,
+      },
+      misses,
+      blankMisses,
     });
+    setMisses(result.misses);
+    setBlankMisses(result.blankMisses);
+    setVerdict(result.verdict);
+    setFeedback(result.feedback);
+    if (result.verdict === "no") {
+      pushMiss({
+        id: prompt.id,
+        ka: prompt.expect.ka ?? "",
+        latin: prompt.expect.latin,
+        en: prompt.hintEn,
+        note: "Missed in scenario — reinforce later.",
+      });
+    }
   }
 
   function advance() {
@@ -99,7 +111,9 @@ export function ScenarioPlay({
     setIndex((n) => n + 1);
     setTyped("");
     setVerdict(null);
-    setAttemptMisses(0);
+    setFeedback("");
+    setMisses(0);
+    setBlankMisses(0);
     setShowHint(false);
   }
 
@@ -134,7 +148,10 @@ export function ScenarioPlay({
           placeholder="e.g. gamarjoba"
           onChange={(event) => {
             setTyped(event.target.value);
-            if (verdict === "almost") setVerdict(null);
+            if (softVerdict) {
+              setVerdict(null);
+              setFeedback("");
+            }
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -167,9 +184,7 @@ export function ScenarioPlay({
           {prompt.expect.ka ? ` · ${prompt.expect.ka}` : ""}
         </p>
       ) : null}
-      {verdict === "almost" ? (
-        <p className="mt-4 text-[16px] text-amber-900">Almost — one letter is off. Try again.</p>
-      ) : null}
+      {softVerdict ? <p className="mt-4 text-[16px] text-amber-900">{feedback}</p> : null}
       {verdict === "english" ? (
         <p className="mt-4 text-[16px] text-amber-950">
           English doesn’t land here. Try Georgian: <strong className="font-mono">{prompt.expect.latin}</strong>
