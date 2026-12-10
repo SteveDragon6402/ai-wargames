@@ -83,13 +83,21 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "wifi", ka: "ვაი-ფაი", latin: "wifi", en: "wifi", domain: "hotel_stay", day: 3, core: true, acceptLatin: ["wi fi", "wi-fi", "interneti"] }),
   v({ id: "sauzme", ka: "საუზმე", latin: "sauzme", en: "breakfast", domain: "hotel_stay", day: 3, core: false }),
 
-  // Day 5 — café
+  // Day 5 — café + bill + pay cluster (shop teach canceled; pay folded here)
   v({ id: "ori_chai", ka: "ორი ჩაი", latin: "ori chai", en: "two teas", domain: "food_drink", day: 5, core: true }),
   v({ id: "erti_qava_d5", ka: "ერთი ყავა", latin: "erti qava", en: "one coffee", domain: "food_drink", day: 5, core: true, acceptLatin: ["erti kava"] }),
   v({ id: "angarishi", ka: "ანგარიში", latin: "angarishi", en: "the bill", domain: "food_drink", day: 5, core: true, acceptLatin: ["angarishi tu sheidzleba", "angarishi, tu sheidzleba", "angarishi gtxovt", "angarishi, gtxovt"] }),
   v({ id: "kafe", ka: "კაფე", latin: "kafe", en: "café", domain: "food_drink", day: 5, core: true, acceptLatin: ["cafe"] }),
   v({ id: "puri_cafe", ka: "პური", latin: "puri", en: "bread", domain: "food_drink", day: 5, core: false }),
   v({ id: "es_ra_aris", ka: "ეს რა არის?", latin: "es ra aris", en: "what is this?", domain: "food_drink", day: 5, core: true, acceptLatin: ["es ra aris?", "ra aris es"] }),
+  v({ id: "karti", ka: "ბარათი", latin: "karti", en: "card", domain: "shopping_money", day: 5, core: true, acceptLatin: ["barati"] }),
+  v({ id: "baratit_sheidzleba", ka: "ბარათით შეიძლება?", latin: "baratit sheidzleba", en: "can I pay by card?", domain: "shopping_money", day: 5, core: true, acceptLatin: ["baratit sheidzleba?", "karti tu sheidzleba"] }),
+  v({ id: "tanxa", ka: "თანხა", latin: "tanxa", en: "cash", domain: "shopping_money", day: 5, core: true, acceptLatin: ["iazherebi", "nali"] }),
+  v({ id: "dzviria", ka: "ძვირია", latin: "dzviria", en: "it's expensive", domain: "shopping_money", day: 5, core: true }),
+  v({ id: "cheki", ka: "ჩეკი", latin: "cheki", en: "receipt", domain: "shopping_money", day: 5, core: true, acceptLatin: ["cheki tu sheidzleba"] }),
+  v({ id: "suveniri", ka: "სუვენირი", latin: "suveniri", en: "souvenir", domain: "shopping_money", day: 5, core: false }),
+  v({ id: "magazia", ka: "მაღაზია", latin: "magazia", en: "shop", domain: "shopping_money", day: 5, core: false }),
+  v({ id: "ghiaa_d7", ka: "ღიაა", latin: "ghiaa", en: "open (door sign)", domain: "shopping_money", day: 5, core: false, acceptLatin: ["gakhsnilia"] }),
 
   // Day 6 — repair / English?
   v({ id: "nela", ka: "ნელა", latin: "nela", en: "slowly", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["nela tu sheidzleba", "nela, tu sheidzleba"] }),
@@ -98,16 +106,6 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "ar_vitsi", ka: "არ ვიცი", latin: "ar vitsi", en: "I don't know", domain: "greetings_politeness", day: 6, core: true }),
   v({ id: "ar_mesmis", ka: "არ მესმის", latin: "ar mesmis", en: "I don't understand", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["ar mesmis?"] }),
   v({ id: "inglisuri", ka: "ინგლისური იცით?", latin: "inglisuri itsit", en: "do you speak English?", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["inglisuri", "inglisuri itsit?", "inglisuri itsit"] }),
-
-  // Day 8 — shop
-  v({ id: "karti", ka: "ბარათი", latin: "karti", en: "card", domain: "shopping_money", day: 8, core: true, acceptLatin: ["barati"] }),
-  v({ id: "baratit_sheidzleba", ka: "ბარათით შეიძლება?", latin: "baratit sheidzleba", en: "can I pay by card?", domain: "shopping_money", day: 8, core: true, acceptLatin: ["baratit sheidzleba?", "karti tu sheidzleba"] }),
-  v({ id: "tanxa", ka: "თანხა", latin: "tanxa", en: "cash", domain: "shopping_money", day: 8, core: true, acceptLatin: ["iazherebi", "nali"] }),
-  v({ id: "dzviria", ka: "ძვირია", latin: "dzviria", en: "it's expensive", domain: "shopping_money", day: 8, core: true }),
-  v({ id: "suveniri", ka: "სუვენირი", latin: "suveniri", en: "souvenir", domain: "shopping_money", day: 8, core: false }),
-  v({ id: "magazia", ka: "მაღაზია", latin: "magazia", en: "shop", domain: "shopping_money", day: 8, core: false }),
-  v({ id: "cheki", ka: "ჩეკი", latin: "cheki", en: "receipt", domain: "shopping_money", day: 8, core: true, acceptLatin: ["cheki tu sheidzleba"] }),
-  v({ id: "ghiaa_d7", ka: "ღიაა", latin: "ghiaa", en: "open (door sign)", domain: "shopping_money", day: 8, core: false, acceptLatin: ["gakhsnilia"] }),
 
   // Day 9 — mountain taxi / weather
   v({ id: "gudauri", ka: "გუდაური", latin: "gudauri", en: "Gudauri", domain: "taxi_directions", day: 9, core: true }),
@@ -143,14 +141,14 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "daketilia", ka: "დაკეტილია", latin: "daketilia", en: "it is closed", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["dakhurulia"] }),
   v({ id: "daxmareba", ka: "დახმარება", latin: "daxmareba", en: "help", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["daxmareba!", "mishvelet", "mishvelet!", "damekhmaret", "damekhmaret!"] }),
 
-  // Day 13 — pharmacy
-  v({ id: "aptiaki", ka: "აფთიაქი", latin: "aptiaki", en: "pharmacy", domain: "health_weather", day: 13, core: true, acceptLatin: ["apteka", "ap'teka", "sad aris aptiaki"] }),
-  v({ id: "apteka", ka: "აფთიაქი", latin: "apteka", en: "pharmacy", domain: "health_weather", day: 13, core: false, acceptLatin: ["aptiaki"] }),
-  v({ id: "tavis_tkivili", ka: "თავის ტკივილი", latin: "tavis tkivili", en: "headache", domain: "health_weather", day: 13, core: true, acceptLatin: ["tavis t'kivili", "tavis tkivili makvs"] }),
-  v({ id: "tsqali_med", ka: "წამალი", latin: "tsamali", en: "medicine", domain: "health_weather", day: 13, core: true, acceptLatin: ["ts'amali", "wamali"] }),
-  v({ id: "tsudad_var", ka: "ცუდად ვარ", latin: "tsudad var", en: "I feel unwell", domain: "health_weather", day: 13, core: true }),
-  v({ id: "sitsive", ka: "სიცივე", latin: "sitsive", en: "cold (illness/chill)", domain: "health_weather", day: 13, core: false }),
-  v({ id: "ekimi", ka: "ექიმი", latin: "ekimi", en: "doctor", domain: "health_weather", day: 13, core: false }),
+  // Day 15 — pharmacy (after post-12 consolidation + dinner teach)
+  v({ id: "aptiaki", ka: "აფთიაქი", latin: "aptiaki", en: "pharmacy", domain: "health_weather", day: 15, core: true, acceptLatin: ["apteka", "ap'teka", "sad aris aptiaki"] }),
+  v({ id: "apteka", ka: "აფთიაქი", latin: "apteka", en: "pharmacy", domain: "health_weather", day: 15, core: false, acceptLatin: ["aptiaki"] }),
+  v({ id: "tavis_tkivili", ka: "თავის ტკივილი", latin: "tavis tkivili", en: "headache", domain: "health_weather", day: 15, core: true, acceptLatin: ["tavis t'kivili", "tavis tkivili makvs"] }),
+  v({ id: "tsqali_med", ka: "წამალი", latin: "tsamali", en: "medicine", domain: "health_weather", day: 15, core: true, acceptLatin: ["ts'amali", "wamali"] }),
+  v({ id: "tsudad_var", ka: "ცუდად ვარ", latin: "tsudad var", en: "I feel unwell", domain: "health_weather", day: 15, core: true }),
+  v({ id: "sitsive", ka: "სიცივე", latin: "sitsive", en: "cold (illness/chill)", domain: "health_weather", day: 15, core: false }),
+  v({ id: "ekimi", ka: "ექიმი", latin: "ekimi", en: "doctor", domain: "health_weather", day: 15, core: false }),
 
   // Day 14 — dinner (capstone with exit)
   v({ id: "khachapuri", ka: "ხაჭაპური", latin: "khachapuri", en: "khachapuri", domain: "food_drink", day: 14, core: true }),
@@ -175,7 +173,12 @@ export function vocabForDay(day: number): GeorgiaVocabItem[] {
   const rBands: Record<number, number[]> = {
     4: [1, 2, 3],
     7: [1, 3, 5],
-    10: [3, 8, 9],
+    8: [1, 3, 5],
+    10: [3, 5, 9],
+    13: [3, 5, 9, 12],
+    16: [3, 5, 14],
+    17: [6, 9, 11, 12],
+    18: [5, 6, 14, 15],
   };
   if (rBands[day]) {
     const days = rBands[day]!;

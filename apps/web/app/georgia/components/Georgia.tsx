@@ -41,6 +41,7 @@ type Phase =
   | "lesson"
   | "roleplay"
   | "script"
+  | "bridge"
   | "review"
   | "flashcards"
   | "reading"
@@ -161,7 +162,7 @@ export function Georgia() {
             latin: p.latin,
             en: p.en,
           }))
-        : day >= 14
+        : day >= 16
           ? vocabForDay(1)
               .filter((v) => v.core)
               .slice(0, 3)
@@ -224,6 +225,18 @@ export function Georgia() {
         body={flow.open.body}
         cta={flow.open.cta}
         onContinue={afterOpen}
+      />
+    );
+  }
+
+  if (phase === "bridge" && plan.bridgeBeforeB) {
+    return (
+      <TransitionScreen
+        eyebrow={plan.bridgeBeforeB.eyebrow}
+        title={plan.bridgeBeforeB.title}
+        body={plan.bridgeBeforeB.body}
+        cta={plan.bridgeBeforeB.cta}
+        onContinue={() => setPhase("roleplay")}
       />
     );
   }
@@ -425,7 +438,7 @@ export function Georgia() {
             scriptLessonId={plan.scriptLessonId}
             onDone={() => {
               setSceneIndex(1);
-              setPhase("roleplay");
+              setPhase(plan.bridgeBeforeB ? "bridge" : "roleplay");
             }}
           />
         ) : null}

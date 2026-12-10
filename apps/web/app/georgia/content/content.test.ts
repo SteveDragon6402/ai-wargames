@@ -16,9 +16,9 @@ import {
   shouldListenFirstB,
 } from "./presets";
 
-test("all 14 interleaved days have lesson/reading/vocab, planned AI scenes, and open framing", () => {
-  assert.equal(GEORGIA_DAY_PLANS.length, 14);
-  assert.equal(GEORGIA_MAX_DAY, 14);
+test("all 18 interleaved days have lesson/reading/vocab, planned AI scenes, and open framing", () => {
+  assert.equal(GEORGIA_DAY_PLANS.length, 18);
+  assert.equal(GEORGIA_MAX_DAY, 18);
   for (const plan of GEORGIA_DAY_PLANS) {
     assert.ok(lessonById(plan.lessonId), `missing lesson ${plan.lessonId} for day ${plan.day}`);
     const lesson = lessonById(plan.lessonId)!;
@@ -74,26 +74,30 @@ test("tray/menu/shop-like days attach pointing objects", () => {
   const withObjects = new Set(
     GEORGIA_SCENES.filter((s) => (s.objectIds?.length ?? 0) > 0).map((s) => s.day),
   );
-  for (const day of [1, 2, 3, 4, 5, 7, 8, 10, 12, 13, 14]) {
+  for (const day of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 18]) {
     assert.ok(withObjects.has(day), `day ${day} should have pointing objects`);
   }
 });
 
-test("days 2–14 dual scene pairs match interleaved spine", () => {
+test("days 2–18 dual scene pairs match restructure spine", () => {
   const expected: Record<number, [string, string]> = {
     2: ["inflight_meal_day2", "cabin_reinforce_day2"],
-    3: ["taxi_hotel_day3", "hotel_teach_day3"],
-    4: ["reinforce_order_day4", "hotel_stay_day4"],
-    5: ["cafe_day5", "past_drinks_day5"],
-    6: ["english_repair_day6", "past_hotel_day6"],
+    3: ["taxi_only_day3", "hotel_teach_day3"],
+    4: ["taxi_water_day4", "hotel_stay_day4"],
+    5: ["cafe_pay_day5", "past_hotel_day5"],
+    6: ["english_repair_day6", "room_service_day6"],
     7: ["remix_cafe_day7", "remix_hotel_day7"],
-    8: ["shop_day8", "past_cafe_day8"],
+    8: ["shop_pay_reinforce_day8", "past_cafe_day8"],
     9: ["gudauri_day9", "past_taxi_day9"],
     10: ["remix_transit_day10", "remix_pay_day10"],
     11: ["where_day11", "past_cafe_day11"],
     12: ["rental_lift_day12", "past_where_day12"],
-    13: ["pharmacy_day13", "mountain_past_day13"],
+    13: ["remix_mountain_day13", "remix_hotel_pay_day13"],
     14: ["dinner_exit_day14", "farewell_taxi_day14"],
+    15: ["pharmacy_day15", "dinner_past_day15"],
+    16: ["remix_dinner_day16", "remix_checkout_day16"],
+    17: ["remix_where_day17", "remix_repair_day17"],
+    18: ["remix_pharmacy_day18", "remix_exit_day18"],
   };
   for (const [day, pair] of Object.entries(expected)) {
     const n = Number(day);
@@ -101,40 +105,54 @@ test("days 2–14 dual scene pairs match interleaved spine", () => {
   }
 });
 
-test("C18: D3 hotel present teach before D4 hotel R; D5+ B not same-day A echo", () => {
+test("restructure: D3 taxi-only A; hotel teach B; D5 pay fold; D6 phone cutaway; D8 pay R", () => {
+  const d3a = sceneById("taxi_only_day3")!;
+  assert.ok(!d3a.allowedLatin.includes("javshani makvs"), "taxi A must not front-load reservation");
+  assert.ok(!d3a.goals.some((g) => g.id === "reservation_or_two"));
+
   const d3b = sceneById("hotel_teach_day3")!;
   assert.equal(d3b.listenFirst, undefined);
+  assert.ok(d3b.goals.some((g) => g.id === "reservation_or_two"));
   assert.ok(d3b.goals.some((g) => g.id === "key"));
   assert.ok(d3b.goals.some((g) => g.id === "wifi"));
-  assert.ok(d3b.goals.some((g) => g.id === "breakfast"));
 
-  const d4b = sceneById("hotel_stay_day4")!;
-  assert.equal(d4b.listenFirst, true);
-  assert.match(d4b.context, /PAST recycle/i);
+  const d4a = sceneById("taxi_water_day4")!;
+  assert.equal(d4a.listenFirst, true);
+  assert.ok(d4a.goals.some((g) => g.id === "water_offer"));
 
-  const d5b = sceneById("past_drinks_day5")!;
+  const d5a = sceneById("cafe_pay_day5")!;
+  assert.ok(d5a.goals.some((g) => g.id === "pay"));
+  assert.ok(d5a.allowedLatin.includes("baratit sheidzleba"));
+  const d5b = sceneById("past_hotel_day5")!;
   assert.equal(d5b.listenFirst, true);
   assert.match(d5b.context, /NOT café/i);
 
-  const d13a = sceneById("pharmacy_day13")!;
-  assert.match(d13a.context, /PRESENT TEACH/i);
-  const d13b = sceneById("mountain_past_day13")!;
-  assert.equal(d13b.listenFirst, true);
-  assert.match(d13b.context, /NOT pharmacy/i);
+  const d6b = sceneById("room_service_day6")!;
+  assert.equal(d6b.phoneCue, true);
+  assert.equal(d6b.listenFirst, true);
+  assert.ok(GEORGIA_DAY_PLANS[5]!.bridgeBeforeB);
+
+  const d8a = sceneById("shop_pay_reinforce_day8")!;
+  assert.equal(d8a.listenFirst, true);
+  assert.equal(isRecallDay(8), true);
+  assert.match(d8a.context, /NO new productive/i);
 
   const d14a = sceneById("dinner_exit_day14")!;
   assert.ok(d14a.goals.some((g) => g.id === "exit_close"));
   assert.ok(d14a.goals.some((g) => g.id === "bill"));
+
+  const d15a = sceneById("pharmacy_day15")!;
+  assert.match(d15a.context, /PRESENT TEACH/i);
 });
 
-test("C19: listen-first on R scenes and past B from D5+", () => {
-  for (const day of [4, 7, 10]) {
-    assert.equal(isRecallDay(day), true);
+test("listen-first on R scenes and past B from D5+", () => {
+  for (const day of [4, 7, 8, 10, 13, 16, 17, 18]) {
+    assert.equal(isRecallDay(day), true, `day ${day} should be R`);
     for (const scene of scenesForDay(day)) {
       assert.equal(scene.listenFirst, true, `${scene.id} needs listenFirst`);
     }
   }
-  for (let day = 5; day <= 14; day++) {
+  for (let day = 5; day <= 18; day++) {
     if (isRecallDay(day)) continue;
     const b = scenesForDay(day)[1];
     if (!b) continue;
@@ -143,16 +161,16 @@ test("C19: listen-first on R scenes and past B from D5+", () => {
   }
 });
 
-test("C20: checkpoints calendar D3/D8/D12/D14 with locked probes", () => {
-  assert.deepEqual([...CHECKPOINT_DAYS], [3, 8, 12, 14]);
+test("checkpoints calendar D3/D8/D12/D18 with locked probes", () => {
+  assert.deepEqual([...CHECKPOINT_DAYS], [3, 8, 12, 18]);
   assert.equal(checkpointLabel(3), "CP3");
   assert.equal(checkpointLabel(8), "CP7");
   assert.equal(checkpointLabel(12), "CP10");
-  assert.equal(checkpointLabel(14), "CP14");
+  assert.equal(checkpointLabel(18), "CP14");
   for (const day of CHECKPOINT_DAYS) {
     assert.equal(buildCheckpoint(day).length, 6, `cp cal ${day}`);
   }
-  const cp14 = buildCheckpoint(14).map((i) => i.id);
+  const cp14 = buildCheckpoint(18).map((i) => i.id);
   assert.ok(cp14.includes("aptiaki"), "CP14 pharmacy");
   assert.ok(cp14.includes("check_out") || cp14.includes("nakhvamdis"), "CP14 exit");
   assert.ok(cp14.includes("angarishi") || cp14.includes("khachapuri"), "CP14 dinner/bill");
@@ -160,19 +178,19 @@ test("C20: checkpoints calendar D3/D8/D12/D14 with locked probes", () => {
   assert.ok(cp12.includes("ar_mesmis") || cp12.includes("nela"), "CP10 repair");
 });
 
-test("C21: no primary days 15–18; interleaved T/C/R modes", () => {
-  assert.ok(GEORGIA_DAY_PLANS.every((p) => p.day <= 14));
-  assert.ok(!GEORGIA_SCENES.some((s) => s.day > 14));
-  assert.ok(!GEORGIA_SCRIPT_LESSONS.some((s) => s.day > 14));
+test("18-day T/C/R modes revive reinforce 15–18", () => {
+  assert.ok(GEORGIA_DAY_PLANS.every((p) => p.day <= 18));
+  assert.ok(!GEORGIA_SCENES.some((s) => s.day > 18));
+  assert.ok(!GEORGIA_SCRIPT_LESSONS.some((s) => s.day > 18));
   assert.deepEqual(
     GEORGIA_DAY_PLANS.map((p) => p.mode),
-    ["T", "T", "C", "R", "T", "C", "R", "C", "C", "R", "C", "C", "C", "C"],
+    ["T", "T", "C", "R", "C", "C", "R", "R", "C", "R", "C", "C", "R", "C", "C", "R", "R", "R"],
   );
 });
 
-test("C22: presets + day map cover spine", () => {
+test("presets + day map cover 18-day spine", () => {
   assert.ok(GEORGIA_PRESETS.length >= 18);
-  for (let day = 1; day <= 14; day++) {
+  for (let day = 1; day <= 18; day++) {
     const row = GEORGIA_DAY_PRESET_MAP[day];
     assert.ok(row, `day ${day} preset map`);
     assert.ok(GEORGIA_PRESETS.some((p) => p.id === row!.presetA), row!.presetA);
@@ -188,6 +206,8 @@ test("authenticity prefs land in vocab", () => {
   assert.equal(vocabById("sabagiro")?.core, true);
   assert.equal(vocabById("elevatori")?.core, false);
   assert.equal(vocabById("aptiaki")?.latin, "aptiaki");
+  assert.equal(vocabById("aptiaki")?.day, 15);
+  assert.equal(vocabById("baratit_sheidzleba")?.day, 5);
   assert.equal(vocabById("khortsis_gareshe")?.core, true);
   assert.equal(vocabById("nakhvamdis")?.core, true);
   assert.equal(vocabById("gagimarjos")?.en, "hello reply (to gamarjoba)");
@@ -225,8 +245,8 @@ test("phrasebook seed has at least 50 lines", () => {
   assert.ok(GEORGIA_PHRASEBOOK_SEED.length >= 50);
 });
 
-test("days 2–14 have mid-day script lessons wired", () => {
-  assert.equal(GEORGIA_SCRIPT_LESSONS.length, 13);
+test("days 2–18 have mid-day script lessons wired with phonetics", () => {
+  assert.equal(GEORGIA_SCRIPT_LESSONS.length, 17);
   for (const plan of GEORGIA_DAY_PLANS) {
     if (plan.day === 1) {
       assert.equal(plan.scriptLessonId, undefined);
@@ -248,7 +268,7 @@ test("days 2–14 have mid-day script lessons wired", () => {
   }
 });
 
-test("C15 useful-sign ladder: toilet foreshadow D5, peak D11", () => {
+test("useful-sign ladder: toilet foreshadow D5, peak D11", () => {
   const d5 = scriptLessonForDay(5)!;
   assert.ok(d5.distractors?.some((t) => t.id === "tualeti"));
   assert.ok(!d5.targets.some((t) => t.id === "tualeti"));
@@ -259,7 +279,7 @@ test("C15 useful-sign ladder: toilet foreshadow D5, peak D11", () => {
   assert.match(d11.threeWay?.promptEn ?? "", /toilet/i);
 });
 
-test("C16 lessons carry at most one whyTip on teach days", () => {
+test("lessons carry at most one whyTip on teach days", () => {
   for (const lesson of GEORGIA_LESSONS) {
     assert.ok(lesson.whyTip, `day ${lesson.day} lesson needs whyTip`);
     assert.ok(lesson.whyTip!.length < 160, `day ${lesson.day} whyTip too long`);
