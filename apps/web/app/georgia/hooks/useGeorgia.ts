@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addGeorgiaPhrase,
   addGeorgiaPhrases,
@@ -60,6 +60,14 @@ function placeFromScene(sceneId: string): GeorgiaPlaceId | null {
 export function useGeorgia() {
   const [loaded, setLoaded] = useState(false);
   const [save, setSave] = useState<GeorgiaSave>(emptyGeorgiaSave());
+  /** Always-current save for async writers (roleplay turns) — never read out of setState updaters. */
+  const saveRef = useRef<GeorgiaSave>(emptyGeorgiaSave());
+
+  const commit = useCallback((next: GeorgiaSave, event?: string, details?: Record<string, unknown>) => {
+    saveRef.current = next;
+    setSave(next);
+    return persist(next, event, details);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +101,7 @@ export function useGeorgia() {
           };
           void persist(next, "georgia_phrasebook_seed");
         }
+        saveRef.current = next;
         setSave(next);
         setLoaded(true);
       }
@@ -119,6 +128,7 @@ export function useGeorgia() {
         drill: { ka: string; latin: string; en: string }[];
       },
     ) => {
+      const curr = saveRef.current;
       const plan = getGeorgiaDayPlan(day);
       const dayBulk = vocabForDay(day).map((item) => ({
         id: item.id,
@@ -129,73 +139,69 @@ export function useGeorgia() {
         source: `day${day}`,
       }));
       // Keep learner-added phrases; only refresh this day's bulk vocab source.
-      const kept = save.phrases.filter((p) => !(p.day === day && p.source === `day${day}`));
+      const kept = curr.phrases.filter((p) => !(p.day === day && p.source === `day${day}`));
       const phrases = addGeorgiaPhrases(kept, dayBulk).slice(-GEORGIA_PHRASE_CAP);
 
       const visitBump: Partial<Record<GeorgiaPlaceId, number>> = {};
       for (const id of payload.scenariosDone) {
         const place = placeFromScene(id);
-        if (place) visitBump[place] = (save.visits[place] ?? 0) + 1;
+        if (place) visitBump[place] = (curr.visits[place] ?? 0) + 1;
       }
 
       const next: GeorgiaSave = {
-        ...save,
-        day: Math.max(save.day, day),
+        ...curr,
+        day: Math.max(curr.day, day),
         phrases,
-        lessonsDone: Array.from(new Set([...save.lessonsDone, ...payload.lessonsDone])),
-        scenariosDone: Array.from(new Set([...save.scenariosDone, ...payload.scenariosDone])),
-        readingsDone: Array.from(new Set([...save.readingsDone, ...payload.readingsDone])),
+        lessonsDone: Array.from(new Set([...curr.lessonsDone, ...payload.lessonsDone])),
+        scenariosDone: Array.from(new Set([...curr.scenariosDone, ...payload.scenariosDone])),
+        readingsDone: Array.from(new Set([...curr.readingsDone, ...payload.readingsDone])),
         gaps: payload.gaps.slice(0, 12),
         drill: payload.drill.slice(0, 24),
-        unlocked: Array.from(new Set([...save.unlocked, ...plan.unlockedPlaces])),
+        unlocked: Array.from(new Set([...curr.unlocked, ...plan.unlockedPlaces])),
         mastered: Array.from(
           new Set([
-            ...save.mastered.filter((id) => !payload.gaps.some((g) => g.id === id || g.id.includes(id))),
+            ...curr.mastered.filter((id) => !payload.gaps.some((g) => g.id === id || g.id.includes(id))),
             ...vocabForDay(day)
               .map((v) => v.id)
               .filter((id) => !payload.gaps.some((g) => g.id === id || g.id.includes(id))),
           ]),
         ).slice(0, 96),
-        visits: { ...save.visits, ...visitBump },
+        visits: { ...curr.visits, ...visitBump },
         inProgress: null,
       };
-      setSave(next);
-      await persist(next, `georgia_day${day}_complete`, { day });
+      await commit(next, `georgia_day${day}_complete`, { day });
       return next;
     },
-    [save],
+    [commit],
   );
 
   const markTutorialDone = useCallback(async () => {
-    const next: GeorgiaSave = { ...save, tutorialDone: true };
-    setSave(next);
-    await persist(next, "georgia_tutorial_done");
-  }, [save]);
+    const next: GeorgiaSave = { ...saveRef.current, tutorialDone: true };
+    await commit(next, "georgia_tutorial_done");
+  }, [commit]);
 
   const markCheckpointDone = useCallback(
     async (day: number) => {
-      const checkpointsDone = Array.from(new Set([...(save.checkpointsDone ?? []), day]));
-      const next: GeorgiaSave = { ...save, checkpointsDone };
-      setSave(next);
-      await persist(next, `georgia_checkpoint_${day}`, { day });
+      const curr = saveRef.current;
+      const checkpointsDone = Array.from(new Set([...(curr.checkpointsDone ?? []), day]));
+      const next: GeorgiaSave = { ...curr, checkpointsDone };
+      await commit(next, `georgia_checkpoint_${day}`, { day });
     },
-    [save],
+    [commit],
   );
 
   const setListeningMode = useCallback(
     async (mode: GeorgiaListeningMode) => {
-      const next: GeorgiaSave = { ...save, listeningMode: mode };
-      setSave(next);
-      await persist(next, "georgia_listening_mode", { mode });
+      const next: GeorgiaSave = { ...saveRef.current, listeningMode: mode };
+      await commit(next, "georgia_listening_mode", { mode });
     },
-    [save],
+    [commit],
   );
 
   const resetLocal = useCallback(async () => {
     const fresh = emptyGeorgiaSave();
-    setSave(fresh);
-    await persist(fresh, "georgia_reset");
-  }, []);
+    await commit(fresh, "georgia_reset");
+  }, [commit]);
 
   /** Persist mid-day position + conversation (localStorage + /api/save). */
   const saveInProgress = useCallback(
@@ -204,52 +210,38 @@ export function useGeorgia() {
         ...snapshot,
         updatedAt: new Date().toISOString(),
       };
-      let next: GeorgiaSave = emptyGeorgiaSave();
-      setSave((curr) => {
-        next = { ...curr, inProgress };
-        return next;
-      });
-      await persist(next, event, { day: inProgress.day, phase: inProgress.phase });
+      const next: GeorgiaSave = { ...saveRef.current, inProgress };
+      await commit(next, event, { day: inProgress.day, phase: inProgress.phase });
       return next;
     },
-    [],
+    [commit],
   );
 
   const clearInProgress = useCallback(async () => {
-    let next: GeorgiaSave | null = null;
-    let cleared = false;
-    setSave((curr) => {
-      if (!curr.inProgress) {
-        next = curr;
-        return curr;
-      }
-      cleared = true;
-      next = { ...curr, inProgress: null };
-      return next;
-    });
-    if (cleared && next) {
-      await persist(next, "georgia_clear_in_progress");
-    }
-    return next ?? emptyGeorgiaSave();
-  }, []);
+    const curr = saveRef.current;
+    if (!curr.inProgress) return curr;
+    const next: GeorgiaSave = { ...curr, inProgress: null };
+    await commit(next, "georgia_clear_in_progress");
+    return next;
+  }, [commit]);
 
   const addOwnPhrase = useCallback(
     async (input: { latin: string; en: string; ka?: string; source?: string }) => {
-      const day = Math.min(GEORGIA_MAX_DAY, Math.max(1, save.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : save.day + 1));
-      if (phraseAlreadySaved(save.phrases, input.latin)) {
-        return { added: false as const, phrases: save.phrases };
+      const curr = saveRef.current;
+      const day = Math.min(GEORGIA_MAX_DAY, Math.max(1, curr.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : curr.day + 1));
+      if (phraseAlreadySaved(curr.phrases, input.latin)) {
+        return { added: false as const, phrases: curr.phrases };
       }
-      const phrases = addGeorgiaPhrase(save.phrases, {
+      const phrases = addGeorgiaPhrase(curr.phrases, {
         ...input,
         day,
         source: input.source ?? "you",
       });
-      const next: GeorgiaSave = { ...save, phrases };
-      setSave(next);
-      await persist(next, "georgia_phrase_add");
+      const next: GeorgiaSave = { ...curr, phrases };
+      await commit(next, "georgia_phrase_add");
       return { added: true as const, phrases: next.phrases };
     },
-    [save],
+    [commit],
   );
 
   const mergePhrases = useCallback(
@@ -257,18 +249,18 @@ export function useGeorgia() {
       batch: readonly { latin: string; en: string; ka?: string; source?: string }[],
       source = "scene",
     ) => {
-      if (!batch.length) return save.phrases;
-      const day = Math.min(GEORGIA_MAX_DAY, Math.max(1, save.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : save.day + 1));
+      const curr = saveRef.current;
+      if (!batch.length) return curr.phrases;
+      const day = Math.min(GEORGIA_MAX_DAY, Math.max(1, curr.day + 1 > GEORGIA_MAX_DAY ? GEORGIA_MAX_DAY : curr.day + 1));
       const phrases = addGeorgiaPhrases(
-        save.phrases,
+        curr.phrases,
         batch.map((item) => ({ ...item, day, source: item.source ?? source })),
       );
-      const next: GeorgiaSave = { ...save, phrases };
-      setSave(next);
-      await persist(next, "georgia_phrases_merge", { count: batch.length });
+      const next: GeorgiaSave = { ...curr, phrases };
+      await commit(next, "georgia_phrases_merge", { count: batch.length });
       return phrases as GeorgiaPhrase[];
     },
-    [save],
+    [commit],
   );
 
   return {
