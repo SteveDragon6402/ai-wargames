@@ -53,7 +53,7 @@ export interface GeorgiaSave {
   /** Opening tutorial completed (French arrival pattern). */
   tutorialDone?: boolean;
   listeningMode?: GeorgiaListeningMode;
-  /** Checkpoint days completed (calendar D3 / D8 / D12 / D18). */
+  /** Checkpoint days completed (calendar D3 / D8 / D13 / D18). */
   checkpointsDone?: number[];
 }
 

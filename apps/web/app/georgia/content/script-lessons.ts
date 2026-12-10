@@ -329,8 +329,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day9_gudauri",
-    day: 9,
+    id: "script_day10_gudauri",
+    day: 10,
     title: "Transfer voucher",
     framing: "Gudauri on the voucher; recycle hotel.",
     whyScreens: [
@@ -363,8 +363,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day11_where",
-    day: 11,
+    id: "script_day12_where",
+    day: 12,
     title: "Where is…?",
     framing: "Toilet and café doors; foreshadow the lift word.",
     featureTip: "ტუალეტი looks cognate-ish with toilet / WC — a real door win.",
@@ -394,8 +394,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day10_light",
-    day: 10,
+    id: "script_day11_light",
+    day: 11,
     title: "Transit recycle (light)",
     framing: "Light remix — Gudauri and hotel on a reinforce day.",
     light: true,
@@ -429,8 +429,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day12_rental_piste",
-    day: 12,
+    id: "script_day13_rental_piste",
+    day: 13,
     title: "Rental + lift board",
     framing: "Rental board words plus lift / open on the piste board.",
     whyScreens: [
@@ -465,8 +465,8 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
   },
 
   {
-    id: "script_day13_light",
-    day: 13,
+    id: "script_day14_light",
+    day: 14,
     title: "Mountain / doors (light)",
     framing: "Consolidation remix — lift / hotel / café before dinner and pharmacy.",
     light: true,
@@ -496,10 +496,10 @@ export const GEORGIA_SCRIPT_LESSONS: GeorgiaScriptLesson[] = [
     },
   },
   {
-    id: "script_day14_menu",
-    day: 14,
+    id: "script_day9_menu",
+    day: 9,
     title: "Restaurant menu",
-    framing: "Menu header and local dishes / drinks — first dinner teach day.",
+    framing: "Menu header and local dishes / drinks — first dinner teach (before mountain).",
     whyScreens: [
       {
         id: "d14_meniu",

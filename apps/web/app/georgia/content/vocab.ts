@@ -107,39 +107,39 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "ar_mesmis", ka: "არ მესმის", latin: "ar mesmis", en: "I don't understand", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["ar mesmis?"] }),
   v({ id: "inglisuri", ka: "ინგლისური იცით?", latin: "inglisuri itsit", en: "do you speak English?", domain: "greetings_politeness", day: 6, core: true, acceptLatin: ["inglisuri", "inglisuri itsit?", "inglisuri itsit"] }),
 
-  // Day 9 — mountain taxi / weather
-  v({ id: "gudauri", ka: "გუდაური", latin: "gudauri", en: "Gudauri", domain: "taxi_directions", day: 9, core: true }),
-  v({ id: "aeroporti", ka: "აეროპორტი", latin: "aeroporti", en: "airport", domain: "taxi_directions", day: 9, core: false, acceptLatin: ["aeroport'i"] }),
-  v({ id: "ramdeni_khania", ka: "რამდენი ხანია?", latin: "ramdeni khania", en: "how long does it take?", domain: "taxi_directions", day: 9, core: true }),
-  v({ id: "tsivi", ka: "ცივი", latin: "tsivi", en: "cold", domain: "health_weather", day: 9, core: true }),
-  v({ id: "tskheli", ka: "ცხელი", latin: "tskheli", en: "hot / warm", domain: "health_weather", day: 9, core: true }),
-  v({ id: "kargi", ka: "კარგი", latin: "kargi", en: "good", domain: "greetings_politeness", day: 9, core: true }),
-  v({ id: "tovli", ka: "თოვლი", latin: "tovli", en: "snow", domain: "health_weather", day: 9, core: true, acceptLatin: ["tovliani"] }),
+  // Day 10 — mountain taxi / weather
+  v({ id: "gudauri", ka: "გუდაური", latin: "gudauri", en: "Gudauri", domain: "taxi_directions", day: 10, core: true }),
+  v({ id: "aeroporti", ka: "აეროპორტი", latin: "aeroporti", en: "airport", domain: "taxi_directions", day: 10, core: false, acceptLatin: ["aeroport'i"] }),
+  v({ id: "ramdeni_khania", ka: "რამდენი ხანია?", latin: "ramdeni khania", en: "how long does it take?", domain: "taxi_directions", day: 10, core: true }),
+  v({ id: "tsivi", ka: "ცივი", latin: "tsivi", en: "cold", domain: "health_weather", day: 10, core: true }),
+  v({ id: "tskheli", ka: "ცხელი", latin: "tskheli", en: "hot / warm", domain: "health_weather", day: 10, core: true }),
+  v({ id: "kargi", ka: "კარგი", latin: "kargi", en: "good", domain: "greetings_politeness", day: 10, core: true }),
+  v({ id: "tovli", ka: "თოვლი", latin: "tovli", en: "snow", domain: "health_weather", day: 10, core: true, acceptLatin: ["tovliani"] }),
 
-  // Day 11 — directions
-  v({ id: "sad_aris", ka: "სად არის", latin: "sad aris", en: "where is", domain: "taxi_directions", day: 11, core: true }),
-  v({ id: "martskhali", ka: "მარცხნივ", latin: "martskhali", en: "left", domain: "taxi_directions", day: 11, core: true, acceptLatin: ["marcxniv"] }),
-  v({ id: "marjvena", ka: "მარჯვნივ", latin: "marjvena", en: "right", domain: "taxi_directions", day: 11, core: true }),
-  v({ id: "pirdapir", ka: "პირდაპირ", latin: "pirdapir", en: "straight", domain: "taxi_directions", day: 11, core: true, acceptLatin: ["p'irdap'ir"] }),
-  v({ id: "bilieti", ka: "ბილეთი", latin: "bilieti", en: "ticket", domain: "taxi_directions", day: 11, core: true, acceptLatin: ["biliet'i"] }),
-  v({ id: "marshrutka", ka: "მარშრუტკა", latin: "marshrutka", en: "marshrutka / minibus", domain: "taxi_directions", day: 11, core: false }),
-  v({ id: "tualeti", ka: "ტუალეტი", latin: "tualeti", en: "toilet / WC", domain: "taxi_directions", day: 11, core: true, acceptLatin: ["sad aris tualeti", "tualeti?"] }),
+  // Day 12 — directions
+  v({ id: "sad_aris", ka: "სად არის", latin: "sad aris", en: "where is", domain: "taxi_directions", day: 12, core: true }),
+  v({ id: "martskhali", ka: "მარცხნივ", latin: "martskhali", en: "left", domain: "taxi_directions", day: 12, core: true, acceptLatin: ["marcxniv"] }),
+  v({ id: "marjvena", ka: "მარჯვნივ", latin: "marjvena", en: "right", domain: "taxi_directions", day: 12, core: true }),
+  v({ id: "pirdapir", ka: "პირდაპირ", latin: "pirdapir", en: "straight", domain: "taxi_directions", day: 12, core: true, acceptLatin: ["p'irdap'ir"] }),
+  v({ id: "bilieti", ka: "ბილეთი", latin: "bilieti", en: "ticket", domain: "taxi_directions", day: 12, core: true, acceptLatin: ["biliet'i"] }),
+  v({ id: "marshrutka", ka: "მარშრუტკა", latin: "marshrutka", en: "marshrutka / minibus", domain: "taxi_directions", day: 12, core: false }),
+  v({ id: "tualeti", ka: "ტუალეტი", latin: "tualeti", en: "toilet / WC", domain: "taxi_directions", day: 12, core: true, acceptLatin: ["sad aris tualeti", "tualeti?"] }),
 
-  // Day 12 — rental
-  v({ id: "dagireba", ka: "დაქირავება", latin: "dagireba", en: "rental / to rent", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["dakireba"] }),
-  v({ id: "tusehi", ka: "თხილამურები", latin: "tusehi", en: "skis", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["tkhilamurebi", "skis"] }),
-  v({ id: "zoma", ka: "ზომა", latin: "zoma", en: "size", domain: "ski_mountain", day: 12, core: true }),
-  v({ id: "ori_komplekti", ka: "ორი კომპლექტი", latin: "ori komplekti", en: "two sets", domain: "ski_mountain", day: 12, core: true }),
-  v({ id: "gvchirdeba", ka: "გვჭირდება", latin: "gvchirdeba", en: "we need", domain: "ski_mountain", day: 12, core: true }),
+  // Day 13 — rental
+  v({ id: "dagireba", ka: "დაქირავება", latin: "dagireba", en: "rental / to rent", domain: "ski_mountain", day: 13, core: true, acceptLatin: ["dakireba"] }),
+  v({ id: "tusehi", ka: "თხილამურები", latin: "tusehi", en: "skis", domain: "ski_mountain", day: 13, core: true, acceptLatin: ["tkhilamurebi", "skis"] }),
+  v({ id: "zoma", ka: "ზომა", latin: "zoma", en: "size", domain: "ski_mountain", day: 13, core: true }),
+  v({ id: "ori_komplekti", ka: "ორი კომპლექტი", latin: "ori komplekti", en: "two sets", domain: "ski_mountain", day: 13, core: true }),
+  v({ id: "gvchirdeba", ka: "გვჭირდება", latin: "gvchirdeba", en: "we need", domain: "ski_mountain", day: 13, core: true }),
 
-  // Day 12 — lift (with rental)
-  v({ id: "ski_pass", ka: "სქი-პასი", latin: "ski pass", en: "ski pass", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["skipasi", "ski-pass", "pasi", "abonementi"] }),
-  v({ id: "sabagiro", ka: "საბაგირო", latin: "sabagiro", en: "lift / cable car", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["sad aris sabagiro"] }),
-  v({ id: "elevatori", ka: "ელევატორი", latin: "elevatori", en: "elevator (not ski lift)", domain: "ski_mountain", day: 12, core: false }),
-  v({ id: "ghiaa", ka: "ღიაა", latin: "ghiaa", en: "open", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["gakhsnilia", "gaxsnilia"] }),
-  v({ id: "gakhsnilia", ka: "გახსნილია", latin: "gakhsnilia", en: "it is open", domain: "ski_mountain", day: 12, core: false, acceptLatin: ["ghiaa", "gaxsnilia"] }),
-  v({ id: "daketilia", ka: "დაკეტილია", latin: "daketilia", en: "it is closed", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["dakhurulia"] }),
-  v({ id: "daxmareba", ka: "დახმარება", latin: "daxmareba", en: "help", domain: "ski_mountain", day: 12, core: true, acceptLatin: ["daxmareba!", "mishvelet", "mishvelet!", "damekhmaret", "damekhmaret!"] }),
+  // Day 13 — lift (with rental)
+  v({ id: "ski_pass", ka: "სქი-პასი", latin: "ski pass", en: "ski pass", domain: "ski_mountain", day: 13, core: true, acceptLatin: ["skipasi", "ski-pass", "pasi", "abonementi"] }),
+  v({ id: "sabagiro", ka: "საბაგირო", latin: "sabagiro", en: "lift / cable car", domain: "ski_mountain", day: 13, core: true, acceptLatin: ["sad aris sabagiro"] }),
+  v({ id: "elevatori", ka: "ელევატორი", latin: "elevatori", en: "elevator (not ski lift)", domain: "ski_mountain", day: 13, core: false }),
+  v({ id: "ghiaa", ka: "ღიაა", latin: "ghiaa", en: "open", domain: "ski_mountain", day: 13, core: true, acceptLatin: ["gakhsnilia", "gaxsnilia"] }),
+  v({ id: "gakhsnilia", ka: "გახსნილია", latin: "gakhsnilia", en: "it is open", domain: "ski_mountain", day: 13, core: false, acceptLatin: ["ghiaa", "gaxsnilia"] }),
+  v({ id: "daketilia", ka: "დაკეტილია", latin: "daketilia", en: "it is closed", domain: "ski_mountain", day: 13, core: true, acceptLatin: ["dakhurulia"] }),
+  v({ id: "daxmareba", ka: "დახმარება", latin: "daxmareba", en: "help", domain: "ski_mountain", day: 13, core: true, acceptLatin: ["daxmareba!", "mishvelet", "mishvelet!", "damekhmaret", "damekhmaret!"] }),
 
   // Day 15 — pharmacy (after post-12 consolidation + dinner teach)
   v({ id: "aptiaki", ka: "აფთიაქი", latin: "aptiaki", en: "pharmacy", domain: "health_weather", day: 15, core: true, acceptLatin: ["apteka", "ap'teka", "sad aris aptiaki"] }),
@@ -150,22 +150,22 @@ export const GEORGIA_VOCAB_ITEMS: GeorgiaVocabItem[] = [
   v({ id: "sitsive", ka: "სიცივე", latin: "sitsive", en: "cold (illness/chill)", domain: "health_weather", day: 15, core: false }),
   v({ id: "ekimi", ka: "ექიმი", latin: "ekimi", en: "doctor", domain: "health_weather", day: 15, core: false }),
 
-  // Day 14 — dinner (capstone with exit)
-  v({ id: "khachapuri", ka: "ხაჭაპური", latin: "khachapuri", en: "khachapuri", domain: "food_drink", day: 14, core: true }),
-  v({ id: "khinkali", ka: "ხინკალი", latin: "khinkali", en: "khinkali", domain: "food_drink", day: 14, core: true }),
-  v({ id: "ludi", ka: "ლუდი", latin: "ludi", en: "beer", domain: "food_drink", day: 14, core: true }),
-  v({ id: "khortsis_gareshe", ka: "ხორცის გარეშე", latin: "khortsis gareshe", en: "without meat", domain: "food_drink", day: 14, core: true, acceptLatin: ["vegetariani", "vegetariani var", "uetsxo"] }),
-  v({ id: "uetsxo", ka: "უეცხო", latin: "uetsxo", en: "without meat (avoid)", domain: "food_drink", day: 14, core: false, acceptLatin: ["khortsis gareshe", "vegetariani"] }),
-  v({ id: "vegetariani", ka: "ვეგეტარიანი", latin: "vegetariani", en: "vegetarian", domain: "food_drink", day: 14, core: true, acceptLatin: ["vegetariani var", "khortsis gareshe"] }),
-  v({ id: "ghvino_d13", ka: "ღვინო", latin: "ghvino", en: "wine", domain: "food_drink", day: 14, core: true, acceptLatin: ["erti ghvino"] }),
+  // Day 9 — dinner + checkout first teach
+  v({ id: "khachapuri", ka: "ხაჭაპური", latin: "khachapuri", en: "khachapuri", domain: "food_drink", day: 9, core: true }),
+  v({ id: "khinkali", ka: "ხინკალი", latin: "khinkali", en: "khinkali", domain: "food_drink", day: 9, core: true }),
+  v({ id: "ludi", ka: "ლუდი", latin: "ludi", en: "beer", domain: "food_drink", day: 9, core: true }),
+  v({ id: "khortsis_gareshe", ka: "ხორცის გარეშე", latin: "khortsis gareshe", en: "without meat", domain: "food_drink", day: 9, core: true, acceptLatin: ["vegetariani", "vegetariani var", "uetsxo"] }),
+  v({ id: "uetsxo", ka: "უეცხო", latin: "uetsxo", en: "without meat (avoid)", domain: "food_drink", day: 9, core: false, acceptLatin: ["khortsis gareshe", "vegetariani"] }),
+  v({ id: "vegetariani", ka: "ვეგეტარიანი", latin: "vegetariani", en: "vegetarian", domain: "food_drink", day: 9, core: true, acceptLatin: ["vegetariani var", "khortsis gareshe"] }),
+  v({ id: "ghvino_d13", ka: "ღვინო", latin: "ghvino", en: "wine", domain: "food_drink", day: 9, core: true, acceptLatin: ["erti ghvino"] }),
 
-  // Day 14 — capstone
-  v({ id: "nakhvamdis", ka: "ნახვამდის", latin: "nakhvamdis", en: "goodbye", domain: "greetings_politeness", day: 14, core: true, acceptLatin: ["naxvamdis", "gagimarjos"] }),
-  v({ id: "gagimarjos", ka: "გაგიმარჯოს", latin: "gagimarjos", en: "hello reply (to gamarjoba)", domain: "greetings_politeness", day: 14, core: false }),
-  v({ id: "check_out", ka: "გაწერა", latin: "gatsereba", en: "check-out", domain: "hotel_stay", day: 14, core: true, acceptLatin: ["checkout", "check out"] }),
-  v({ id: "taksi_d14", ka: "ტაქსი", latin: "taksi", en: "taxi", domain: "taxi_directions", day: 14, core: true, acceptLatin: ["taxi"] }),
-  v({ id: "madloba_d14", ka: "მადლობა", latin: "madloba", en: "thank you", domain: "greetings_politeness", day: 14, core: true }),
-  v({ id: "wifi_d14", ka: "ვაი-ფაი", latin: "wifi", en: "wifi", domain: "hotel_stay", day: 14, core: false, acceptLatin: ["wi fi", "wi-fi", "interneti"] }),
+  // Day 9 — checkout / exit with dinner
+  v({ id: "nakhvamdis", ka: "ნახვამდის", latin: "nakhvamdis", en: "goodbye", domain: "greetings_politeness", day: 9, core: true, acceptLatin: ["naxvamdis", "gagimarjos"] }),
+  v({ id: "gagimarjos", ka: "გაგიმარჯოს", latin: "gagimarjos", en: "hello reply (to gamarjoba)", domain: "greetings_politeness", day: 9, core: false }),
+  v({ id: "check_out", ka: "გაწერა", latin: "gatsereba", en: "check-out", domain: "hotel_stay", day: 9, core: true, acceptLatin: ["checkout", "check out"] }),
+  v({ id: "taksi_d14", ka: "ტაქსი", latin: "taksi", en: "taxi", domain: "taxi_directions", day: 9, core: true, acceptLatin: ["taxi"] }),
+  v({ id: "madloba_d14", ka: "მადლობა", latin: "madloba", en: "thank you", domain: "greetings_politeness", day: 9, core: true }),
+  v({ id: "wifi_d14", ka: "ვაი-ფაი", latin: "wifi", en: "wifi", domain: "hotel_stay", day: 9, core: false, acceptLatin: ["wi fi", "wi-fi", "interneti"] }),
 ];
 
 /** Teach/C days use that day's deck; pure R days remix prior core bands. */
@@ -174,11 +174,11 @@ export function vocabForDay(day: number): GeorgiaVocabItem[] {
     4: [1, 2, 3],
     7: [1, 3, 5],
     8: [1, 3, 5],
-    10: [3, 5, 9],
-    13: [3, 5, 9, 12],
-    16: [3, 5, 14],
-    17: [6, 9, 11, 12],
-    18: [5, 6, 14, 15],
+    11: [3, 5, 9, 10],
+    14: [5, 9, 10, 13],
+    16: [3, 5, 9],
+    17: [6, 10, 12, 13],
+    18: [5, 6, 9, 15],
   };
   if (rBands[day]) {
     const days = rBands[day]!;

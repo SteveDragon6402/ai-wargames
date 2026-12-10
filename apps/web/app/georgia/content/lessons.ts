@@ -312,7 +312,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   },
   {
     id: "mountain_taxi",
-    day: 9,
+    day: 10,
     title: "Gudauri & weather",
     whyTip: "Place names on vouchers look like what you say (gudauri).",
     teach: "Destination Gudauri, stop here, and soft weather: cold / snow / warm / good.",
@@ -343,7 +343,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   },
   {
     id: "directions",
-    day: 11,
+    day: 12,
     title: "Left, right, where?",
     whyTip: "sad aris + place; toilet on the door has a cognate look.",
     teach: "Sad aris + place (café, toilet). Left, right, straight. Ticket word for later.",
@@ -407,7 +407,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   },
   {
     id: "reinforce_transit",
-    day: 10,
+    day: 11,
     title: "Transit + pay remix",
     whyTip: "Same trip words, new combination — listen before you peek.",
     teach: "No new words. Remix taxi/Gudauri and pay/bill.",
@@ -438,7 +438,7 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   },
   {
     id: "rental_lift",
-    day: 12,
+    day: 13,
     title: "Rental + lift",
     whyTip: "Board words (zoma, ghiaa) vs spoken rental ask — same trip, two surfaces.",
     teach: "Two kits and size at rental, then ski pass / sabagiro / ghiaa on the board.",
@@ -471,10 +471,10 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   },
   {
     id: "reinforce_mountain",
-    day: 13,
+    day: 14,
     title: "Mountain / pay / hotel remix",
     whyTip: "Consolidation before the late heavies — listen first.",
-    teach: "No new words. Remix rental/lift/where with hotel and pay from earlier days.",
+    teach: "No new words. Post-rental consolidation — remix rental/lift/where with hotel and pay. Dinner was already taught.",
     examples: [
       { usage: "Mountain", ka: "საბაგირო", latin: "sabagiro", en: "lift" },
       { usage: "Mountain", ka: "ორი კომპლექტი", latin: "ori komplekti", en: "two sets" },
@@ -502,10 +502,10 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   },
   {
     id: "dinner_exit",
-    day: 14,
+    day: 9,
     title: "Dinner + checkout",
-    whyTip: "First dinner teach: dinner/bill then a short goodbye — nakhvamdis, not gagimarjos.",
-    teach: "Order khachapuri/khinkali, ask the bill, then short checkout (gatsereba) and goodbye (nakhvamdis). Later days reinforce.",
+    whyTip: "First dinner teach before the mountain arc — nakhvamdis, not gagimarjos.",
+    teach: "Order khachapuri/khinkali, ask the bill, then short checkout (gatsereba) and goodbye (nakhvamdis). Mountain days come after; late days reinforce only.",
     examples: [
       { usage: "Food", ka: "ხაჭაპური", latin: "khachapuri", en: "khachapuri" },
       { usage: "Food", ka: "ხინკალი", latin: "khinkali", en: "khinkali" },
@@ -576,9 +576,9 @@ export const GEORGIA_LESSONS: GeorgiaLesson[] = [
   {
     id: "reinforce_late_dinner",
     day: 16,
-    title: "Dinner / exit remix",
+    title: "Dinner / checkout reinforce",
     whyTip: "Reinforce-only — same dinner and checkout lines, listen first.",
-    teach: "No new words. Remix dinner/bill and checkout/goodbye.",
+    teach: "No new words. Reinforce dinner/bill and checkout/goodbye first taught on day 9.",
     examples: [
       { usage: "Food", ka: "ხაჭაპური", latin: "khachapuri", en: "khachapuri" },
       { usage: "Bill", ka: "ანგარიში", latin: "angarishi", en: "the bill" },
