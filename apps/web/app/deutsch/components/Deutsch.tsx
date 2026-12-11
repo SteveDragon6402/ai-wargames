@@ -527,7 +527,10 @@ export function Deutsch() {
             onClick={() => {
               if (inConvo) return;
               if (sheet === "map") setSheet("none");
-              else g.openMapSheet();
+              else {
+                setPhoneOpen(false);
+                g.openMapSheet();
+              }
             }}
           />
           <button
@@ -959,6 +962,7 @@ export function Deutsch() {
           replay={g.mapTutorialReplay}
           onClose={g.dismissMapTutorial}
           onOpenMap={() => {
+            setPhoneOpen(false);
             g.dismissMapTutorial();
             g.openMapSheet();
           }}
