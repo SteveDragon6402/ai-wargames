@@ -902,7 +902,7 @@ export function useDeutsch() {
           editorId = "jonas";
           editorBriefDe = "Zu kurz.";
           editorOpeningDe =
-            "Passt scho ned — das ist zu dünn für die Spalte. Schreib ordentlich aus, gell.";
+            "Das ist zu dünn für die Spalte. Schreib ordentlich aus — Streitfrage, Stimmen, Schluss.";
         }
       }
 
@@ -1243,8 +1243,8 @@ function offlineNpcLine(personId: PersonId, day: number, flags: string[]): strin
         : "Zeig mir Papiere, keine Theorien.";
     case "jonas":
       return hasFlag(flags, "suspect_board_open")
-        ? "Vier Namen an der Wand, gell. Streich nur mit Beleg."
-        : "Pass schon. Hör dich um, aber vorsichtig.";
+        ? "Vier Namen an der Wand. Streich nur mit Beleg — sonst bleibt das Wunschdenken."
+        : "Alles klar. Hör dich um, aber vorsichtig — und bring mir was Belastbares.";
     case "tom":
       return "Deadline. Kalle nicht mit Layout-Kleber füttern. Sonst: später.";
     case "steen":

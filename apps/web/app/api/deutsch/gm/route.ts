@@ -160,7 +160,7 @@ function offlineJudge(flags: string[], text: string): Judgement {
     opinionDeltas: [
       { personId: "mira", delta: 1, noteDe: "Sauber publiziert, Quelle geschützt." },
       { personId: "anke", delta: 1, noteDe: "Belegkette trägt." },
-      { personId: "jonas", delta: 1, noteDe: "Craft okay, gell." },
+      { personId: "jonas", delta: 1, noteDe: "Craft okay — saubere Struktur." },
     ],
     smsBeats: [
       {
@@ -207,6 +207,7 @@ Mystery facts are fixed — do not invent new plot. Vary ONLY consequences.
 Criteria: sensationalist? claimsSupported by flags? fairToSources (esp. Leyla)? toneMeasured?
 Examples: unsupported/sensational → Rheinaue legal letter, correction, angry Steen/readers, Mira trust down.
 Careful well-sourced → praise, follow-up tips, sources open up, trust up.
+All German player-facing strings (summaryDe, consequenceLines, noteDe, smsBeats textDe): Standarddeutsch only — no regional dialect word-forms (no gell, fei, passt scho, Servus-as-dialect, net-for-nicht, des-for-das, etc.). Rich register OK.
 Call judge_publish.`,
       tools: [TOOL],
       tool_choice: { type: "tool", name: "judge_publish" },

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
-import { personById } from "@/app/deutsch/content/people";
+import { DEUTSCH_SPEECH_RULE, personById } from "@/app/deutsch/content/people";
 import { ankeMayNameRheinaue, hasFlag } from "@/app/deutsch/lib/mystery";
 
 export const maxDuration = 60;
@@ -88,7 +88,7 @@ HARD MYSTERY RULES:
 - Clerk: insist file is complete unless player already earned clerk_named_steen (${hasFlag(flags, "clerk_named_steen")}).
 - Leyla: do not volunteer missing-memo substance; titled asks are handled server-side.
 - Soil agency: never quote other clients.
-- German only in spoken lines.
+${DEUTSCH_SPEECH_RULE}
 - Never mention tools, flags, Review, or being an AI.
 Day ${day}. Place: ${body.placeId ?? "?"}. Flags (private): ${flags.slice(0, 40).join(", ") || "(none)"}.
 `;
