@@ -382,23 +382,23 @@ export function Deutsch() {
       />
       <div className="absolute inset-0 bg-gradient-to-t from-[#1a1612]/95 via-[#1a1612]/35 to-[#1a1612]/45" />
 
-      {/* Top HUD — titles wrap/resize; never clip at 375/390/desktop */}
+      {/* Top HUD — titles wrap at word boundaries; never ellipsis-truncate */}
       <header className="safe-top relative z-30 flex items-start justify-between gap-2 px-2 py-2 sm:px-4">
-        <div className="min-w-0 max-w-[min(58%,18rem)] rounded-xl bg-[#1a1612]/55 px-2.5 py-2 backdrop-blur-md sm:max-w-sm sm:px-3">
-          <p className="text-[10px] font-bold uppercase leading-snug tracking-[0.12em] text-[#c4a574] sm:text-[11px]">
+        <div className="min-w-0 flex-1 basis-[min(100%,14.5rem)] rounded-xl bg-[#1a1612]/55 px-2.5 py-2 backdrop-blur-md sm:max-w-md sm:basis-auto sm:px-3">
+          <p className="text-[10px] font-bold uppercase leading-snug tracking-[0.08em] text-[#c4a574] sm:text-[11px]">
             Tag {g.day}/{g.maxDay}
-            <span className="mt-0.5 block normal-case tracking-normal text-[11px] font-semibold text-[#e8dcc8] sm:text-[12px]">
+            <span className="mt-0.5 block whitespace-normal break-words normal-case tracking-normal text-[11px] font-semibold leading-snug text-[#e8dcc8] sm:text-[12px]">
               {g.plan.titleDe}
             </span>
           </p>
           <p
-            className="mt-1 break-words font-serif text-[12px] font-semibold leading-snug text-[#f3ebe0] sm:text-[15px]"
+            className="mt-1 whitespace-normal break-words font-serif text-[12px] font-semibold leading-snug text-[#f3ebe0] [overflow-wrap:anywhere] sm:text-[15px] sm:[overflow-wrap:break-word]"
             title={locationName}
           >
             {locationName}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex max-w-[52%] shrink-0 flex-wrap items-center justify-end gap-1 sm:max-w-none sm:gap-2">
           <GameIconBtn
             src={DEUTSCH_ASSETS.icons.map}
             label="Karte"

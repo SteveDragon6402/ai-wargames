@@ -36,7 +36,7 @@ const TOOL: Anthropic.Tool = {
       feedbackSummary: {
         type: "string",
         description:
-          "Full German tutor prose (6–12 sentences) with axes A–F notes and «quoted» player snippets + rewrites.",
+          "REQUIRED long German tutor prose (8–14 sentences). Must include: Textsorte fit; Register; ≥1 Partikel note; K.I/II; Nominal↔Verbal; grammar only if meaning broke; and 2–4 «quoted» player snippets with concrete rewrites. Never a one-line generic tip.",
       },
       axes: {
         type: "object",
@@ -48,14 +48,6 @@ const TOOL: Anthropic.Tool = {
           E_nominal_verbal: { type: "string" },
           F_grammar: { type: "string" },
         },
-        required: [
-          "A_textsorte",
-          "B_register",
-          "C_particles",
-          "D_konjunktiv",
-          "E_nominal_verbal",
-          "F_grammar",
-        ],
       },
       corrections: {
         type: "array",
@@ -71,30 +63,102 @@ const TOOL: Anthropic.Tool = {
       editorId: {
         type: "string",
         enum: ["mira", "jonas", "tom"],
-        description: "Who walks over if revise: mira (ethics/sources/publish), jonas (craft), tom (layout/length).",
+        description: "Who walks over if revise: mira (ethics/sources), jonas (craft), tom (layout/length).",
       },
       editorBriefDe: {
         type: "string",
-        description:
-          "Private brief for the editor NPC: concrete problems to raise in German VN talk. Not shown as a reject banner.",
+        description: "Private brief for the editor NPC if revise.",
       },
       editorOpeningDe: {
         type: "string",
-        description: "First spoken German line when the editor appears (in character).",
+        description: "First spoken German line when the editor appears.",
       },
     },
-    required: ["scoreBand", "feedbackSummary", "axes", "corrections", "editorId", "editorBriefDe", "editorOpeningDe"],
+    // Keep required minimal so open-weight fallbacks still fill the long summary first.
+    required: ["scoreBand", "feedbackSummary"],
   },
 };
 
-function formatCoach(input: {
-  feedbackSummary?: string;
-  axes?: Record<string, string>;
-  corrections?: { quote?: string; noteDe?: string }[];
-}): string | null {
-  const summary = typeof input.feedbackSummary === "string" ? input.feedbackSummary.trim() : "";
-  if (!summary) return null;
+function snippet(text: string, max = 72): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max - 1)}…`;
+}
 
+function pickQuotes(text: string): string[] {
+  const sentences = text
+    .split(/(?<=[.!?…])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 24);
+  if (sentences.length >= 2) return [sentences[0], sentences[Math.min(2, sentences.length - 1)]];
+  if (sentences.length === 1) return [sentences[0]];
+  return [snippet(text, 90)];
+}
+
+/** Deterministic full-ish coach so publish never ships the one-line GENERIC_FALLBACK. */
+function localPublishCoach(text: string, textsorte: string, brief: string): string {
+  const quotes = pickQuotes(text);
+  const hasParticle = /\b(wohl|doch|halt|eben|immerhin|eigentlich|zugegeben|freilich)\b/i.test(text);
+  const hasKI = /\b(sei|wäre|hätte|würde|könnte|müsse|solle)\b/i.test(text);
+  const words = text.split(/\s+/).filter(Boolean).length;
+
+  const axisA =
+    textsorte === "debate"
+      ? words >= 90
+        ? "Debattenrahmen erkennbar (Streitfrage / Stimmen)."
+        : "Debattenrahmen dünn — Streitfrage und Gegenstimme schärfen."
+      : textsorte === "agony"
+        ? "Kummerkasten-Register: Rat, nicht Reportage."
+        : textsorte === "bookrec"
+          ? "Bücher-Tipp: Empfehlung + Begründung prüfen."
+          : "Investigativ: Belege und Quellen schützen.";
+
+  const corr = quotes
+    .slice(0, 3)
+    .map((q, i) => {
+      if (i === 0 && !hasKI && /sagt|meint|laut|kritiker|befürworter/i.test(q)) {
+        return `«${snippet(q)}» — Position referieren im Konjunktiv I (z. B. »… sei …« / »… habe …«).`;
+      }
+      if (i === 1 && !hasParticle) {
+        return `«${snippet(q)}» — eine Abtönung einbauen (wohl / immerhin / zugegeben), printgeeignet.`;
+      }
+      return `«${snippet(q)}» — Satzrhythmus prüfen: öffentlicher Verbalstil statt Notiztelegramm.`;
+    })
+    .join("\n");
+
+  return `Desk-Coach (C2) zum veröffentlichten Stück — Textsorte ${textsorte}.
+${brief ? `Brief-Anker: ${snippet(brief, 140)}` : ""}
+
+Das Stück ist raus. Länge ca. ${words} Wörter. ${
+    hasParticle ? "Mindestens eine Partikel/Abtönung ist greifbar." : "Partikeln fehlen noch weitgehend."
+  } ${
+    hasKI ? "Konjunktiv-Spuren sind da — gut für vermittelte Stimmen." : "Konjunktiv I bei Referaten absichern."
+  }
+
+Achsen:
+A Textsorte: ${axisA}
+B Register: Öffentliche Spalte — kein Slack-Ton, kein Touristen-Höflichkeitswatt.
+C Partikeln: ${hasParticle ? "vorhanden — bewusst halten." : "noch dünn — eine klare Abtönung setzen."}
+D Konjunktiv: ${hasKI ? "Ansätze da — Referate konsequent im K.I." : "Referate nicht im Indikativ stehen lassen."}
+E Nominal↔Verbal: Dichte Infos in lesbare Verbalzüge übersetzen.
+F Grammatik: Nur wo Sinn oder Register bricht.
+
+Korrekturen:
+${corr}`;
+}
+
+function formatCoach(
+  input: {
+    feedbackSummary?: string;
+    axes?: Record<string, string>;
+    corrections?: { quote?: string; noteDe?: string }[];
+    editorBriefDe?: string;
+  },
+  fallbackText: string,
+  textsorte: string,
+  brief: string,
+): { text: string; source: "model" | "model_partial" | "local" } {
+  const summary = typeof input.feedbackSummary === "string" ? input.feedbackSummary.trim() : "";
   const axisOrder = [
     ["A_textsorte", "A Textsorte"],
     ["B_register", "B Register"],
@@ -123,10 +187,28 @@ function formatCoach(input: {
     })
     .filter(Boolean);
 
-  const parts = [summary];
-  if (axisLines.length) parts.push(`Achsen:\n${axisLines.join("\n")}`);
-  if (corrLines.length) parts.push(`Korrekturen:\n${corrLines.join("\n")}`);
-  return parts.join("\n\n");
+  const briefDe = typeof input.editorBriefDe === "string" ? input.editorBriefDe.trim() : "";
+
+  if (summary && summary !== GENERIC_FALLBACK && summary.length >= 80) {
+    const parts = [summary];
+    if (axisLines.length) parts.push(`Achsen:\n${axisLines.join("\n")}`);
+    if (corrLines.length) parts.push(`Korrekturen:\n${corrLines.join("\n")}`);
+    return { text: parts.join("\n\n"), source: "model" };
+  }
+
+  if (axisLines.length >= 3 || corrLines.length >= 1 || (briefDe && briefDe.length > 40)) {
+    const parts = [
+      summary && summary !== GENERIC_FALLBACK
+        ? summary
+        : briefDe || "Desk-Nachbearbeitung aus Modell-Teilfeldern:",
+    ];
+    if (axisLines.length) parts.push(`Achsen:\n${axisLines.join("\n")}`);
+    if (corrLines.length) parts.push(`Korrekturen:\n${corrLines.join("\n")}`);
+    const joined = parts.join("\n\n");
+    if (joined.length >= 80) return { text: joined, source: "model_partial" };
+  }
+
+  return { text: localPublishCoach(fallbackText, textsorte, brief), source: "local" };
 }
 
 function hardReviseReason(
@@ -160,11 +242,18 @@ function hardReviseReason(
     };
   }
   if (text.length < 80) {
+    const opening =
+      textsorte === "agony"
+        ? "Zu dünn für den Kummerkasten, gell — anerkennen, einordnen, zwei Optionen, Grenzsatz."
+        : textsorte === "bookrec"
+          ? "Das ist kein Bücher-Tipp — Empfehlung und Begründung ausformulieren."
+          : textsorte.includes("investigativ")
+            ? "Zu dünn für Investigativ. Belege, Stimmen, Schluss — und keine Quelle verbrennen."
+            : "Passt scho ned — das ist zu dünn für die Spalte. Schreib ordentlich aus, gell. Streitfrage, Stimmen, Schluss.";
     return {
-      editorId: "jonas",
+      editorId: textsorte.includes("investigativ") ? "mira" : "jonas",
       reasonDe: "Zu kurz für die Textsorte.",
-      openingDe:
-        "Passt scho ned — das ist zu dünn für die Spalte. Schreib ordentlich aus, gell. Streitfrage, Stimmen, Schluss.",
+      openingDe: opening,
     };
   }
   return null;
@@ -185,25 +274,16 @@ export async function POST(req: NextRequest) {
   const textsorte = body.textsorte ?? "debate";
   const pass = typeof body.pass === "number" && body.pass > 0 ? Math.floor(body.pass) : 1;
   const forcePublish = pass >= MAX_FORCE_PUBLISH_PASS;
+  const promptDe = body.promptDe ?? "";
 
   const hard = hardReviseReason(text, secondary, flags, day, textsorte);
 
   // Soft gate: diegetic revise via editor — never a "rejected" system banner.
-  // On 3rd+ pass we still coach but force publish with remarks (avoid infinite loop).
   if (hard && !forcePublish) {
-    const tutor = `Redaktionsschleife (Pass ${pass}): ${hard.reasonDe}
-
-Achsen:
-A Textsorte: Prüfen, ob die Spalte trägt.
-B Register: Desk vs Öffentlichkeit.
-D Konjunktiv: K.I bei Referaten.
-F Grammatik: nur wo Sinn bricht.
-
-Korrekturen:
-«(gesamter Entwurf)» — ${hard.reasonDe}`;
+    const tutor = localPublishCoach(text || "(leer)", textsorte, promptDe);
     return NextResponse.json({
       scoreBand: "revise",
-      feedbackSummary: tutor,
+      feedbackSummary: `Redaktionsschleife (Pass ${pass}): ${hard.reasonDe}\n\n${tutor}`,
       editorId: hard.editorId,
       editorBriefDe: hard.reasonDe,
       editorOpeningDe: hard.openingDe,
@@ -215,40 +295,36 @@ Korrekturen:
   const client = anthropicClient();
   if ("error" in client) {
     console.warn("[deutsch/writing] offline client — day", day, textsorte, client.error);
-    if (forcePublish || !hard) {
-      return NextResponse.json({
-        scoreBand: "publish",
-        feedbackSummary:
-          "Offline-Coach: Stück geht raus mit Vorbehalt. Prüfe Textsorte (A), Register (B), Partikeln (C), K.I (D).",
-        editorId: "mira",
-        editorBriefDe: "",
-        editorOpeningDe: "",
-        pass,
-        forcePublish,
-        fallbackReason: "no_client",
-      });
-    }
+    return NextResponse.json({
+      scoreBand: "publish",
+      feedbackSummary: localPublishCoach(`${text}\n${secondary}`, textsorte, promptDe),
+      editorId: "mira",
+      editorBriefDe: "",
+      editorOpeningDe: "",
+      pass,
+      forcePublish,
+      fallbackReason: "no_client",
+    });
   }
 
   try {
-    if ("error" in client) throw new Error(String(client.error));
-
     const result = await createMessage(client, {
-      max_tokens: 1600,
+      max_tokens: 2200,
       system: `You are the C2 desk writing coach for Die Querschrift (B2→C2).
 Always call score_writing.
-Axes: A Textsorte 30%, B Register 20%, C Particles 15%, D Konjunktiv 15%, E Nominal↔Verbal 10%, F Grammar 10%.
-Bands: publish (desk accepts) OR revise (an editor must talk in person — Mira ethics/sources, Jonas craft, Tom layout/length).
-Never invent mystery facts. Prefer German metalanguage.
-If pass>=${MAX_FORCE_PUBLISH_PASS}, prefer publish with remarks (deadline).
-Current pass: ${pass}. forcePublish hint: ${forcePublish}.`,
+feedbackSummary MUST be long German tutor prose with «quoted» player lines — never a one-liner.
+Axes weights: A 30% B 20% C 15% D 15% E 10% F 10%.
+Bands: publish OR revise (editor talk: Mira ethics/sources, Jonas craft, Tom layout).
+If pass>=${MAX_FORCE_PUBLISH_PASS}, prefer publish with remarks.
+Current pass: ${pass}. forcePublish: ${forcePublish}.
+Never invent mystery facts.`,
       tools: [TOOL],
       tool_choice: { type: "tool", name: "score_writing" },
       messages: [
         {
           role: "user",
           content: `Day ${day}. Textsorte ${textsorte}. Pass ${pass}.
-Brief: ${body.promptDe ?? ""}
+Brief: ${promptDe}
 Flags: ${flags.slice(0, 40).join(", ")}
 
 Text:
@@ -257,7 +333,7 @@ ${text}
 Secondary:
 ${secondary || "(none)"}
 
-Call score_writing with axes A–F, quoted corrections, and editor fields.`,
+Call score_writing. feedbackSummary must quote the player.`,
         },
       ],
     });
@@ -270,8 +346,7 @@ Call score_writing with axes A–F, quoted corrections, and editor fields.`,
       });
       return NextResponse.json({
         scoreBand: forcePublish || !hard ? "publish" : "revise",
-        feedbackSummary:
-          "Coach unreachable — provisional desk note. Partikeln/K.I prüfen. (logged)",
+        feedbackSummary: localPublishCoach(`${text}\n${secondary}`, textsorte, promptDe),
         editorId: hard?.editorId ?? "jonas",
         editorBriefDe: hard?.reasonDe ?? "Craft nachschärfen.",
         editorOpeningDe:
@@ -293,9 +368,13 @@ Call score_writing with axes A–F, quoted corrections, and editor fields.`,
         stop: result.stop_reason,
         proseLen: prose.length,
       });
+      const feedback =
+        prose.length > 80
+          ? prose.slice(0, 4000)
+          : localPublishCoach(`${text}\n${secondary}`, textsorte, promptDe);
       return NextResponse.json({
         scoreBand: forcePublish ? "publish" : "revise",
-        feedbackSummary: prose.length > 80 ? prose.slice(0, 4000) : GENERIC_FALLBACK,
+        feedbackSummary: feedback,
         editorId: "jonas",
         editorBriefDe: "Coach-Parse fehlgeschlagen — Craft-Check.",
         editorOpeningDe: "Ich schau mir das nochmal mit dir an. Schreib denselben Winkel schärfer.",
@@ -320,10 +399,21 @@ Call score_writing with axes A–F, quoted corrections, and editor fields.`,
     if (forcePublish) band = "publish";
     if (hard && !forcePublish) band = "revise";
 
-    const formatted = formatCoach(input) ?? GENERIC_FALLBACK;
-    if (!input.feedbackSummary) {
-      console.warn("[deutsch/writing] empty feedbackSummary after tool", { day, textsorte, pass });
+    const { text: formatted, source } = formatCoach(
+      input,
+      `${text}\n${secondary}`,
+      textsorte,
+      promptDe,
+    );
+    if (source !== "model") {
+      console.warn("[deutsch/writing] coach source", { day, textsorte, pass, source, band });
     }
+
+    // Never return the bare GENERIC_FALLBACK on a publish path.
+    const safeFeedback =
+      formatted.trim() === GENERIC_FALLBACK
+        ? localPublishCoach(`${text}\n${secondary}`, textsorte, promptDe)
+        : formatted;
 
     const editorId =
       input.editorId === "mira" || input.editorId === "jonas" || input.editorId === "tom"
@@ -334,8 +424,8 @@ Call score_writing with axes A–F, quoted corrections, and editor fields.`,
       scoreBand: band,
       feedbackSummary:
         forcePublish && hard
-          ? `${formatted}\n\n(Dritter Pass — Mira lässt mit Vorbehalt drucken.)`
-          : formatted,
+          ? `${safeFeedback}\n\n(Dritter Pass — Mira lässt mit Vorbehalt drucken.)`
+          : safeFeedback,
       editorId,
       editorBriefDe:
         typeof input.editorBriefDe === "string" && input.editorBriefDe.trim()
@@ -348,6 +438,7 @@ Call score_writing with axes A–F, quoted corrections, and editor fields.`,
             "Komm kurz rüber. Das Stück ist noch nicht druckreif — ich sag dir warum.",
       pass,
       forcePublish,
+      coachSource: source,
     });
   } catch (err) {
     console.warn("[deutsch/writing] exception", {
@@ -358,8 +449,7 @@ Call score_writing with axes A–F, quoted corrections, and editor fields.`,
     });
     return NextResponse.json({
       scoreBand: forcePublish ? "publish" : "revise",
-      feedbackSummary:
-        "Coach unreachable — provisional note. Revise particles/K.I if needed. (logged)",
+      feedbackSummary: localPublishCoach(`${text}\n${secondary}`, textsorte, promptDe),
       editorId: hard?.editorId ?? "mira",
       editorBriefDe: hard?.reasonDe ?? "Nacharbeit.",
       editorOpeningDe:

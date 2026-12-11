@@ -204,6 +204,24 @@ async function createWithOpenFallback(
           max_tokens: body.max_tokens,
           messages: oaMessages,
           ...(oaTools && oaTools.length ? { tools: oaTools } : {}),
+          // Honor Anthropic-style tool_choice so deutsch/writing & review don't silently skip tools.
+          ...(body.tool_choice &&
+          typeof body.tool_choice === "object" &&
+          "type" in body.tool_choice &&
+          body.tool_choice.type === "tool" &&
+          "name" in body.tool_choice
+            ? {
+                tool_choice: {
+                  type: "function",
+                  function: { name: (body.tool_choice as { name: string }).name },
+                },
+              }
+            : body.tool_choice &&
+                typeof body.tool_choice === "object" &&
+                "type" in body.tool_choice &&
+                body.tool_choice.type === "any"
+              ? { tool_choice: "required" }
+              : {}),
         }),
       });
       if (!res.ok) {
