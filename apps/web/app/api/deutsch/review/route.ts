@@ -71,6 +71,8 @@ const TOOL: Anthropic.Tool = {
 function clean(raw: string): string {
   return raw
     .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+    // Never leave raw unlock JSON arrays inside tutor prose.
+    .replace(/\[[\s\S]*?(?:"Name notiert|"Ort |"Person |"Verdachtstafel|"Spur:)[\s\S]*?\]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

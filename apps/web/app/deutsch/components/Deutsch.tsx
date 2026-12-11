@@ -138,7 +138,9 @@ export function Deutsch() {
   const [smsBusy, setSmsBusy] = useState(false);
   const [officePlan, setOfficePlan] = useState(true);
   const [taskFocus, setTaskFocus] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<SheetKind>("none");
+  // Single sheet owner = useDeutsch (HUD Karte / openMapSheet must flip the same state).
+  const sheet = g.sheet as SheetKind;
+  const setSheet = g.setSheet as (s: SheetKind | ((prev: SheetKind) => SheetKind)) => void;
 
   draftRef.current = draft;
   draft2Ref.current = draft2;
@@ -1651,6 +1653,8 @@ function PhoneUI({
 function stripReviewMarkup(text: string): string {
   return text
     .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+    // Models sometimes dump storyUnlocks as a JSON array into analysis.
+    .replace(/\[[\s\S]*?(?:"Name notiert|"Ort |"Person |"Verdachtstafel|"Spur:)[\s\S]*?\]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
