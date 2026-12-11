@@ -243,7 +243,7 @@ export function Sejour() {
               <button type="button" className="rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => stay.setBookOpen(true)}>
                 Phrasebook ({stay.save.phrases.length})
               </button>
-              <a href="/home" className="rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">Leave</a>
+              <a href="/course" className="rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">Leave</a>
               <button
                 type="button"
                 className="rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5"

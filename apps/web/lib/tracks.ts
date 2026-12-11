@@ -1,4 +1,4 @@
-/** Parallel learning tracks on the same deploy. Default remains French Le Séjour. */
+/** Parallel learning tracks on the same deploy. Menu lands on /home; each track has its own hub. */
 export const TRACKS = ["sejour", "georgia"] as const;
 export type TrackId = (typeof TRACKS)[number];
 
@@ -7,6 +7,7 @@ export const TRACK_META: Record<
   {
     id: TrackId;
     label: string;
+    language: string;
     tagline: string;
     href: string;
     days: number;
@@ -15,16 +16,18 @@ export const TRACK_META: Record<
   sejour: {
     id: "sejour",
     label: "Le Séjour",
+    language: "French",
     tagline: "Four weeks in Saint-Aubin with Madame Rousseau.",
-    href: "/home",
+    href: "/course",
     days: 28,
   },
   georgia: {
     id: "georgia",
     label: "Tourist Mode — Georgia",
-    tagline: "Fourteen days of beginner Georgian for a ski trip.",
+    language: "Georgian",
+    tagline: "Beginner Georgian for a ski trip — short lessons, then real conversations.",
     href: "/georgia",
-    days: 14,
+    days: 18,
   },
 };
 

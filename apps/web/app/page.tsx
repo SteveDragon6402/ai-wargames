@@ -44,6 +44,8 @@ export default function StartMenuPage() {
         if (data?.googleConfigured) setGoogleConfigured(true);
         if (data?.user) {
           setUser(data.user);
+          // Land on the equal-weight game menu — never skip into French alone.
+          window.location.replace("/home");
         }
       })
       .catch(() => {})
@@ -101,11 +103,6 @@ export default function StartMenuPage() {
     }
   }
 
-  async function handleLogout() {
-    await fetch("/api/auth/me", { method: "DELETE" });
-    setUser(null);
-  }
-
   return (
     <main className="min-h-dvh bg-[#f5efe2] text-[#231b12] px-4 py-10 flex flex-col items-center justify-center">
       <div className="w-full max-w-xl rounded-2xl border-2 border-[#3c2d1e]/25 bg-[#fbf7ee] p-7 shadow-xl">
@@ -116,30 +113,9 @@ export default function StartMenuPage() {
           Four weeks with Madame Rousseau. One lesson, then the village.
         </p>
 
-        {checking ? (
+        {checking || user ? (
           <div className="mt-8 rounded-xl border border-[#3c2d1e]/15 bg-[#f3ead8] p-6 text-center text-sm text-[#5c4934]">
-            Checking saved browser session…
-          </div>
-        ) : user ? (
-          <div className="mt-8 space-y-3">
-            <a
-              href="/home"
-              className="block w-full rounded-xl bg-[#231b12] px-5 py-4 text-center text-lg font-bold text-[#fbf7ee]"
-            >
-              Le Séjour
-            </a>
-            <a
-              href="/georgia"
-              className="block w-full rounded-xl border-2 border-[#231b12]/25 bg-[#e8f0eb] px-5 py-4 text-center text-lg font-bold text-[#1c2a24]"
-            >
-              Tourist Mode — Georgia
-            </a>
-            <p className="text-center text-[13px] text-[#6e563a]">
-              Same account. French stay or beginner Georgian for a ski trip.
-            </p>
-            <button type="button" onClick={handleLogout} className="mt-2 text-sm font-semibold text-[#6e563a] underline">
-              Not {user.name}? Sign out
-            </button>
+            {user ? "Opening your games…" : "Checking saved browser session…"}
           </div>
         ) : (
           <div className="mt-6 flex flex-col gap-5">
