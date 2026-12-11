@@ -33,11 +33,6 @@ const FLAG_TASKS: { flag: string; titleDe: string; nextDe: string; dayMin?: numb
     nextDe: "Belege-Icon → Index 6 vs Inhalt 4 dem Archiv vorlegen — wer hat Seiten entfernt?",
   },
   {
-    flag: "present_index_ok",
-    titleDe: "Index-Mismatch vorlegen",
-    nextDe: "Belege-Icon → Index+Inhalt dem Archiv-Clerk vorlegen.",
-  },
-  {
     flag: "suspect_board_open",
     titleDe: "Verdachtstafel öffnen",
     nextDe: "Nach Steen-Gespräch: Verdacht-Icon — vier Kandidaten.",
@@ -68,22 +63,48 @@ const FLAG_TASKS: { flag: string; titleDe: string; nextDe: string; dayMin?: numb
     dayMin: 3,
   },
   {
+    flag: "found_tenant_memo",
+    titleDe: "Mieter-Memo rekonstruieren",
+    nextDe: "Amt-Linie / Mieter:innen — Notizen sichern.",
+    dayMin: 4,
+  },
+  {
+    flag: "found_soil_retest",
+    titleDe: "Boden-Retest abholen",
+    nextDe: "Amt-Linie: Retest-Ergebnis für diese Parzelle.",
+    dayMin: 4,
+  },
+  {
     flag: "elim_elster",
     titleDe: "Elster streichen",
     nextDe: "Anke → Elster-Kontakt; Shortlist sichern und vorlegen.",
     dayMin: 4,
   },
   {
-    flag: "rheinaue_confirmed",
+    flag: "confirm_rheinaue",
     titleDe: "Rheinaue bestätigen",
     nextDe: "Stadtbibliothek: Firmenclip + Schwester-Anzeige finden und vorlegen.",
     dayMin: 5,
   },
 ];
 
-const FLAG_LABELS: Record<string, string> = Object.fromEntries(
-  FLAG_TASKS.map((t) => [t.flag, t.titleDe]),
-);
+const FLAG_LABELS: Record<string, string> = {
+  ...Object.fromEntries(FLAG_TASKS.map((t) => [t.flag, t.titleDe])),
+  steen_interviewed: "Steen interviewen",
+  confirm_rheinaue: "Rheinaue bestätigen",
+  found_tenant_memo: "Mieter-Memo rekonstruieren",
+  found_soil_retest: "Boden-Retest abholen",
+  mira_greenlight: "Mira-Greenlight",
+  published_story: "Story publishen",
+  wrote_day_1: "Debatte #1 einreichen",
+  wrote_day_2: "Kummerkasten #1 einreichen",
+  wrote_day_3: "Bücher-Tipps #1 einreichen",
+  wrote_day_4: "Debatte #2 einreichen",
+  wrote_day_5: "Kummerkasten #2 einreichen",
+  wrote_day_6_book: "Bücher-Tipps #2 einreichen",
+  wrote_day_6_draft: "Investigativ-Draft einreichen",
+  wrote_day_7: "Investigativ publishen",
+};
 
 export function Deutsch() {
   const g = useDeutsch();

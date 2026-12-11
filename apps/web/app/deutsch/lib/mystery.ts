@@ -379,10 +379,52 @@ export function applyAnkeCatchup(flags: string[]): string[] {
   return addFlags(flags, "anke_catchup", "unlock_archive");
 }
 
-/** Soft investigation-enough check for a day. */
+/**
+ * Flags that are writing/publish *outcomes*, not investigation preconditions.
+ * Must not gate „Zum Schreiben“ or players hard-lock on D6/D7.
+ */
+const WRITING_OUTCOME_FLAGS = new Set([
+  "mira_greenlight",
+  "published_story",
+]);
+
+/** Soft investigation-enough check for a day (excludes wrote_* and writing outcomes). */
 export function investigationEnough(flags: string[], requiredFlags: string[], writingFlag: string): boolean {
-  const mysteryRequired = requiredFlags.filter((f) => f !== writingFlag && !f.startsWith("wrote_"));
+  const mysteryRequired = requiredFlags.filter(
+    (f) => f !== writingFlag && !f.startsWith("wrote_") && !WRITING_OUTCOME_FLAGS.has(f),
+  );
   return mysteryRequired.every((f) => hasFlag(flags, f));
+}
+
+/** Day-advance unlocks for city places / people (café, Amt, library). Pure — safe to re-run. */
+export function applyPlayDayUnlocks(
+  flags: string[],
+  unlockedPlaces: string[],
+  unlockedPeople: string[],
+  playDay: number,
+): { flags: string[]; unlockedPlaces: string[]; unlockedPeople: string[] } {
+  let nextFlags = flags;
+  let places = [...unlockedPlaces];
+  let people = [...unlockedPeople];
+
+  if (playDay >= 2) {
+    people = [...new Set([...people, "greta"])];
+  }
+  if (playDay >= 3) {
+    nextFlags = addFlags(nextFlags, "unlock_leyla", "unlock_cafe");
+    places = [...new Set([...places, "cafe"])];
+    people = [...new Set([...people, "leyla"])];
+  }
+  if (playDay >= 4) {
+    nextFlags = addFlags(nextFlags, "unlock_amt_phone");
+    places = [...new Set([...places, "amt_phone"])];
+  }
+  if (playDay >= 5) {
+    nextFlags = addFlags(nextFlags, "unlock_library");
+    places = [...new Set([...places, "library"])];
+    people = [...new Set([...people, "bibli"])];
+  }
+  return { flags: nextFlags, unlockedPlaces: places, unlockedPeople: people };
 }
 
 export function allPresentRecipes(): PresentRecipe[] {

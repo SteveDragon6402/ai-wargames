@@ -5,10 +5,12 @@ import {
   ankeCatchupSummary,
   ankeMayNameRheinaue,
   applyAnkeCatchup,
+  applyPlayDayUnlocks,
   applyPresentSuccess,
   evaluateLeylaAsk,
   evaluatePresent,
   findEvidence,
+  investigationEnough,
   noticeMissingTitles,
   openSuspectBoardAfterSteen,
   ownedEvidence,
@@ -217,4 +219,45 @@ test("Anke catch-up if archive skipped; never names Rheinaue", () => {
 test("Leyla without missing_titles_noticed stays closed", () => {
   const r = evaluateLeylaAsk(["found_index_6"], 3, "Was ist mit Bodenbelastung und Mieterschutz?");
   assert.equal(r.ok, false);
+});
+
+test("applyPlayDayUnlocks opens café D3, Amt D4, library D5", () => {
+  const d2 = applyPlayDayUnlocks([], ["office"], ["mira"], 2);
+  assert.ok(d2.unlockedPeople.includes("greta"));
+  assert.ok(!d2.unlockedPlaces.includes("cafe"));
+
+  const d3 = applyPlayDayUnlocks(d2.flags, d2.unlockedPlaces, d2.unlockedPeople, 3);
+  assert.ok(d3.unlockedPlaces.includes("cafe"));
+  assert.ok(d3.unlockedPeople.includes("leyla"));
+  assert.ok(d3.flags.includes("unlock_cafe"));
+
+  const d4 = applyPlayDayUnlocks(d3.flags, d3.unlockedPlaces, d3.unlockedPeople, 4);
+  assert.ok(d4.unlockedPlaces.includes("amt_phone"));
+
+  const d5 = applyPlayDayUnlocks(d4.flags, d4.unlockedPlaces, d4.unlockedPeople, 5);
+  assert.ok(d5.unlockedPlaces.includes("library"));
+  assert.ok(d5.unlockedPeople.includes("bibli"));
+});
+
+test("investigationEnough ignores mira_greenlight and published_story writing outcomes", () => {
+  assert.equal(
+    investigationEnough(
+      ["confirm_rheinaue"],
+      ["confirm_rheinaue", "wrote_day_6_book", "wrote_day_6_draft", "mira_greenlight"],
+      "wrote_day_6_book",
+    ),
+    true,
+  );
+  assert.equal(
+    investigationEnough(
+      ["confirm_rheinaue"],
+      ["confirm_rheinaue", "wrote_day_7", "published_story"],
+      "wrote_day_7",
+    ),
+    true,
+  );
+  assert.equal(
+    investigationEnough([], ["confirm_rheinaue", "wrote_day_6_book"], "wrote_day_6_book"),
+    false,
+  );
 });
