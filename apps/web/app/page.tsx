@@ -15,8 +15,6 @@ export default function StartMenuPage() {
   const [googleConfigured, setGoogleConfigured] = useState(false);
 
   const [inviteCode, setInviteCode] = useState("");
-  const [inviteValid, setInviteValid] = useState<boolean | null>(null);
-  const [inviteReason, setInviteReason] = useState("");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -51,26 +49,6 @@ export default function StartMenuPage() {
       .catch(() => {})
       .finally(() => setChecking(false));
   }, []);
-
-  async function verifyCode(code: string) {
-    const trimmed = code.trim().toUpperCase();
-    if (!trimmed) {
-      setInviteValid(null);
-      setInviteReason("");
-      return;
-    }
-    try {
-      const res = await fetch(`/api/invite/check?code=${encodeURIComponent(trimmed)}`);
-      const data = await res.json();
-      setInviteValid(Boolean(data.valid));
-      setInviteReason(data.reason || "");
-      if (data.valid) {
-        localStorage.setItem("sejour_invite_code", trimmed);
-      }
-    } catch {
-      setInviteValid(null);
-    }
-  }
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -125,36 +103,20 @@ export default function StartMenuPage() {
               <label className="block text-xs font-bold uppercase tracking-wider text-[#5c4934]">
                 1. Invite Code (required for new students)
               </label>
-              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+              <p className="mt-1.5 text-[13px] leading-snug text-[#4a3b2a]">
+                Enter your invite code, then sign in with Google or email below.
+              </p>
+              <div className="mt-2">
                 <input
                   type="text"
                   value={inviteCode}
                   onChange={(e) => {
                     setInviteCode(e.target.value.toUpperCase());
-                    setInviteValid(null);
                   }}
-                  onBlur={() => verifyCode(inviteCode)}
                   placeholder="e.g. SEJOUR2026"
-                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#3c2d1e]/30 bg-white px-3.5 py-2.5 font-mono text-base uppercase tracking-wider text-[#231b12]"
+                  className="min-h-11 w-full rounded-lg border border-[#3c2d1e]/30 bg-white px-3.5 py-2.5 font-mono text-base uppercase tracking-wider text-[#231b12]"
                 />
-                <button
-                  type="button"
-                  onClick={() => verifyCode(inviteCode)}
-                  className="min-h-11 shrink-0 rounded-lg border border-[#3c2d1e]/30 bg-[#e6dac3] px-4 py-2.5 text-sm font-bold text-[#231b12] hover:bg-[#dccbb0]"
-                >
-                  Check Code
-                </button>
               </div>
-              {inviteValid === true && (
-                <p className="mt-1.5 text-xs font-semibold text-emerald-800">
-                  ✓ Invite code valid! You can now sign in with Google or Email below.
-                </p>
-              )}
-              {inviteValid === false && (
-                <p className="mt-1.5 text-xs font-semibold text-red-700">
-                  ✕ {inviteReason || "Invalid invite code."}
-                </p>
-              )}
               <p className="mt-1.5 text-[12px] text-[#6e563a]">
                 Returning on a new device? Leave the invite code blank if your email is already registered.
               </p>
