@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
+import { DEUTSCH_SPEECH_RULE } from "@/app/deutsch/content/people";
 import { hasFlag } from "@/app/deutsch/lib/mystery";
 
 export const maxDuration = 60;
@@ -244,12 +245,12 @@ function hardReviseReason(
   if (text.length < 80) {
     const opening =
       textsorte === "agony"
-        ? "Zu dünn für den Kummerkasten, gell — anerkennen, einordnen, zwei Optionen, Grenzsatz."
+        ? "Zu dünn für den Kummerkasten — anerkennen, einordnen, zwei Optionen, Grenzsatz."
         : textsorte === "bookrec"
           ? "Das ist kein Bücher-Tipp — Empfehlung und Begründung ausformulieren."
           : textsorte.includes("investigativ")
             ? "Zu dünn für Investigativ. Belege, Stimmen, Schluss — und keine Quelle verbrennen."
-            : "Passt scho ned — das ist zu dünn für die Spalte. Schreib ordentlich aus, gell. Streitfrage, Stimmen, Schluss.";
+            : "Das ist zu dünn für die Spalte. Schreib ordentlich aus: Streitfrage, Stimmen, Schluss.";
     return {
       editorId: textsorte.includes("investigativ") ? "mira" : "jonas",
       reasonDe: "Zu kurz für die Textsorte.",
@@ -317,7 +318,8 @@ Axes weights: A 30% B 20% C 15% D 15% E 10% F 10%.
 Bands: publish OR revise (editor talk: Mira ethics/sources, Jonas craft, Tom layout).
 If pass>=${MAX_FORCE_PUBLISH_PASS}, prefer publish with remarks.
 Current pass: ${pass}. forcePublish: ${forcePublish}.
-Never invent mystery facts.`,
+Never invent mystery facts.
+editorOpeningDe / editorBriefDe / feedbackSummary German: ${DEUTSCH_SPEECH_RULE}`,
       tools: [TOOL],
       tool_choice: { type: "tool", name: "score_writing" },
       messages: [
@@ -351,7 +353,7 @@ Call score_writing. feedbackSummary must quote the player.`,
         editorBriefDe: hard?.reasonDe ?? "Craft nachschärfen.",
         editorOpeningDe:
           hard?.openingDe ??
-          "Kurz: das muss nochmal. Textsorte und K.I, gell — dann reden wir über Publish.",
+          "Kurz: das muss nochmal. Textsorte und K.I — dann reden wir über Publish.",
         pass,
         forcePublish,
         fallbackReason: "create_error",

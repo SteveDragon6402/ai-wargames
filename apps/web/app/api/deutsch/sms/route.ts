@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
-import { personById } from "@/app/deutsch/content/people";
+import { DEUTSCH_SPEECH_RULE, personById } from "@/app/deutsch/content/people";
 import { ankeMayNameRheinaue, hasFlag } from "@/app/deutsch/lib/mystery";
 import type { PersonId } from "@/app/deutsch/types";
 
@@ -54,7 +54,8 @@ export async function POST(req: NextRequest) {
 
   const fairPlay = `
 HARD SMS RULES (fair-play mystery):
-- German only. Stay in character. Use notebook/opinion tone if provided.
+${DEUTSCH_SPEECH_RULE}
+- Stay in character. Use notebook/opinion tone if provided.
 - Never dump the solution (Rheinaue, kinship, elim list) unprompted.
 - Never hand the player the next answer as a gift ("streich X", "der Käufer ist Y", photocopy dumps).
 - Confirm only facts the player already earned via flags; otherwise stay suggestive / practical / desk-tone.
@@ -144,7 +145,7 @@ function offlineSms(personId: PersonId | null, day: number, flags: string[]): st
       : "Papiere, keine Theorien. Schreib mir, wenn du was hast.";
   }
   if (personId === "jonas") {
-    return "Passt scho. Hör dich um — aber streich nur mit Beleg.";
+    return "Alles klar. Hör dich um — aber streich nur mit Beleg.";
   }
   return "Mhm. Kurz und auf Deutsch.";
 }
