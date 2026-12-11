@@ -60,3 +60,35 @@ test("preferDeutschSave keeps richer progress", () => {
   a.flags = ["a", "b"];
   assert.equal(preferDeutschSave(a, b).flags.length, 2);
 });
+
+test("preferDeutschSave prefers newer inProgress.updatedAt (server vs stale local)", () => {
+  const local = emptyDeutschSave();
+  const server = emptyDeutschSave();
+  local.tutorialDone = true;
+  server.tutorialDone = true;
+  local.inProgress = {
+    day: 1,
+    phase: "conversation",
+    placeId: "office",
+    personId: "jonas",
+    history: [{ who: "you", text: "alt" }],
+    updatedAt: "2026-12-11T10:00:00.000Z",
+  };
+  server.inProgress = {
+    day: 1,
+    phase: "writing",
+    placeId: "office",
+    history: [
+      { who: "you", text: "Hallo" },
+      { who: "them", text: "Guten Tag." },
+    ],
+    draftText: "Mein Entwurf für die Spalte…",
+    writingPass: 0,
+    updatedAt: "2026-12-11T12:00:00.000Z",
+  };
+  // Merge order matches useDeutsch: preferDeutschSave(local, server)
+  const merged = preferDeutschSave(local, server);
+  assert.equal(merged.inProgress?.phase, "writing");
+  assert.equal(merged.inProgress?.draftText, "Mein Entwurf für die Spalte…");
+  assert.equal(merged.inProgress?.history.length, 2);
+});
