@@ -1,17 +1,22 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 export function TransitionScreen({
   eyebrow,
   title,
   body,
   cta,
   onContinue,
+  footer,
 }: {
   eyebrow: string;
   title: string;
   body: string;
   cta: string;
   onContinue: () => void;
+  /** Optional secondary actions under the primary CTA (e.g. Skip Day 1). */
+  footer?: ReactNode;
 }) {
   return (
     <div
@@ -30,6 +35,7 @@ export function TransitionScreen({
         >
           {cta}
         </button>
+        {footer ? <div className="mt-4">{footer}</div> : null}
       </div>
     </div>
   );

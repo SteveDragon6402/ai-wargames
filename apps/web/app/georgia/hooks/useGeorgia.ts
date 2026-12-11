@@ -21,6 +21,7 @@ import { phrasebookSeedAsPhrases } from "../content/phrasebook-seed";
 import { getGeorgiaDayPlan } from "../content/plan";
 import { sceneById } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
+import { applySkipDay1 } from "../lib/skip-day1";
 
 async function persist(save: GeorgiaSave, event?: string, details?: Record<string, unknown>) {
   try {
@@ -180,6 +181,13 @@ export function useGeorgia() {
     await commit(next, "georgia_tutorial_done");
   }, [commit]);
 
+  /** Skip Day 1 only — seeds Day-1 unlocks/phrasebook and persists so Day 2 unlocks on re-login. */
+  const skipDay1 = useCallback(async () => {
+    const next = applySkipDay1(saveRef.current);
+    await commit(next, "georgia_skip_day1", { day: 1 });
+    return next;
+  }, [commit]);
+
   const markCheckpointDone = useCallback(
     async (day: number) => {
       const curr = saveRef.current;
@@ -269,6 +277,7 @@ export function useGeorgia() {
     currentDay,
     streak: Math.max(save.day, save.day >= 1 ? save.day : 0),
     completeDay,
+    skipDay1,
     markTutorialDone,
     markCheckpointDone,
     setListeningMode,

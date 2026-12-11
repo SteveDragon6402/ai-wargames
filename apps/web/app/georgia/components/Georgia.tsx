@@ -23,6 +23,7 @@ import {
   type GeorgiaSavedReviewLine,
   type GeorgiaSavedTurn,
 } from "../lib/save";
+import { canSkipDay1 } from "../lib/skip-day1";
 import { taughtLatinForDay } from "../lib/spoken";
 import type { GeorgiaTalkTurn } from "../lib/voice";
 import { requiredGoals } from "../lib/goals";
@@ -36,6 +37,7 @@ import { Phrasebook } from "./Phrasebook";
 import { Roleplay, type RoleplayMiss } from "./Roleplay";
 import { ScriptSignsStage } from "./ScriptSignsStage";
 import { SelectionMenu } from "./SelectionMenu";
+import { Day1Menu, SkipDay1Button } from "./SkipDay1Controls";
 import { TransitionScreen } from "./TransitionScreen";
 import { Tutorial } from "./Tutorial";
 import { VocabIntro } from "./VocabIntro";
@@ -81,11 +83,13 @@ export function Georgia() {
   const [reviewPhrases, setReviewPhrases] = useState<{ latin: string; en: string; ka?: string }[]>([]);
   const [checkpointScore, setCheckpointScore] = useState<string | null>(null);
   const [phrasebookOpen, setPhrasebookOpen] = useState(false);
+  const [dayMenuOpen, setDayMenuOpen] = useState(false);
   const [roleplayHistory, setRoleplayHistory] = useState<GeorgiaTalkTurn[]>([]);
   const [roleplayGoalsDone, setRoleplayGoalsDone] = useState<string[]>([]);
   const [roleplayPhrases, setRoleplayPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
   const [resumeReady, setResumeReady] = useState(false);
   const resumedOnce = useRef(false);
+  const offerSkipDay1 = canSkipDay1(stay.save, activeDay);
 
   const scene = dayScenes[Math.min(sceneIndex, dayScenes.length - 1)] ?? dayScenes[0]!;
   const knownLatin = useMemo(() => taughtLatinForDay(day, scene), [day, scene]);
@@ -234,8 +238,23 @@ export function Georgia() {
     setReviewPhrases([]);
     setCheckpointScore(null);
     clearRoleplayBuffers();
+    setDayMenuOpen(false);
     setPhase("hub");
     void stay.clearInProgress();
+  }
+
+  /** Persist Day 1 as skipped/complete, then open Day 2. */
+  async function handleSkipDay1() {
+    await stay.skipDay1();
+    setDayMenuOpen(false);
+    setPhrasebookOpen(false);
+    setMisses([]);
+    setGoalsDone([]);
+    setReviewLines([]);
+    setReviewPhrases([]);
+    setCheckpointScore(null);
+    clearRoleplayBuffers();
+    startDay(2);
   }
 
   function reviewContinue() {
@@ -362,13 +381,37 @@ export function Georgia() {
     return (
       <main className="px-3 py-6 text-[#1c2a24] sm:px-4 sm:py-8">
         <div className="mx-auto w-full max-w-xl">
+          <div className="mb-4 flex justify-end">
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#3d6b5a] underline"
+              onClick={() => setDayMenuOpen(true)}
+            >
+              Menu
+            </button>
+          </div>
           <Tutorial
             onDone={() => {
               void stay.markTutorialDone().then(() => goPhase("open"));
             }}
           />
+          {offerSkipDay1 ? (
+            <SkipDay1Button
+              onSkip={handleSkipDay1}
+              className="ga-button mt-4 w-full text-[14px] font-semibold text-[#3d6b5a]"
+            />
+          ) : null}
         </div>
         <SelectionMenu phrases={stay.save.phrases} onAdd={addFromSelection} />
+        <Day1Menu
+          open={dayMenuOpen}
+          onClose={() => setDayMenuOpen(false)}
+          phraseCount={stay.save.phrases.length}
+          onOpenPhrasebook={() => setPhrasebookOpen(true)}
+          onHub={returnToHub}
+          onSkip={handleSkipDay1}
+          showSkip={offerSkipDay1}
+        />
         {phrasebookOpen ? (
           <Phrasebook
             phrases={stay.save.phrases}
@@ -382,13 +425,48 @@ export function Georgia() {
 
   if (phase === "open") {
     return (
-      <TransitionScreen
-        eyebrow={flow.open.eyebrow}
-        title={flow.open.title}
-        body={flow.open.body}
-        cta={flow.open.cta}
-        onContinue={afterOpen}
-      />
+      <>
+        <TransitionScreen
+          eyebrow={flow.open.eyebrow}
+          title={flow.open.title}
+          body={flow.open.body}
+          cta={flow.open.cta}
+          onContinue={afterOpen}
+          footer={
+            offerSkipDay1 && day === 1 ? (
+              <SkipDay1Button
+                onSkip={handleSkipDay1}
+                className="min-h-11 w-full text-[15px] font-semibold text-[#8fbfa8] underline"
+              />
+            ) : null
+          }
+        />
+        {offerSkipDay1 && day === 1 ? (
+          <button
+            type="button"
+            className="fixed right-3 top-3 z-50 inline-flex min-h-11 items-center rounded-lg bg-[#14241c]/70 px-3 text-[13px] font-semibold text-[#e8f3ec] underline sm:right-6 sm:top-5"
+            onClick={() => setDayMenuOpen(true)}
+          >
+            Menu
+          </button>
+        ) : null}
+        <Day1Menu
+          open={dayMenuOpen}
+          onClose={() => setDayMenuOpen(false)}
+          phraseCount={stay.save.phrases.length}
+          onOpenPhrasebook={() => setPhrasebookOpen(true)}
+          onHub={returnToHub}
+          onSkip={handleSkipDay1}
+          showSkip={offerSkipDay1 && day === 1}
+        />
+        {phrasebookOpen ? (
+          <Phrasebook
+            phrases={stay.save.phrases}
+            onClose={() => setPhrasebookOpen(false)}
+            onAdd={(latin, en, ka) => stay.addOwnPhrase({ latin, en, ka, source: "you" })}
+          />
+        ) : null}
+      </>
     );
   }
 
@@ -467,13 +545,24 @@ export function Georgia() {
             <p className="text-sm tabular-nums text-[#5a7368]">
               Day {day} / {GEORGIA_MAX_DAY}
             </p>
-            <button
-              type="button"
-              className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-[#3d6b5a] underline"
-              onClick={() => setPhrasebookOpen(true)}
-            >
-              Phrasebook ({stay.save.phrases.length})
-            </button>
+            <div className="mt-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+              {offerSkipDay1 && (phase === "hub" || day === 1) ? (
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#3d6b5a] underline"
+                  onClick={() => setDayMenuOpen(true)}
+                >
+                  Menu
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#3d6b5a] underline"
+                onClick={() => setPhrasebookOpen(true)}
+              >
+                Phrasebook ({stay.save.phrases.length})
+              </button>
+            </div>
           </div>
         </header>
 
@@ -529,6 +618,12 @@ export function Georgia() {
                     : `Start Day ${stay.currentDay} →`}
               </button>
             )}
+            {offerSkipDay1 && stay.currentDay === 1 ? (
+              <SkipDay1Button
+                onSkip={handleSkipDay1}
+                className="ga-button mt-3 w-full font-semibold text-[#3d6b5a]"
+              />
+            ) : null}
             {canContinue && pending ? (
               <button
                 type="button"
@@ -755,6 +850,15 @@ export function Georgia() {
 
       </div>
       <SelectionMenu phrases={stay.save.phrases} onAdd={addFromSelection} />
+      <Day1Menu
+        open={dayMenuOpen}
+        onClose={() => setDayMenuOpen(false)}
+        phraseCount={stay.save.phrases.length}
+        onOpenPhrasebook={() => setPhrasebookOpen(true)}
+        onHub={returnToHub}
+        onSkip={handleSkipDay1}
+        showSkip={offerSkipDay1 && (phase === "hub" || day === 1)}
+      />
       {phrasebookOpen ? (
         <Phrasebook
           phrases={stay.save.phrases}
