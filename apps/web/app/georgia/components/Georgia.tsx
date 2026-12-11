@@ -286,6 +286,9 @@ export function Georgia() {
     if (o?.history) setRoleplayHistory(toTalkTurns(o.history));
     if (o?.roleplayGoalsDone) setRoleplayGoalsDone(o.roleplayGoalsDone);
     if (o?.roleplayPhrases) setRoleplayPhrases(o.roleplayPhrases);
+    // Carry any aims already hit when skipping mid-conversation into day goal summary.
+    const snapGoals = result.save.inProgress?.goalsDone;
+    if (snapGoals?.length) setGoalsDone(snapGoals);
     if (
       result.nextPhase === "roleplay" ||
       result.nextPhase === "flashcards" ||
