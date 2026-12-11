@@ -91,6 +91,14 @@ HARD MYSTERY RULES:
 Day ${day}. Place: ${body.placeId ?? "?"}. Flags (private): ${flags.slice(0, 40).join(", ") || "(none)"}.
 `;
 
+  // After earned present, clerk must not contradict Steen removal.
+  if (person.id === "clerk" && hasFlag(flags, "clerk_named_steen")) {
+    return NextResponse.json({
+      line: fallbackLine(person.id, day, flags),
+      flags: [],
+    });
+  }
+
   const client = anthropicClient();
   if ("error" in client) {
     return NextResponse.json({
