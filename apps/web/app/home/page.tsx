@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { GEORGIA_MAX_DAY, parseGeorgiaSave, type GeorgiaSave } from "@/app/georgia/lib/save";
+import { DEUTSCH_MAX_DAY, parseDeutschSave, playDay, type DeutschSave } from "@/app/deutsch/lib/save";
 import { TRACK_META, type TrackId } from "@/lib/tracks";
 
 interface SessionUser {
@@ -28,13 +29,20 @@ interface GeorgiaStatus {
   detail: string;
 }
 
+interface DeutschStatus {
+  day: number;
+  completed: number;
+  canContinue: boolean;
+  detail: string;
+}
+
 type MenuGame = {
   id: TrackId;
   name: string;
   language: string;
   description: string;
   href: string;
-  accent: "french" | "georgia";
+  accent: "french" | "georgia" | "deutsch";
 };
 
 const MENU_GAMES: MenuGame[] = [
@@ -53,6 +61,14 @@ const MENU_GAMES: MenuGame[] = [
     description: TRACK_META.georgia.tagline,
     href: TRACK_META.georgia.href,
     accent: "georgia",
+  },
+  {
+    id: "deutsch",
+    name: TRACK_META.deutsch.label,
+    language: TRACK_META.deutsch.language,
+    description: TRACK_META.deutsch.tagline,
+    href: TRACK_META.deutsch.href,
+    accent: "deutsch",
   },
 ];
 
@@ -120,9 +136,9 @@ function georgiaFromSave(raw: unknown): GeorgiaStatus {
   };
   const pending = save.inProgress;
   const canContinue = Boolean(pending && pending.phase && pending.phase !== "close");
-  const playDay = canContinue && pending ? pending.day : Math.min(GEORGIA_MAX_DAY, Math.max(1, save.day + 1));
+  const playDayNum = canContinue && pending ? pending.day : Math.min(GEORGIA_MAX_DAY, Math.max(1, save.day + 1));
   return {
-    day: playDay,
+    day: playDayNum,
     completed: save.day,
     canContinue,
     continueDay: canContinue && pending ? pending.day : null,
@@ -131,8 +147,45 @@ function georgiaFromSave(raw: unknown): GeorgiaStatus {
       : save.day >= GEORGIA_MAX_DAY
         ? `${GEORGIA_MAX_DAY} days complete`
         : save.day > 0
-          ? `${save.day} / ${GEORGIA_MAX_DAY} days · next Day ${playDay}`
+          ? `${save.day} / ${GEORGIA_MAX_DAY} days · next Day ${playDayNum}`
           : `${GEORGIA_MAX_DAY}-day tourist course`,
+  };
+}
+
+function deutschFromSave(raw: unknown): DeutschStatus {
+  const save: DeutschSave = parseDeutschSave(raw) ?? {
+    version: 1,
+    day: 0,
+    tutorialDone: false,
+    flags: [],
+    unlockedPlaces: ["office"],
+    unlockedOfficeRooms: ["open_desk", "konferenz", "kitchenette", "dog_bed"],
+    unlockedPeople: ["mira", "anke", "jonas", "tom", "kalle"],
+    notebooks: {},
+    suspects: [],
+    dogBond: 0,
+    smsThreads: [],
+    tasksCompleted: [],
+    writings: [],
+    phrases: [],
+    evidenceFailCounts: {},
+    leylaAskFails: 0,
+    inProgress: null,
+  };
+  const pending = save.inProgress;
+  const canContinue = Boolean(pending && pending.phase && pending.phase !== "close" && pending.phase !== "hub");
+  const dayNum = canContinue && pending ? pending.day : playDay(save);
+  return {
+    day: dayNum,
+    completed: save.day,
+    canContinue,
+    detail: canContinue && pending
+      ? `Tag ${pending.day} · zwischengespeichert`
+      : save.day >= DEUTSCH_MAX_DAY
+        ? `${DEUTSCH_MAX_DAY} Tage fertig`
+        : save.day > 0
+          ? `${save.day} / ${DEUTSCH_MAX_DAY} · weiter Tag ${dayNum}`
+          : `7 Tage · Die Querschrift`,
   };
 }
 
@@ -141,6 +194,7 @@ export default function GameSelectPage() {
   const [loading, setLoading] = useState(true);
   const [french, setFrench] = useState<FrenchStatus | null>(null);
   const [georgia, setGeorgia] = useState<GeorgiaStatus | null>(null);
+  const [deutsch, setDeutsch] = useState<DeutschStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -155,9 +209,10 @@ export default function GameSelectPage() {
         const me = meRes.ok ? await meRes.json() : null;
         if (me?.user && !cancelled) setUser(me.user);
 
-        const [todayRes, georgiaRes] = await Promise.all([
+        const [todayRes, georgiaRes, deutschRes] = await Promise.all([
           fetch("/api/course/today"),
           fetch("/api/save?game=georgia"),
+          fetch("/api/save?game=deutsch"),
         ]);
 
         if (!cancelled) {
@@ -172,11 +227,18 @@ export default function GameSelectPage() {
           } else {
             setGeorgia(georgiaFromSave(null));
           }
+          if (deutschRes.ok) {
+            const data = await deutschRes.json();
+            setDeutsch(deutschFromSave(data?.save ?? data));
+          } else {
+            setDeutsch(deutschFromSave(null));
+          }
         }
       } catch {
         if (!cancelled) {
           setFrench(frenchFromToday(null));
           setGeorgia(georgiaFromSave(null));
+          setDeutsch(deutschFromSave(null));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -212,12 +274,12 @@ export default function GameSelectPage() {
             "radial-gradient(900px 420px at 12% -8%, rgba(139,94,52,0.14), transparent 55%), radial-gradient(700px 380px at 88% 8%, rgba(61,107,90,0.16), transparent 50%), linear-gradient(180deg, #f7f2e8 0%, #efe6d6 48%, #e8dfd0 100%)",
         }}
       />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 py-8 sm:px-8 sm:py-14">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-8 sm:px-8 sm:py-14">
         <header className="mb-8 text-center sm:mb-12 sm:text-left">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#7a5a3a]">Language games</p>
           <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-5xl">Pick a course</h1>
           <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#5c4934]">
-            Same account. Equal weight — French immersion or beginner Georgian for the ski trip.
+            Same account — French immersion, beginner Georgian, or Leipzig newsroom German.
           </p>
           {user ? (
             <p className="mt-3 text-[13px] text-[#6e563a]">
@@ -238,51 +300,55 @@ export default function GameSelectPage() {
           ) : null}
         </header>
 
-        <ul className="grid flex-1 gap-5 sm:grid-cols-2 sm:gap-6">
+        <ul className="grid flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-6">
           {MENU_GAMES.map((game) => {
-            const isFrench = game.id === "sejour";
-            const status = isFrench ? french : georgia;
+            const status =
+              game.id === "sejour" ? french : game.id === "georgia" ? georgia : deutsch;
             const canContinue = Boolean(status?.canContinue);
-            const href = isFrench ? (french?.href ?? game.href) : game.href;
+            const href =
+              game.id === "sejour" ? (french?.href ?? game.href) : game.href;
             const cta = canContinue ? "Continue" : "Start";
             const detail = status?.detail ?? "";
             const frenchCard =
               "border-[#3c2d1e]/20 bg-[#fbf7ee] shadow-[0_18px_40px_-28px_rgba(60,45,30,0.55)]";
             const georgiaCard =
               "border-[#1c2a24]/18 bg-[#eef3f0] shadow-[0_18px_40px_-28px_rgba(28,42,36,0.5)]";
+            const deutschCard =
+              "border-[#2a241c]/20 bg-[#f4efe6] shadow-[0_18px_40px_-28px_rgba(42,36,28,0.55)]";
             const frenchBtn = "bg-[#231b12] text-[#fbf7ee] hover:bg-[#3a2d1f]";
             const georgiaBtn = "bg-[#1c2a24] text-[#eef3f0] hover:bg-[#2a3d34]";
+            const deutschBtn = "bg-[#2a241c] text-[#f3ebe0] hover:bg-[#3d3428]";
+            const card =
+              game.accent === "french" ? frenchCard : game.accent === "georgia" ? georgiaCard : deutschCard;
+            const btn =
+              game.accent === "french" ? frenchBtn : game.accent === "georgia" ? georgiaBtn : deutschBtn;
+            const accentText =
+              game.accent === "french"
+                ? "text-[#8b5e34]"
+                : game.accent === "georgia"
+                  ? "text-[#3d6b5a]"
+                  : "text-[#8a6b3e]";
+            const detailText =
+              game.accent === "french"
+                ? "text-[#6e563a]"
+                : game.accent === "georgia"
+                  ? "text-[#5a7368]"
+                  : "text-[#6e5a40]";
 
             return (
               <li key={game.id} className="flex">
-                <article
-                  className={`flex w-full flex-col rounded-2xl border-2 p-5 sm:p-7 ${
-                    game.accent === "french" ? frenchCard : georgiaCard
-                  }`}
-                >
-                  <p
-                    className={`text-[11px] font-bold uppercase tracking-[0.18em] ${
-                      game.accent === "french" ? "text-[#8b5e34]" : "text-[#3d6b5a]"
-                    }`}
-                  >
+                <article className={`flex w-full flex-col rounded-2xl border-2 p-5 sm:p-7 ${card}`}>
+                  <p className={`text-[11px] font-bold uppercase tracking-[0.18em] ${accentText}`}>
                     {game.language}
                   </p>
-                  <h2 className="mt-2 font-serif text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{game.name}</h2>
+                  <h2 className="mt-2 font-serif text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+                    {game.name}
+                  </h2>
                   <p className="mt-3 flex-1 text-[15px] leading-relaxed text-[#4a3b2a]/90">{game.description}</p>
-                  {detail ? (
-                    <p
-                      className={`mt-4 text-[13px] tabular-nums ${
-                        game.accent === "french" ? "text-[#6e563a]" : "text-[#5a7368]"
-                      }`}
-                    >
-                      {detail}
-                    </p>
-                  ) : null}
+                  {detail ? <p className={`mt-4 text-[13px] tabular-nums ${detailText}`}>{detail}</p> : null}
                   <a
                     href={href}
-                    className={`mt-6 block min-h-12 w-full rounded-xl px-5 py-4 text-center text-lg font-bold transition ${
-                      game.accent === "french" ? frenchBtn : georgiaBtn
-                    }`}
+                    className={`mt-6 block min-h-12 w-full rounded-xl px-5 py-4 text-center text-lg font-bold transition ${btn}`}
                   >
                     {cta}
                   </a>

@@ -1,5 +1,5 @@
 /** Parallel learning tracks on the same deploy. Menu lands on /home; each track has its own hub. */
-export const TRACKS = ["sejour", "georgia"] as const;
+export const TRACKS = ["sejour", "georgia", "deutsch"] as const;
 export type TrackId = (typeof TRACKS)[number];
 
 export const TRACK_META: Record<
@@ -28,6 +28,14 @@ export const TRACK_META: Record<
     tagline: "Beginner Georgian for a ski trip — short lessons, then real conversations.",
     href: "/georgia",
     days: 18,
+  },
+  deutsch: {
+    id: "deutsch",
+    label: "Die Querschrift",
+    language: "German",
+    tagline: "Seven days at a Leipzig indie weekly — fair-play mystery + C2 desk German.",
+    href: "/deutsch",
+    days: 7,
   },
 };
 

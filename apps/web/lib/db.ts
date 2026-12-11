@@ -15,7 +15,7 @@ import { createInitialGeorgiaCourseState } from "@/app/georgia/types";
 import type { TrackId } from "@/lib/tracks";
 import { defaultTrack, isTrackId } from "@/lib/tracks";
 
-export type GameId = "sejour" | "epicerie" | "georgia";
+export type GameId = "sejour" | "epicerie" | "georgia" | "deutsch";
 
 export interface HistoryEvent {
   id: string;
@@ -63,6 +63,7 @@ export interface UserLearningBundle {
     sejour?: { save: unknown; updatedAt: string };
     epicerie?: { save: unknown; updatedAt: string };
     georgia?: { save: unknown; updatedAt: string };
+    deutsch?: { save: unknown; updatedAt: string };
   };
   /** Which track the learner last opened. Defaults to French Le Séjour. */
   activeTrack?: TrackId;
@@ -91,6 +92,10 @@ export interface LocalDatabaseSchema {
     updatedAt: string;
   };
   georgia?: {
+    save: unknown;
+    updatedAt: string;
+  };
+  deutsch?: {
     save: unknown;
     updatedAt: string;
   };
@@ -382,6 +387,7 @@ export async function saveGameState(
     bundle.saves[game] = { save, updatedAt };
     if (game === "georgia") bundle.activeTrack = "georgia";
     if (game === "sejour") bundle.activeTrack = "sejour";
+    if (game === "deutsch") bundle.activeTrack = "deutsch";
     db.userBundles![userId] = bundle;
   } else {
     db[game] = { save, updatedAt };
