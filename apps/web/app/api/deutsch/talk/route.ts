@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
 import { DEUTSCH_SPEECH_RULE, personById } from "@/app/deutsch/content/people";
 import { ankeMayNameRheinaue, hasFlag } from "@/app/deutsch/lib/mystery";
+import { MAP_DIRECTION_CANON } from "@/app/deutsch/lib/review";
 
 export const maxDuration = 60;
 
@@ -90,6 +91,7 @@ HARD MYSTERY RULES:
 - Soil agency: never quote other clients.
 ${DEUTSCH_SPEECH_RULE}
 - Never mention tools, flags, Review, or being an AI.
+${MAP_DIRECTION_CANON}
 Day ${day}. Place: ${body.placeId ?? "?"}. Flags (private): ${flags.slice(0, 40).join(", ") || "(none)"}.
 `;
 
@@ -165,7 +167,7 @@ function fallbackLine(personId: string, day: number, flags: string[]): string {
   }
   if (personId === "anke") {
     return day >= 2 && !hasFlag(flags, "archive_flipped")
-      ? "Archiv zuerst. Ich rate keinen Käufer."
+      ? "Archiv zuerst — Karte, Treppe, UG Lesesaal. Ich rate keinen Käufer."
       : "Papiere, keine Theorien.";
   }
   if (personId === "steen") {

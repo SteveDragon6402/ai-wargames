@@ -50,7 +50,7 @@ export const PORTRAIT: Record<PersonId, string> = {
   kalle: "/deutsch/people/kalle.jpg",
 };
 
-/** Pin positions (%) on the illustrated Leipzig map. */
+/** Pin positions (%) on the illustrated Leipzig map (EG / street level). */
 export const CITY_MAP_PINS: Record<CityPlaceId, { left: string; top: string }> = {
   office: { left: "28%", top: "58%" },
   archive: { left: "62%", top: "42%" },
@@ -59,6 +59,12 @@ export const CITY_MAP_PINS: Record<CityPlaceId, { left: string; top: string }> =
   library: { left: "52%", top: "28%" },
   interview_booth: { left: "38%", top: "36%" },
 };
+
+/** Stairs hotspot on EG — switches to Bürgerarchiv UG floor (clear of Eingang label). */
+export const CITY_MAP_STAIRS = { left: "74%", top: "56%" } as const;
+
+/** Archive reading-room pin on UG floor overlay. */
+export const ARCHIVE_UG_PIN = { left: "55%", top: "52%" } as const;
 
 /** Hotspot positions (%) on the illustrated office mini-map. */
 export const OFFICE_MAP_PINS: Record<OfficeRoomId, { left: string; top: string }> = {

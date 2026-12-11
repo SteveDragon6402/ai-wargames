@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
 import { DEUTSCH_SPEECH_RULE, personById } from "@/app/deutsch/content/people";
 import { ankeMayNameRheinaue, hasFlag } from "@/app/deutsch/lib/mystery";
+import { MAP_DIRECTION_CANON } from "@/app/deutsch/lib/review";
 import type { PersonId } from "@/app/deutsch/types";
 
 export const maxDuration = 60;
@@ -64,6 +65,7 @@ ${DEUTSCH_SPEECH_RULE}
   }).
 - Tipster / unknown numbers: cryptic, local, useful as atmosphere — point at places/docs the player can open, never name the buyer.
 - Never mention tools, flags, Review, or being an AI.
+${MAP_DIRECTION_CANON}
 Day ${day}. Thread ${body.threadId ?? "?"}. Flags (private): ${flags.slice(0, 40).join(", ") || "(none)"}.
 Opinion score: ${typeof body.opinionScore === "number" ? body.opinionScore : "n/a"}.
 Notebook: ${body.notebookDigest?.slice(0, 500) || "(none)"}.
@@ -134,14 +136,14 @@ function offlineSms(personId: PersonId | null, day: number, flags: string[]): st
   if (!personId) {
     return hasFlag(flags, "archive_flipped")
       ? "Du warst im Archiv. Gut. Zähl nochmal — Index und Inhalt."
-      : "Bürgerarchiv. Hafenhalle-Akte. Selbst blättern.";
+      : "Bürgerarchiv: Karte → Treppe → UG Lesesaal. Hafenhalle-Akte. Selbst blättern.";
   }
   if (personId === "mira") {
     return "Per SMS keine Scoop-Dumps. Bring etwas Druckbares — ohne Quelle zu verbrennen.";
   }
   if (personId === "anke") {
     return day >= 2 && !hasFlag(flags, "archive_flipped")
-      ? "Archiv zuerst. Ich rate keinen Käufer."
+      ? "Archiv zuerst — Karte, Treppe, UG. Ich rate keinen Käufer."
       : "Papiere, keine Theorien. Schreib mir, wenn du was hast.";
   }
   if (personId === "jonas") {

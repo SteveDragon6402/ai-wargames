@@ -192,6 +192,16 @@ export interface DeutschSavedTurn {
   text: string;
 }
 
+/** Persisted leave-review so refresh / browser-back cannot skip the tutor. */
+export interface DeutschPendingReview {
+  storySummary: string;
+  storyUnlocks: string[];
+  analysis: string;
+  tip: string;
+  /** false = still loading tutor; Continue disabled. */
+  ready: boolean;
+}
+
 export interface DeutschInProgress {
   day: number;
   phase: DeutschPhase;
@@ -210,5 +220,10 @@ export interface DeutschInProgress {
     openingDe: string;
     returnToWriting: boolean;
   };
+  /**
+   * Mandatory post-conversation tutor. Survives reload while phase === "review".
+   * Cleared only after the player dismisses Continue.
+   */
+  pendingReview?: DeutschPendingReview | null;
   updatedAt: string;
 }

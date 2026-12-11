@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  ARCHIVE_UG_PIN,
   CITY_MAP_PINS,
+  CITY_MAP_STAIRS,
   DEUTSCH_ASSETS,
   OFFICE_MAP_PINS,
   portraitFor,
@@ -37,7 +39,7 @@ const FLAG_TASKS: { flag: string; titleDe: string; nextDe: string; dayMin?: numb
   {
     flag: "archive_flipped",
     titleDe: "Hafenhalle-Akte blättern",
-    nextDe: "Stadtkarte → Bürgerarchiv. Akte selbst blättern (Index 6 vs Inhalt 4).",
+    nextDe: "Stadtkarte → Treppe → UG Lesesaal. Akte selbst blättern (Index 6 vs Inhalt 4).",
   },
   {
     flag: "clerk_named_steen",
@@ -136,13 +138,35 @@ export function Deutsch() {
   const [smsBusy, setSmsBusy] = useState(false);
   const [officePlan, setOfficePlan] = useState(true);
   const [taskFocus, setTaskFocus] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<SheetKind>("none");
+  // Single sheet owner = useDeutsch (HUD Karte / openMapSheet must flip the same state).
+  const sheet = g.sheet as SheetKind;
+  const setSheet = g.setSheet as (s: SheetKind | ((prev: SheetKind) => SheetKind)) => void;
 
   draftRef.current = draft;
   draft2Ref.current = draft2;
 
   const saveWritingDraft = g.saveWritingDraft;
   const writingPhase = g.phase === "writing";
+
+  // Browser back / soft navigation must not skip a pending leave-review.
+  useEffect(() => {
+    if (g.phase !== "review") return;
+    const marker = `${window.location.pathname}${window.location.search}#deutsch-review`;
+    try {
+      window.history.pushState({ deutschReview: true }, "", marker);
+    } catch {
+      // ignore
+    }
+    const onPop = () => {
+      try {
+        window.history.pushState({ deutschReview: true }, "", marker);
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [g.phase]);
 
   const flushDraft = useCallback(
     (keepalive = false) => {
@@ -393,7 +417,9 @@ export function Deutsch() {
     );
   }
 
-  if (g.phase === "review" && g.reviewPayload) {
+  if (g.phase === "review") {
+    const payload = g.reviewPayload;
+    const ready = Boolean(payload?.ready) && !g.reviewLoading;
     return (
       <main className="relative min-h-dvh overflow-hidden px-4 py-10 text-[#f3ebe0]">
         <div
@@ -401,31 +427,63 @@ export function Deutsch() {
           style={{ backgroundImage: `url(${bg})` }}
         />
         <div className="absolute inset-0 bg-[#1a1612]/92" />
-        <div className="relative mx-auto max-w-xl rounded-2xl border border-[#e8d5b0]/20 bg-[#1a1612]/85 p-5 shadow-2xl backdrop-blur-md">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#c4a574]">Review</p>
-          <h1 className="mt-2 font-serif text-3xl font-bold">Nach dem Gespräch</h1>
-          {g.reviewPayload.storyUnlocks.length ? (
-            <ul className="mt-5 space-y-2">
-              {g.reviewPayload.storyUnlocks.map((u) => (
-                <li
-                  key={u}
-                  className="rounded-lg border border-[#e8d5b0]/20 bg-[#2a241c]/90 px-3 py-2 text-[14px]"
-                >
-                  {u}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <p className="mt-5 text-[15px] leading-relaxed text-[#e8dcc8]">
-            {stripReviewMarkup(g.reviewPayload.analysis)}
+        <div className="relative mx-auto max-h-[92dvh] max-w-xl overflow-y-auto rounded-2xl border border-[#e8d5b0]/20 bg-[#1a1612]/85 p-5 shadow-2xl backdrop-blur-md">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#c4a574]">
+            Tutor · Nach dem Gespräch
           </p>
-          <p className="mt-3 text-[14px] text-[#c4a574]">Tipp: {stripReviewMarkup(g.reviewPayload.tip)}</p>
+          <h1 className="mt-2 font-serif text-3xl font-bold">Review</h1>
+          {!ready ? (
+            <p className="mt-5 animate-pulse text-[15px] text-[#c4a574]">Tutor schreibt…</p>
+          ) : null}
+          {payload?.storySummary ? (
+            <section className="mt-5">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#c4a574]">
+                Was das Gespräch war
+              </h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-[#e8dcc8]">
+                {stripReviewMarkup(payload.storySummary)}
+              </p>
+            </section>
+          ) : null}
+          {payload?.storyUnlocks?.length ? (
+            <section className="mt-5">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#c4a574]">
+                Freigeschaltet
+              </h2>
+              <ul className="mt-2 space-y-2">
+                {payload.storyUnlocks.map((u) => (
+                  <li
+                    key={u}
+                    className="rounded-lg border border-[#e8d5b0]/20 bg-[#2a241c]/90 px-3 py-2 text-[14px]"
+                  >
+                    {u}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {payload?.analysis ? (
+            <section className="mt-5">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#c4a574]">
+                C2-Tutor
+              </h2>
+              <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[#e8dcc8]">
+                {stripReviewMarkup(payload.analysis)}
+              </p>
+            </section>
+          ) : (
+            <p className="mt-5 text-[15px] text-[#d9cbb4]">Review wird geladen…</p>
+          )}
+          {payload?.tip ? (
+            <p className="mt-3 text-[14px] text-[#c4a574]">Tipp: {stripReviewMarkup(payload.tip)}</p>
+          ) : null}
           <button
             type="button"
+            disabled={!ready}
             onClick={g.dismissReview}
-            className="mt-8 min-h-12 w-full rounded-xl bg-[#e8d5b0] px-5 py-3 font-bold text-[#1a1612]"
+            className="mt-8 min-h-12 w-full rounded-xl bg-[#e8d5b0] px-5 py-3 font-bold text-[#1a1612] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Weiter erkunden
+            {ready ? "Weiter erkunden" : "Bitte warten…"}
           </button>
         </div>
       </main>
@@ -466,8 +524,25 @@ export function Deutsch() {
             src={DEUTSCH_ASSETS.icons.map}
             label="Karte"
             disabled={inConvo}
-            onClick={() => !inConvo && setSheet(sheet === "map" ? "none" : "map")}
+            onClick={() => {
+              if (inConvo) return;
+              if (sheet === "map") setSheet("none");
+              else {
+                setPhoneOpen(false);
+                g.openMapSheet();
+              }
+            }}
           />
+          <button
+            type="button"
+            aria-label="Hilfe"
+            title="Hilfe · Karten-Tutorial"
+            disabled={inConvo}
+            onClick={() => !inConvo && g.maybeOpenMapTutorial(true)}
+            className="relative inline-flex min-h-11 min-w-11 flex-col items-center justify-center rounded-xl border border-[#c4a574]/35 bg-[#1a1612]/65 px-1.5 text-[11px] font-bold text-[#e8d5b0] backdrop-blur-md disabled:opacity-40"
+          >
+            ?
+          </button>
           <GameIconBtn
             src={DEUTSCH_ASSETS.icons.book}
             label="Besucherbuch"
@@ -488,13 +563,26 @@ export function Deutsch() {
             label="Belege"
             onClick={() => setSheet(sheet === "evidence" ? "none" : "evidence")}
           />
-          <a
-            href="/home"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#c4a574]/40 bg-[#1a1612]/65 text-[11px] font-bold text-[#e8dcc8] backdrop-blur-md"
-            aria-label="Menü"
-          >
-            Menü
-          </a>
+          {inConvo ? (
+            <button
+              type="button"
+              aria-label="Leave · Review"
+              title="Leave beendet das Gespräch → Review"
+              disabled={g.reviewLoading}
+              onClick={() => void g.leaveTalk()}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#c4a574]/40 bg-[#1a1612]/65 text-[11px] font-bold text-[#e8dcc8] backdrop-blur-md disabled:opacity-40"
+            >
+              Leave
+            </button>
+          ) : (
+            <a
+              href="/home"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#c4a574]/40 bg-[#1a1612]/65 text-[11px] font-bold text-[#e8dcc8] backdrop-blur-md"
+              aria-label="Menü"
+            >
+              Menü
+            </a>
+          )}
         </div>
       </header>
 
@@ -760,8 +848,9 @@ export function Deutsch() {
                   </div>
                   <button
                     type="button"
+                    disabled={g.reviewLoading || g.phase === "review"}
                     onClick={() => void g.leaveTalk()}
-                    className="min-h-11 rounded-xl border border-[#e8d5b0]/50 px-4 text-[14px] font-semibold"
+                    className="min-h-11 rounded-xl border border-[#e8d5b0]/50 px-4 text-[14px] font-semibold disabled:opacity-40"
                   >
                     Leave
                   </button>
@@ -858,6 +947,7 @@ export function Deutsch() {
             unlocked={g.save.unlockedPlaces}
             current={g.placeId}
             disabled={inConvo}
+            highlightStairs={!g.save.mapNavTutorialDone}
             onTravel={(id) => {
               g.travelCity(id);
               setOfficePlan(id === "office");
@@ -865,6 +955,18 @@ export function Deutsch() {
             }}
           />
         </FullSheet>
+      ) : null}
+
+      {g.mapTutorialOpen ? (
+        <MapNavTutorial
+          replay={g.mapTutorialReplay}
+          onClose={g.dismissMapTutorial}
+          onOpenMap={() => {
+            setPhoneOpen(false);
+            g.dismissMapTutorial();
+            g.openMapSheet();
+          }}
+        />
       ) : null}
 
       {sheet === "book" ? (
@@ -1090,48 +1192,201 @@ function CityMapPanel({
   current,
   disabled,
   onTravel,
+  highlightStairs,
 }: {
   unlocked: string[];
   current: string;
   disabled: boolean;
   onTravel: (id: (typeof CITY_PLACES)[number]["id"]) => void;
+  highlightStairs?: boolean;
 }) {
+  const [floor, setFloor] = useState<"eg" | "ug">("eg");
+  const archiveUnlocked = unlocked.includes("archive");
+
   return (
-    <div className="relative overflow-hidden rounded-xl border border-[#e8d5b0]/30">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={DEUTSCH_ASSETS.cityMap} alt="Leipzig Plagwitz Karte" className="block h-auto w-full" />
-      {CITY_PLACES.map((p) => {
-        const locked = p.id !== "office" && !unlocked.includes(p.id);
-        const pin = CITY_MAP_PINS[p.id];
-        const active = current === p.id;
-        return (
+    <div className="overflow-hidden rounded-xl border border-[#e8d5b0]/30">
+      <div className="flex items-center gap-2 border-b border-[#e8d5b0]/15 bg-[#1a1612] px-3 py-2">
+        <button
+          type="button"
+          onClick={() => setFloor("eg")}
+          className={`min-h-11 flex-1 rounded-lg border px-2 text-[13px] font-bold ${
+            floor === "eg"
+              ? "border-[#e8d5b0] bg-[#e8d5b0] text-[#1a1612]"
+              : "border-white/20 bg-black/30 text-[#e8dcc8]"
+          }`}
+        >
+          EG · Stadt
+        </button>
+        <button
+          type="button"
+          onClick={() => setFloor("ug")}
+          className={`min-h-11 flex-1 rounded-lg border px-2 text-[13px] font-bold ${
+            floor === "ug"
+              ? "border-[#e8d5b0] bg-[#e8d5b0] text-[#1a1612]"
+              : "border-white/20 bg-black/30 text-[#e8dcc8]"
+          }`}
+        >
+          UG · Archiv
+        </button>
+      </div>
+
+      {floor === "eg" ? (
+        <div className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={DEUTSCH_ASSETS.cityMap} alt="Leipzig Plagwitz Karte EG" className="block h-auto w-full" />
+          {CITY_PLACES.filter((p) => p.id !== "archive").map((p) => {
+            const locked = p.id !== "office" && !unlocked.includes(p.id);
+            const pin = CITY_MAP_PINS[p.id];
+            const active = current === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                disabled={locked || disabled}
+                onClick={() => onTravel(p.id)}
+                style={{ left: pin.left, top: pin.top }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 min-h-11 rounded-full border-2 px-2.5 text-[11px] font-bold shadow-lg ${
+                  locked
+                    ? "min-w-11 border-white/15 bg-black/70 text-white/35 grayscale"
+                    : active
+                      ? "border-[#e8d5b0] bg-[#e8d5b0] text-[#1a1612]"
+                      : "border-[#e8d5b0] bg-[#c45c3a] text-white hover:scale-105"
+                }`}
+                title={locked ? "???" : p.nameDe}
+              >
+                {locked ? "?" : cityPinLabel(p.id)}
+              </button>
+            );
+          })}
+          {/* Stairs node → UG */}
           <button
-            key={p.id}
             type="button"
-            disabled={locked || disabled}
-            onClick={() => onTravel(p.id)}
-            style={{ left: pin.left, top: pin.top }}
+            disabled={disabled}
+            onClick={() => setFloor("ug")}
+            style={{ left: CITY_MAP_STAIRS.left, top: CITY_MAP_STAIRS.top }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 min-h-11 rounded-full border-2 px-2.5 text-[11px] font-bold shadow-lg ${
-              locked
-                ? "min-w-11 border-white/15 bg-black/70 text-white/35 grayscale"
-                : active
+              highlightStairs || archiveUnlocked
+                ? "animate-pulse border-[#e8d5b0] bg-[#2a241c] text-[#e8d5b0]"
+                : "border-white/30 bg-black/70 text-[#d9cbb4]"
+            }`}
+            title="Treppe → Untergeschoss / Archiv"
+          >
+            ⇩ Treppe
+          </button>
+          {/* EG archive entrance marker (not travel — stairs required) */}
+          {archiveUnlocked ? (
+            <span
+              style={{ left: CITY_MAP_PINS.archive.left, top: CITY_MAP_PINS.archive.top }}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-dashed border-[#c4a574]/60 bg-black/55 px-2 py-1 text-[10px] font-semibold text-[#c4a574]"
+            >
+              Eingang
+            </span>
+          ) : (
+            <span
+              style={{ left: CITY_MAP_PINS.archive.left, top: CITY_MAP_PINS.archive.top }}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-full border border-white/15 bg-black/70 text-center text-[11px] leading-[2.75rem] text-white/35"
+            >
+              ?
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="relative min-h-[220px] bg-[radial-gradient(ellipse_at_center,#3a3228_0%,#1a1612_70%)] px-4 py-10">
+          <p className="text-center text-[12px] font-bold uppercase tracking-[0.16em] text-[#c4a574]">
+            Bürgerarchiv · Untergeschoss
+          </p>
+          <p className="mt-2 text-center text-[13px] text-[#d9cbb4]">
+            Lesesaal — Index, Akte, Amtsdeutsch. Zurück: EG oder Treppe hoch.
+          </p>
+          <button
+            type="button"
+            disabled={!archiveUnlocked || disabled}
+            onClick={() => onTravel("archive")}
+            style={{ left: ARCHIVE_UG_PIN.left, top: ARCHIVE_UG_PIN.top }}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 min-h-12 rounded-full border-2 px-3 text-[12px] font-bold shadow-lg ${
+              !archiveUnlocked
+                ? "border-white/15 bg-black/70 text-white/35"
+                : current === "archive"
                   ? "border-[#e8d5b0] bg-[#e8d5b0] text-[#1a1612]"
                   : "border-[#e8d5b0] bg-[#c45c3a] text-white hover:scale-105"
             }`}
-            title={locked ? "???" : p.nameDe}
+            title={archiveUnlocked ? "Lesesaal betreten" : "Noch gesperrt"}
           >
-            {locked ? "?" : cityPinLabel(p.id)}
+            {archiveUnlocked ? "Archiv · Lesesaal" : "???"}
           </button>
-        );
-      })}
+          <button
+            type="button"
+            onClick={() => setFloor("eg")}
+            className="absolute bottom-3 left-1/2 min-h-11 -translate-x-1/2 rounded-full border border-[#e8d5b0]/40 bg-[#1a1612]/90 px-4 text-[12px] font-bold text-[#e8d5b0]"
+          >
+            ⇧ Treppe · EG
+          </button>
+        </div>
+      )}
+
       <ul className="space-y-1 bg-[#1a1612]/95 px-3 py-2 text-[12px] text-[#d9cbb4]">
-        <li className="text-[#c4a574]">Illustrierte Karte (nicht maßstabsgetreu). Gespräche sperren die Karte.</li>
+        <li className="text-[#c4a574]">
+          Route Archiv: EG → Treppe → UG Lesesaal. Gespräche sperren die Karte.
+        </li>
         {CITY_PLACES.filter((p) => p.id === "office" || unlocked.includes(p.id)).map((p) => (
           <li key={p.id}>
             <span className="font-semibold text-[#e8d5b0]">{cityPinLabel(p.id)}</span> — {p.nameDe}
+            {p.id === "archive" ? " (UG)" : ""}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function MapNavTutorial({
+  replay,
+  onClose,
+  onOpenMap,
+}: {
+  replay: boolean;
+  onClose: () => void;
+  onOpenMap: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center">
+      <div className="w-full max-w-md rounded-t-2xl border border-[#e8d5b0]/30 bg-[#1a1612] p-5 text-[#f3ebe0] shadow-2xl sm:rounded-2xl">
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#c4a574]">
+          {replay ? "Hilfe · Karte" : "Kurz-Tutorial"}
+        </p>
+        <h2 className="mt-2 font-serif text-2xl font-bold">Wohin jetzt?</h2>
+        <ol className="mt-4 space-y-3 text-[15px] leading-relaxed text-[#e8dcc8]">
+          <li>
+            <span className="font-semibold text-[#e8d5b0]">1.</span> HUD-Icon{" "}
+            <span className="font-semibold">Karte</span> tippen.
+          </li>
+          <li>
+            <span className="font-semibold text-[#e8d5b0]">2.</span> Ziel finden — Archiv liegt im{" "}
+            <span className="font-semibold">UG</span>.
+          </li>
+          <li>
+            <span className="font-semibold text-[#e8d5b0]">3.</span> Auf EG die{" "}
+            <span className="font-semibold">Treppe</span> tippen, dann Lesesaal.
+          </li>
+        </ol>
+        <p className="mt-3 text-[13px] text-[#c4a574]">Jederzeit erneut: Hilfe «?» in der Leiste.</p>
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="min-h-12 flex-1 rounded-xl bg-[#e8d5b0] px-4 font-bold text-[#1a1612]"
+          >
+            Karte öffnen
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-12 flex-1 rounded-xl border border-[#e8d5b0]/35 px-4 font-semibold text-[#e8dcc8]"
+          >
+            Verstanden
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1402,6 +1657,8 @@ function PhoneUI({
 function stripReviewMarkup(text: string): string {
   return text
     .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+    // Models sometimes dump storyUnlocks as a JSON array into analysis.
+    .replace(/\[[\s\S]*?(?:"Name notiert|"Ort |"Person |"Verdachtstafel|"Spur:)[\s\S]*?\]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
