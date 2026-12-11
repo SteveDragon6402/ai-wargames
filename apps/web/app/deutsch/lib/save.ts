@@ -169,15 +169,29 @@ export function parseDeutschSave(raw: unknown): DeutschSave | null {
     day: Math.floor(item.day),
     tutorialDone: Boolean(item.tutorialDone),
     flags: Array.isArray(item.flags) ? item.flags.filter((f) => typeof f === "string").slice(0, 400) : [],
-    unlockedPlaces: Array.isArray(item.unlockedPlaces)
-      ? (item.unlockedPlaces.filter((p) => typeof p === "string") as CityPlaceId[])
-      : base.unlockedPlaces,
-    unlockedOfficeRooms: Array.isArray(item.unlockedOfficeRooms)
-      ? (item.unlockedOfficeRooms.filter((p) => typeof p === "string") as OfficeRoomId[])
-      : base.unlockedOfficeRooms,
-    unlockedPeople: Array.isArray(item.unlockedPeople)
-      ? (item.unlockedPeople.filter((p) => typeof p === "string") as PersonId[])
-      : base.unlockedPeople,
+    unlockedPlaces: (() => {
+      const places = Array.isArray(item.unlockedPlaces)
+        ? (item.unlockedPlaces.filter((p) => typeof p === "string") as CityPlaceId[])
+        : [];
+      return places.length ? [...new Set([...places, "office" as CityPlaceId])] : base.unlockedPlaces;
+    })(),
+    unlockedOfficeRooms: (() => {
+      const rooms = Array.isArray(item.unlockedOfficeRooms)
+        ? (item.unlockedOfficeRooms.filter((p) => typeof p === "string") as OfficeRoomId[])
+        : [];
+      // Never strand a save with zero rooms (legacy / corrupt saves).
+      return rooms.length
+        ? [...new Set([...base.unlockedOfficeRooms.filter((r) => ["open_desk", "konferenz", "kitchenette", "dog_bed"].includes(r)), ...rooms])]
+        : base.unlockedOfficeRooms;
+    })(),
+    unlockedPeople: (() => {
+      const people = Array.isArray(item.unlockedPeople)
+        ? (item.unlockedPeople.filter((p) => typeof p === "string") as PersonId[])
+        : [];
+      return people.length
+        ? [...new Set([...base.unlockedPeople.filter((p) => ["mira", "anke", "jonas", "tom", "kalle"].includes(p)), ...people])]
+        : base.unlockedPeople;
+    })(),
     notebooks:
       item.notebooks && typeof item.notebooks === "object"
         ? ({ ...base.notebooks, ...(item.notebooks as Record<string, CharacterNotebook>) } as Record<

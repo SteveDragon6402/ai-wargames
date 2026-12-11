@@ -139,8 +139,10 @@ Day ${day}. Place: ${body.placeId ?? "?"}. Flags (private): ${flags.slice(0, 40)
 }
 
 function fallbackLine(personId: string, day: number, flags: string[]): string {
-  if (personId === "clerk" && !hasFlag(flags, "clerk_named_steen")) {
-    return "Die Akte ist vollständig, soweit sie hier vorliegt.";
+  if (personId === "clerk") {
+    return hasFlag(flags, "clerk_named_steen")
+      ? "Ja — nach Prüfung: zwei Vorgänge wurden von Herrn Steen in die interne Ablage genommen. Mehr steht hier nicht."
+      : "Die Akte ist vollständig, soweit sie hier vorliegt.";
   }
   if (personId === "mira") {
     return "Na super. Noch ein Tag ohne Aufmacher. Antworte auf Deutsch — und ohne Quellen zu verbrennen.";

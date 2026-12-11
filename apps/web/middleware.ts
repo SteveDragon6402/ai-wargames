@@ -14,7 +14,8 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/api/invite/") ||
     pathname.startsWith("/sejour/") ||
     pathname.startsWith("/epicerie/") ||
-    pathname.startsWith("/georgia/")
+    pathname.startsWith("/georgia/") ||
+    pathname.startsWith("/deutsch/")
   ) {
     return NextResponse.next();
   }

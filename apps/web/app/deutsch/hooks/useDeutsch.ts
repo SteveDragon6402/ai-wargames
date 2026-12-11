@@ -161,10 +161,19 @@ export function useDeutsch() {
         saveRef.current = next;
         setSave(next);
         if (next.inProgress && next.inProgress.phase !== "hub" && next.inProgress.phase !== "close") {
-          setPhase(next.inProgress.phase);
+          // Review/eod payloads are ephemeral — never resume into a blank screen.
+          const resumePhase =
+            next.inProgress.phase === "review" || next.inProgress.phase === "eod_feedback"
+              ? "explore"
+              : next.inProgress.phase === "conversation" && !(next.inProgress.history?.length)
+                ? "explore"
+                : next.inProgress.phase;
+          setPhase(resumePhase);
           setPlaceId(next.inProgress.placeId);
           if (next.inProgress.officeRoomId) setOfficeRoomId(next.inProgress.officeRoomId);
-          if (next.inProgress.personId) setPersonId(next.inProgress.personId);
+          if (resumePhase === "conversation" && next.inProgress.personId) {
+            setPersonId(next.inProgress.personId);
+          }
           setHistory(next.inProgress.history ?? []);
         } else if (!next.tutorialDone) {
           setPhase("tutorial");
@@ -216,8 +225,33 @@ export function useDeutsch() {
     setPersonId(null);
     setHistory([]);
     setSheet("none");
-    void commit({ ...next, inProgress: null }, "deutsch_day_start", { day });
+    setReviewPayload(null);
+    void commit(
+      {
+        ...next,
+        inProgress: {
+          day,
+          phase: "hub",
+          placeId: "office",
+          officeRoomId: "open_desk",
+          history: [],
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      "deutsch_day_start",
+      { day },
+    );
   }, [commit, day]);
+
+  /** Leave Morgenlage brief and enter the office / city explore loop. */
+  const enterExplore = useCallback(() => {
+    setPhase("explore");
+    setPlaceId("office");
+    setOfficeRoomId("open_desk");
+    setPersonId(null);
+    setSheet("none");
+    syncInProgress({ phase: "explore", placeId: "office", officeRoomId: "open_desk", history: [] });
+  }, [syncInProgress]);
 
   const finishTutorial = useCallback(() => {
     const next = { ...saveRef.current, tutorialDone: true };
@@ -742,6 +776,7 @@ export function useDeutsch() {
     catchupText,
     maxDay: DEUTSCH_MAX_DAY,
     startDay,
+    enterExplore,
     finishTutorial,
     travelOffice,
     travelCity,
