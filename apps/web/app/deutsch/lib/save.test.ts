@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  DEUTSCH_SAVE_KEY,
+  emptyDeutschSave,
+  parseDeutschInProgress,
+  parseDeutschSave,
+  playDay,
+  preferDeutschSave,
+} from "./save";
+
+test("emptyDeutschSave seeds four locked suspects and office rooms", () => {
+  const s = emptyDeutschSave();
+  assert.equal(s.version, 1);
+  assert.equal(s.day, 0);
+  assert.equal(s.suspects.length, 4);
+  assert.ok(s.unlockedOfficeRooms.includes("dog_bed"));
+  assert.ok(s.unlockedPeople.includes("mira"));
+  assert.equal(DEUTSCH_SAVE_KEY, "deutsch:v1");
+});
+
+test("parseDeutschSave rejects wrong version and accepts round-trip", () => {
+  assert.equal(parseDeutschSave({ version: 2, day: 0 }), null);
+  assert.equal(parseDeutschSave(null), null);
+  const raw = emptyDeutschSave();
+  raw.day = 2;
+  raw.flags = ["clerk_named_steen"];
+  raw.tutorialDone = true;
+  const parsed = parseDeutschSave(JSON.parse(JSON.stringify(raw)));
+  assert.ok(parsed);
+  assert.equal(parsed!.day, 2);
+  assert.ok(parsed!.flags.includes("clerk_named_steen"));
+  assert.equal(playDay(parsed!), 3);
+});
+
+test("parseDeutschInProgress keeps mid-conversation resume", () => {
+  const snap = parseDeutschInProgress({
+    day: 1,
+    phase: "conversation",
+    placeId: "archive",
+    personId: "clerk",
+    history: [
+      { who: "them", text: "Die Akte ist vollständig." },
+      { who: "you", text: "Der Index listet sechs Dokumente." },
+    ],
+    updatedAt: "2026-12-11T01:00:00.000Z",
+  });
+  assert.ok(snap);
+  assert.equal(snap!.phase, "conversation");
+  assert.equal(snap!.history.length, 2);
+  assert.equal(parseDeutschInProgress({ day: 0, phase: "hub" }), null);
+});
+
+test("preferDeutschSave keeps richer progress", () => {
+  const a = emptyDeutschSave();
+  const b = emptyDeutschSave();
+  b.day = 1;
+  assert.equal(preferDeutschSave(a, b), b);
+  a.day = 1;
+  a.flags = ["a", "b"];
+  assert.equal(preferDeutschSave(a, b).flags.length, 2);
+});
