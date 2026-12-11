@@ -28,14 +28,14 @@ const FLAG_TASKS: { flag: string; titleDe: string; nextDe: string; dayMin?: numb
     nextDe: "Stadtkarte → Bürgerarchiv. Akte selbst blättern (Index 6 vs Inhalt 4).",
   },
   {
+    flag: "clerk_named_steen",
+    titleDe: "Clerk unter Druck setzen",
+    nextDe: "Belege-Icon → Index 6 vs Inhalt 4 dem Archiv vorlegen — wer hat Seiten entfernt?",
+  },
+  {
     flag: "present_index_ok",
     titleDe: "Index-Mismatch vorlegen",
     nextDe: "Belege-Icon → Index+Inhalt dem Archiv-Clerk vorlegen.",
-  },
-  {
-    flag: "steen_named",
-    titleDe: "Steen als Entferner",
-    nextDe: "Nach erfolgreichem Vorlegen: Steen ist benannt — Interview freischalten.",
   },
   {
     flag: "suspect_board_open",
@@ -80,6 +80,10 @@ const FLAG_TASKS: { flag: string; titleDe: string; nextDe: string; dayMin?: numb
     dayMin: 5,
   },
 ];
+
+const FLAG_LABELS: Record<string, string> = Object.fromEntries(
+  FLAG_TASKS.map((t) => [t.flag, t.titleDe]),
+);
 
 export function Deutsch() {
   const g = useDeutsch();
@@ -271,8 +275,8 @@ export function Deutsch() {
           className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: `url(${bg})` }}
         />
-        <div className="absolute inset-0 bg-[#1a1612]/88" />
-        <div className="relative mx-auto max-w-xl">
+        <div className="absolute inset-0 bg-[#1a1612]/92" />
+        <div className="relative mx-auto max-w-xl rounded-2xl border border-[#e8d5b0]/20 bg-[#1a1612]/85 p-5 shadow-2xl backdrop-blur-md">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#c4a574]">Review</p>
           <h1 className="mt-2 font-serif text-3xl font-bold">Nach dem Gespräch</h1>
           {g.reviewPayload.storyUnlocks.length ? (
@@ -318,14 +322,14 @@ export function Deutsch() {
 
       {/* Top HUD */}
       <header className="safe-top relative z-30 flex items-start justify-between gap-2 px-2 py-2 sm:px-4">
-        <div className="min-w-0 rounded-xl bg-[#1a1612]/55 px-3 py-2 backdrop-blur-md">
+        <div className="min-w-0 max-w-[42%] rounded-xl bg-[#1a1612]/55 px-2.5 py-2 backdrop-blur-md sm:max-w-none sm:px-3">
           <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[#c4a574] sm:text-[11px]">
-            <span className="sm:hidden">Tag {g.day}</span>
+            Tag {g.day}
             <span className="hidden sm:inline">
-              Tag {g.day}/{g.maxDay} · {g.plan.titleDe}
+              /{g.maxDay} · {g.plan.titleDe}
             </span>
           </p>
-          <p className="truncate font-serif text-[15px] font-semibold text-[#f3ebe0]" title={locationName}>
+          <p className="truncate font-serif text-[13px] font-semibold text-[#f3ebe0] sm:text-[15px]" title={locationName}>
             {locationName}
           </p>
         </div>
@@ -846,6 +850,13 @@ export function Deutsch() {
 
 const SCENE_IMAGE_FALLBACK = "/deutsch/scenes/open_desk.jpg";
 
+function humanFlag(flag: string): string {
+  return flag
+    .replace(/^wrote_/, "Schreiben Tag ")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function shortRoom(id: OfficeRoomId): string {
   switch (id) {
     case "open_desk":
@@ -965,25 +976,48 @@ function CityMapPanel({
             disabled={locked || disabled}
             onClick={() => onTravel(p.id)}
             style={{ left: pin.left, top: pin.top }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 min-h-12 min-w-12 rounded-full border-2 px-2 text-[11px] font-bold shadow-lg ${
+            className={`absolute -translate-x-1/2 -translate-y-1/2 min-h-11 rounded-full border-2 px-2.5 text-[11px] font-bold shadow-lg ${
               locked
-                ? "border-white/15 bg-black/70 text-white/35 grayscale"
+                ? "min-w-11 border-white/15 bg-black/70 text-white/35 grayscale"
                 : active
                   ? "border-[#e8d5b0] bg-[#e8d5b0] text-[#1a1612]"
                   : "border-[#e8d5b0] bg-[#c45c3a] text-white hover:scale-105"
             }`}
             title={locked ? "???" : p.nameDe}
           >
-            {locked ? "???" : p.nameDe.split(" ")[0]!.slice(0, 8)}
+            {locked ? "?" : cityPinLabel(p.id)}
           </button>
         );
       })}
-      <p className="bg-[#1a1612]/90 px-3 py-2 text-[12px] text-[#c4a574]">
-        Illustrierte Karte (nicht maßstabsgetreu). Gesperrte Orte sind vernebelt. Während Gesprächen
-        gesperrt.
-      </p>
+      <ul className="space-y-1 bg-[#1a1612]/95 px-3 py-2 text-[12px] text-[#d9cbb4]">
+        <li className="text-[#c4a574]">Illustrierte Karte (nicht maßstabsgetreu). Gespräche sperren die Karte.</li>
+        {CITY_PLACES.filter((p) => p.id === "office" || unlocked.includes(p.id)).map((p) => (
+          <li key={p.id}>
+            <span className="font-semibold text-[#e8d5b0]">{cityPinLabel(p.id)}</span> — {p.nameDe}
+          </li>
+        ))}
+      </ul>
     </div>
   );
+}
+
+function cityPinLabel(id: (typeof CITY_PLACES)[number]["id"]): string {
+  switch (id) {
+    case "office":
+      return "Büro";
+    case "archive":
+      return "Archiv";
+    case "cafe":
+      return "Café";
+    case "amt_phone":
+      return "Amt";
+    case "library":
+      return "Biblio";
+    case "interview_booth":
+      return "Interview";
+    default:
+      return "?";
+  }
 }
 
 function VisitorBook({ notebooks }: { notebooks: ReturnType<typeof useDeutsch>["save"]["notebooks"] }) {
@@ -1005,7 +1039,7 @@ function VisitorBook({ notebooks }: { notebooks: ReturnType<typeof useDeutsch>["
               <img
                 src={known ? portraitFor(p.id) : DEUTSCH_ASSETS.silhouette}
                 alt={known ? p.nameDe : "???"}
-                className={`h-28 w-full object-cover object-top ${known ? "" : "opacity-80"}`}
+                className={`h-32 w-full object-cover object-[center_18%] ${known ? "" : "opacity-80"}`}
               />
               <div className="px-2 py-2">
                 <p className="font-semibold text-[13px]">{known ? p.nameDe : "???"}</p>
@@ -1072,7 +1106,7 @@ function TaskTracker({
                   className="w-full rounded-lg px-2 py-2 text-left hover:bg-white/5"
                   onClick={() => setTaskFocus(taskFocus === f ? null : f)}
                 >
-                  {flags.includes(f) ? "✓" : "○"} {f}
+                  {flags.includes(f) ? "✓" : "○"} {FLAG_LABELS[f] ?? humanFlag(f)}
                 </button>
               </li>
             ))}
@@ -1086,7 +1120,7 @@ function TaskTracker({
           <div className="mt-3 rounded-xl border border-[#e8d5b0]/30 bg-black/40 p-3">
             <p className="text-[12px] font-bold uppercase tracking-wide text-[#c4a574]">Nächster Schritt</p>
             <p className="mt-1 text-[14px] text-[#e8dcc8]">
-              Flag „{taskFocus}“ — untersuche Orte, Personen und Belege, bis es gesetzt ist.
+              {FLAG_LABELS[taskFocus] ?? humanFlag(taskFocus)} — Orte, Personen und Belege prüfen.
             </p>
           </div>
         ) : null}
