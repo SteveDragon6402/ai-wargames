@@ -545,8 +545,8 @@ export function Georgia() {
               </div>
             ) : null}
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <a href="/" className="text-[14px] font-semibold text-[#3d6b5a] underline">
-                Back to mode select
+              <a href="/home" className="text-[14px] font-semibold text-[#3d6b5a] underline">
+                Back to games
               </a>
               {stay.save.day >= 1 || stay.save.inProgress ? (
                 <button

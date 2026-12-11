@@ -4,8 +4,8 @@ import { cormorant, inter, jetbrains } from "./fonts/fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "French Immersion Games",
-  description: "L'Épicerie & Le Séjour — interactive French language immersion",
+  title: "Language Games",
+  description: "Le Séjour (French) and Tourist Mode — Georgia — interactive language immersion",
 };
 
 export default function RootLayout({

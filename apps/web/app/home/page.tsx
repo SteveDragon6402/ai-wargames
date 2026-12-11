@@ -1,115 +1,296 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CourseState, DayPlan, GrammarLesson } from "@/app/course/types";
+import { GEORGIA_MAX_DAY, parseGeorgiaSave, type GeorgiaSave } from "@/app/georgia/lib/save";
+import { TRACK_META, type TrackId } from "@/lib/tracks";
 
-interface TodayPayload {
-  user: { name: string };
-  course: CourseState;
+interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  role: "student" | "admin";
+}
+
+interface FrenchStatus {
   day: number;
-  dayEntry: {
-    plan: DayPlan;
+  streak: number;
+  /** Mid-day: lesson done, village still open — or weekly exam waiting. */
+  canContinue: boolean;
+  href: string;
+  detail: string;
+}
+
+interface GeorgiaStatus {
+  day: number;
+  completed: number;
+  canContinue: boolean;
+  continueDay: number | null;
+  detail: string;
+}
+
+type MenuGame = {
+  id: TrackId;
+  name: string;
+  language: string;
+  description: string;
+  href: string;
+  accent: "french" | "georgia";
+};
+
+const MENU_GAMES: MenuGame[] = [
+  {
+    id: "sejour",
+    name: TRACK_META.sejour.label,
+    language: TRACK_META.sejour.language,
+    description: TRACK_META.sejour.tagline,
+    href: TRACK_META.sejour.href,
+    accent: "french",
+  },
+  {
+    id: "georgia",
+    name: TRACK_META.georgia.label,
+    language: TRACK_META.georgia.language,
+    description: TRACK_META.georgia.tagline,
+    href: TRACK_META.georgia.href,
+    accent: "georgia",
+  },
+];
+
+function frenchFromToday(payload: {
+  course?: { streak?: number; currentDay?: number };
+  day?: number;
+  dayEntry?: {
     grammarDoneAt: string | null;
     sejourDoneAt: string | null;
     examDoneAt: string | null;
   };
-  lesson: GrammarLesson;
+} | null): FrenchStatus {
+  const day = Math.max(1, Math.min(28, payload?.day ?? payload?.course?.currentDay ?? 1));
+  const streak = payload?.course?.streak ?? 0;
+  const entry = payload?.dayEntry;
+  const grammarDone = Boolean(entry?.grammarDoneAt);
+  const villageDone = Boolean(entry?.sejourDoneAt);
+  const examToday = day % 7 === 0;
+  const examOpen = examToday && grammarDone && villageDone && !entry?.examDoneAt;
+
+  if (examOpen) {
+    return {
+      day,
+      streak,
+      canContinue: true,
+      href: `/course/exam?kind=w${day / 7}`,
+      detail: `Day ${day} · week exam ready`,
+    };
+  }
+  if (grammarDone && !villageDone) {
+    return {
+      day,
+      streak,
+      canContinue: true,
+      href: "/course",
+      detail: `Day ${day} · outing still ahead`,
+    };
+  }
+  return {
+    day,
+    streak,
+    canContinue: false,
+    href: "/course",
+    detail: streak > 0 ? `Day ${day} · ${streak}-day streak` : `Day ${day} of 28`,
+  };
 }
 
-export default function CourseHubPage() {
-  const [data, setData] = useState<TodayPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    void fetch("/api/track", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ track: "sejour" }),
-    }).catch(() => {});
+function georgiaFromSave(raw: unknown): GeorgiaStatus {
+  const save: GeorgiaSave = parseGeorgiaSave(raw) ?? {
+    version: 1,
+    day: 0,
+    phrases: [],
+    mastered: [],
+    gaps: [],
+    lessonsDone: [],
+    scenariosDone: [],
+    readingsDone: [],
+    unlocked: ["airport"],
+    visits: {},
+    drill: [],
+    tutorialDone: false,
+    listeningMode: "auto",
+    checkpointsDone: [],
+    inProgress: null,
+  };
+  const pending = save.inProgress;
+  const canContinue = Boolean(pending && pending.phase && pending.phase !== "close");
+  const playDay = canContinue && pending ? pending.day : Math.min(GEORGIA_MAX_DAY, Math.max(1, save.day + 1));
+  return {
+    day: playDay,
+    completed: save.day,
+    canContinue,
+    continueDay: canContinue && pending ? pending.day : null,
+    detail: canContinue && pending
+      ? `Day ${pending.day} · mid-day save`
+      : save.day >= GEORGIA_MAX_DAY
+        ? `${GEORGIA_MAX_DAY} days complete`
+        : save.day > 0
+          ? `${save.day} / ${GEORGIA_MAX_DAY} days · next Day ${playDay}`
+          : `${GEORGIA_MAX_DAY}-day tourist course`,
+  };
+}
 
-    fetch("/api/course/today")
-      .then(async (res) => {
-        if (res.status === 401) {
+export default function GameSelectPage() {
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [french, setFrench] = useState<FrenchStatus | null>(null);
+  const [georgia, setGeorgia] = useState<GeorgiaStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const meRes = await fetch("/api/auth/me");
+        if (meRes.status === 401) {
           window.location.href = "/";
-          return null;
+          return;
         }
-        if (!res.ok) throw new Error("The day could not be loaded.");
-        return res.json();
-      })
-      .then((payload) => {
-        if (payload) setData(payload);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : "The day could not be loaded."))
-      .finally(() => setLoading(false));
+        const me = meRes.ok ? await meRes.json() : null;
+        if (me?.user && !cancelled) setUser(me.user);
+
+        const [todayRes, georgiaRes] = await Promise.all([
+          fetch("/api/course/today"),
+          fetch("/api/save?game=georgia"),
+        ]);
+
+        if (!cancelled) {
+          if (todayRes.ok) {
+            setFrench(frenchFromToday(await todayRes.json()));
+          } else {
+            setFrench(frenchFromToday(null));
+          }
+          if (georgiaRes.ok) {
+            const data = await georgiaRes.json();
+            setGeorgia(georgiaFromSave(data?.save ?? data));
+          } else {
+            setGeorgia(georgiaFromSave(null));
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setFrench(frenchFromToday(null));
+          setGeorgia(georgiaFromSave(null));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  async function handleLogout() {
+    await fetch("/api/auth/me", { method: "DELETE" });
+    window.location.href = "/";
+  }
 
   if (loading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#f5efe2] text-[#231b12]">
-        <p className="font-serif text-2xl">Morning in Saint-Aubin…</p>
+      <main className="flex min-h-dvh items-center justify-center bg-[#f3eee4] text-[#231b12]">
+        <p className="font-serif text-2xl">Choosing a course…</p>
       </main>
     );
-  }
-
-  if (error || !data) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#f5efe2] p-6 text-[#231b12]">
-        <div className="max-w-sm text-center">
-          <h1 className="font-serif text-3xl">{error || "The day could not be loaded."}</h1>
-          <a href="/" className="mt-6 inline-block font-semibold underline">Back</a>
-        </div>
-      </main>
-    );
-  }
-
-  const { course, day, dayEntry } = data;
-  const grammarDone = Boolean(dayEntry.grammarDoneAt);
-  const villageDone = Boolean(dayEntry.sejourDoneAt);
-  const examToday = day % 7 === 0;
-  const examOpen = examToday && grammarDone && villageDone && !dayEntry.examDoneAt;
-  let href = "/sejour";
-  let label = "Start the day";
-  let line = "Breakfast with Madame Rousseau";
-  if (grammarDone && !villageDone) {
-    href = "/sejour";
-    label = "Back to the day";
-    line = "The lesson is done. The outing is still ahead.";
-  } else if (examOpen) {
-    href = `/course/exam?kind=w${day / 7}`;
-    label = "Sit the week exam";
-    line = "One paper for the week you just lived.";
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#f5efe2] px-6 text-[#231b12]">
-      <div className="w-full max-w-md text-center">
-        <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#8b5e34]">Day {day} of 28</p>
-        <h1 className="mt-4 text-balance font-serif text-4xl font-bold leading-tight sm:text-5xl">
-          {line.replace(/\s*\([^)]*\)\s*$/, "")}
-        </h1>
-        {/\([^)]*\)\s*$/.test(line) ? (
-          <p className="mt-2 text-balance text-lg text-[#6e563a]">{line.match(/\([^)]*\)\s*$/)?.[0]}</p>
-        ) : null}
-        {course.streak > 0 ? (
-          <p className="mt-4 text-[15px] tabular-nums text-[#6e563a]">{course.streak} {course.streak === 1 ? "day" : "days"} in a row</p>
-        ) : (
-          <p className="mt-4 text-[15px] text-[#6e563a]">Morning, one lesson, then the village. About half an hour.</p>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href = href;
-          }}
-          className="mt-12 w-full rounded-xl bg-[#231b12] px-6 py-4 text-lg font-bold text-[#fbf7ee]"
-        >
-          {label}
-        </button>
-        <a
-          href="/georgia"
-          className="mt-5 inline-block text-[14px] font-semibold text-[#3d6b5a] underline"
-        >
-          Tourist Mode — Georgia
-        </a>
+    <main className="relative min-h-dvh overflow-hidden bg-[#f3eee4] text-[#231b12]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(900px 420px at 12% -8%, rgba(139,94,52,0.14), transparent 55%), radial-gradient(700px 380px at 88% 8%, rgba(61,107,90,0.16), transparent 50%), linear-gradient(180deg, #f7f2e8 0%, #efe6d6 48%, #e8dfd0 100%)",
+        }}
+      />
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-5 py-10 sm:px-8 sm:py-14">
+        <header className="mb-10 text-center sm:mb-12 sm:text-left">
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#7a5a3a]">Language games</p>
+          <h1 className="mt-2 font-serif text-4xl font-bold tracking-tight sm:text-5xl">Pick a course</h1>
+          <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#5c4934]">
+            Same account. Equal weight — French immersion or beginner Georgian for the ski trip.
+          </p>
+          {user ? (
+            <p className="mt-3 text-[13px] text-[#6e563a]">
+              Signed in as {user.name}
+              {" · "}
+              <button type="button" onClick={handleLogout} className="font-semibold underline">
+                Sign out
+              </button>
+              {user.role === "admin" ? (
+                <>
+                  {" · "}
+                  <a href="/admin" className="font-semibold underline">
+                    Admin
+                  </a>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+        </header>
+
+        <ul className="grid flex-1 gap-5 sm:grid-cols-2 sm:gap-6">
+          {MENU_GAMES.map((game) => {
+            const isFrench = game.id === "sejour";
+            const status = isFrench ? french : georgia;
+            const canContinue = Boolean(status?.canContinue);
+            const href = isFrench ? (french?.href ?? game.href) : game.href;
+            const cta = canContinue ? "Continue" : "Start";
+            const detail = status?.detail ?? "";
+            const frenchCard =
+              "border-[#3c2d1e]/20 bg-[#fbf7ee] shadow-[0_18px_40px_-28px_rgba(60,45,30,0.55)]";
+            const georgiaCard =
+              "border-[#1c2a24]/18 bg-[#eef3f0] shadow-[0_18px_40px_-28px_rgba(28,42,36,0.5)]";
+            const frenchBtn = "bg-[#231b12] text-[#fbf7ee] hover:bg-[#3a2d1f]";
+            const georgiaBtn = "bg-[#1c2a24] text-[#eef3f0] hover:bg-[#2a3d34]";
+
+            return (
+              <li key={game.id} className="flex">
+                <article
+                  className={`flex w-full flex-col rounded-2xl border-2 p-6 sm:p-7 ${
+                    game.accent === "french" ? frenchCard : georgiaCard
+                  }`}
+                >
+                  <p
+                    className={`text-[11px] font-bold uppercase tracking-[0.18em] ${
+                      game.accent === "french" ? "text-[#8b5e34]" : "text-[#3d6b5a]"
+                    }`}
+                  >
+                    {game.language}
+                  </p>
+                  <h2 className="mt-2 font-serif text-3xl font-bold leading-tight tracking-tight">{game.name}</h2>
+                  <p className="mt-3 flex-1 text-[15px] leading-relaxed text-[#4a3b2a]/90">{game.description}</p>
+                  {detail ? (
+                    <p
+                      className={`mt-4 text-[13px] tabular-nums ${
+                        game.accent === "french" ? "text-[#6e563a]" : "text-[#5a7368]"
+                      }`}
+                    >
+                      {detail}
+                    </p>
+                  ) : null}
+                  <a
+                    href={href}
+                    className={`mt-6 block w-full rounded-xl px-5 py-4 text-center text-lg font-bold transition ${
+                      game.accent === "french" ? frenchBtn : georgiaBtn
+                    }`}
+                  >
+                    {cta}
+                  </a>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </main>
   );

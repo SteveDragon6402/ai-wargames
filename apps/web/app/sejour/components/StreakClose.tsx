@@ -47,7 +47,7 @@ export function StreakClose({
         </p>
         <div className="mt-8 flex flex-col gap-3">
           <a
-            href={examReady ? "/home" : "/course/vocab"}
+            href={examReady ? "/course" : "/course/vocab"}
             className="w-full rounded-xl bg-[#f4e7cf] px-6 py-4 text-lg font-bold text-[#231b12] hover:bg-white transition"
           >
             {examReady ? "Continue to Course Hub & Weekly Exam →" : "Continue to Post-Day Vocab / Course Hub →"}

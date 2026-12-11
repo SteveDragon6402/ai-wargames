@@ -247,7 +247,7 @@ export default function GrammarLessonPage() {
       <header className="px-6 py-5">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#8b5e34]">Day {courseDay}</p>
-          <a href="/home" className="text-sm font-semibold text-[#6e563a] underline">Leave</a>
+          <a href="/course" className="text-sm font-semibold text-[#6e563a] underline">Leave</a>
         </div>
       </header>
 
