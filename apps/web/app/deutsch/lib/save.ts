@@ -9,10 +9,12 @@ import type {
   CityPlaceId,
   DeutschInProgress,
   DeutschPhase,
+  AftermathBeat,
   DeutschPhrase,
   DeutschSavedTurn,
   OfficeRoomId,
   PersonId,
+  PublishJudgement,
   SmsThread,
   SuspectCandidate,
   WritingRecord,
@@ -28,10 +30,12 @@ export type {
   CityPlaceId,
   DeutschInProgress,
   DeutschPhase,
+  AftermathBeat,
   DeutschPhrase,
   DeutschSavedTurn,
   OfficeRoomId,
   PersonId,
+  PublishJudgement,
   SmsThread,
   SuspectCandidate,
   WritingRecord,
@@ -56,6 +60,9 @@ export interface DeutschSave {
   phrases: DeutschPhrase[];
   evidenceFailCounts: Record<string, number>;
   leylaAskFails: number;
+  /** Latest GM aftermath beats (usually Day 7 publish). */
+  aftermath?: AftermathBeat[];
+  lastJudgement?: PublishJudgement | null;
   inProgress?: DeutschInProgress | null;
 }
 
@@ -97,6 +104,8 @@ export function emptyDeutschSave(): DeutschSave {
     phrases: [],
     evidenceFailCounts: {},
     leylaAskFails: 0,
+    aftermath: [],
+    lastJudgement: null,
     inProgress: null,
   };
 }
@@ -128,6 +137,16 @@ export function parseDeutschInProgress(raw: unknown): DeutschInProgress | null {
     draftText: typeof item.draftText === "string" ? item.draftText.slice(0, 12000) : undefined,
     secondaryDraftText:
       typeof item.secondaryDraftText === "string" ? item.secondaryDraftText.slice(0, 12000) : undefined,
+    writingPass: typeof item.writingPass === "number" ? Math.max(0, Math.floor(item.writingPass)) : undefined,
+    editorReview:
+      item.editorReview && typeof item.editorReview === "object"
+        ? {
+            personId: String((item.editorReview as { personId?: string }).personId ?? "mira") as PersonId,
+            briefDe: String((item.editorReview as { briefDe?: string }).briefDe ?? ""),
+            openingDe: String((item.editorReview as { openingDe?: string }).openingDe ?? ""),
+            returnToWriting: Boolean((item.editorReview as { returnToWriting?: boolean }).returnToWriting),
+          }
+        : undefined,
     updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
   };
 }
@@ -212,6 +231,11 @@ export function parseDeutschSave(raw: unknown): DeutschSave | null {
         ? (item.evidenceFailCounts as Record<string, number>)
         : {},
     leylaAskFails: typeof item.leylaAskFails === "number" ? item.leylaAskFails : 0,
+    aftermath: Array.isArray(item.aftermath) ? (item.aftermath as AftermathBeat[]) : [],
+    lastJudgement:
+      item.lastJudgement && typeof item.lastJudgement === "object"
+        ? (item.lastJudgement as PublishJudgement)
+        : null,
     inProgress: item.inProgress == null ? null : parseDeutschInProgress(item.inProgress),
   };
 }

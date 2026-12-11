@@ -134,7 +134,7 @@ export const DAY_PLANS: DayPlan[] = [
     day: 6,
     titleDe: "Schreiben",
     mysteryBrief:
-      "Nur verdiente Flags in den Draft. Mira-Greenlight wenn Leyla geschützt. Kurzer Bücher-Tipp + Investigativ-Draft.",
+      "Nur verdiente Flags in den Draft. Leyla schützen. Kurzer Bücher-Tipp + Investigativ-Draft. Die Chefredaktion spricht nach, wenn es nicht trägt.",
     writingBrief: {
       textsorte: "bookrec",
       titleDe: "Bücher-Tipps #2",
@@ -158,15 +158,15 @@ export const DAY_PLANS: DayPlan[] = [
     day: 7,
     titleDe: "Druck & Nachspiel",
     mysteryBrief:
-      "Investigativ finalisieren und publishen. Aftermath-Gespräche. Stance variiert — Fakten nicht.",
+      "Investigativ finalisieren und publishen. Die Redaktion reagiert auf das, was wirklich gedruckt wurde — Fakten bleiben, Konsequenzen variieren.",
     writingBrief: {
       textsorte: "investigativ_publish",
       titleDe: "Investigativ — Publish",
       promptDe:
-        "Finalisiere den investigativen Text. Stance (hart / vorsichtig / 24h halten) als Flag, Copy fair-play-genau. Optional 40-Wort-Notiz „was wir noch prüfen“.",
+        "Finalisiere den investigativen Text aus bereits verdienten Belegen. Fair-play-genaue Copy; Quelle(n) schützen. Optional 40-Wort-Notiz „was wir noch prüfen“. Tag endet erst mit Publish.",
       minChars: 500,
     },
-    // published_story is set on submit — not a pre-writing gate
+    // published_story is set on publish — not a pre-writing gate
     requiredFlags: ["confirm_rheinaue", "wrote_day_7"],
     optionalFlags: ["aftermath_mira", "aftermath_anke", "published_story"],
     optionalThreshold: 1,

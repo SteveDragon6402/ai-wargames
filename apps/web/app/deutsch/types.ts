@@ -141,6 +141,24 @@ export interface SmsMessage {
   textDe: string;
   at: string;
   day: number;
+  /** Player-sent bubble when true. */
+  outbound?: boolean;
+}
+
+export interface PublishJudgement {
+  sensationalist: boolean;
+  claimsSupported: boolean;
+  fairToSources: boolean;
+  toneMeasured: boolean;
+  summaryDe: string;
+  consequenceLines: string[];
+}
+
+export interface AftermathBeat {
+  id: string;
+  kind: "praise" | "backlash" | "legal" | "trust" | "tip" | "correction" | "note";
+  textDe: string;
+  personId?: PersonId;
 }
 
 export interface SmsThread {
@@ -156,7 +174,9 @@ export interface WritingRecord {
   textsorte: Textsorte;
   submittedText: string;
   feedbackSummary?: string;
-  scoreBand?: "publish" | "revise" | "hold";
+  /** Informational coach band only — never blocks publish. */
+  scoreBand?: "publish" | "revise";
+  judgement?: PublishJudgement;
 }
 
 export interface DeutschPhrase {
@@ -181,5 +201,14 @@ export interface DeutschInProgress {
   history: DeutschSavedTurn[];
   draftText?: string;
   secondaryDraftText?: string;
+  /** Writing revise attempts for the current day's piece (1 = first submit). */
+  writingPass?: number;
+  /** Diegetic desk-review: editor who interrupted after a shortfall. */
+  editorReview?: {
+    personId: PersonId;
+    briefDe: string;
+    openingDe: string;
+    returnToWriting: boolean;
+  };
   updatedAt: string;
 }
