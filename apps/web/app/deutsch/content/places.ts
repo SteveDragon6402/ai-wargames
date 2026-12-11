@@ -23,20 +23,20 @@ export const OFFICE_ROOMS: OfficeRoom[] = [
   {
     id: "open_desk",
     nameDe: "Offener Schreibtisch",
-    blurbDe: "Anke, Jonas, greta-Chaos und Kaffeebecher.",
+    blurbDe: "Offener Schreibtisch — Chaos, Kaffeebecher, Stimmen im Raum.",
     people: ["anke", "jonas", "greta"],
     props: ["desk_mappe", "tip_pdf"],
   },
   {
     id: "konferenz",
     nameDe: "Konferenz",
-    blurbDe: "Miras Reich — trockene Ironie und Deadlines.",
+    blurbDe: "Chefredaktion — trockene Ironie und Deadlines.",
     people: ["mira"],
   },
   {
     id: "layout_bay",
     nameDe: "Layout-Bucht",
-    blurbDe: "Toms Paste-up. Donnerstag riecht nach Toner.",
+    blurbDe: "Paste-up-Tisch. Donnerstag riecht nach Toner.",
     unlockFlag: "unlock_layout_bay",
     people: ["tom"],
   },
@@ -63,7 +63,7 @@ export const OFFICE_ROOMS: OfficeRoom[] = [
   {
     id: "own_office",
     nameDe: "Dein Büro",
-    blurbDe: "Eigenes Zimmer — Mira muss dich vertrauen.",
+    blurbDe: "Eigenes Zimmer — Vertrauen der Chefredaktion vorausgesetzt.",
     unlockFlag: "unlock_own_office",
     people: [],
   },
@@ -105,7 +105,7 @@ export const CITY_PLACES: CityPlace[] = [
   {
     id: "amt_phone",
     nameDe: "Telefonzelle / Amt-Linie",
-    blurbDe: "Anrufe: Boden, Elster, Quellen.",
+    blurbDe: "Anrufe: Boden, Firmenkontakte, Quellen.",
     unlockFlag: "unlock_amt_phone",
     dayMin: 4,
     people: ["boden", "elster_src", "tenant_a", "tenant_b"],
@@ -123,7 +123,7 @@ export const CITY_PLACES: CityPlace[] = [
   {
     id: "interview_booth",
     nameDe: "Interview-Kabine",
-    blurbDe: "Formelle Gespräche. Steen mag sie.",
+    blurbDe: "Formelle Gespräche. Notare mögen Kabinen.",
     unlockFlag: "unlock_interview",
     dayMin: 2,
     people: ["steen", "dorn"],

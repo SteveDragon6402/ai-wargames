@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   CITY_MAP_PINS,
   DEUTSCH_ASSETS,
@@ -13,6 +13,18 @@ import { CITY_PLACES, OFFICE_ROOMS } from "../content/places";
 import { PEOPLE, personById } from "../content/people";
 import { useDeutsch } from "../hooks/useDeutsch";
 import type { EvidenceId, OfficeRoomId, PersonId, PresentRecipeId } from "../types";
+
+/** Portrait ??? OK; room/Hier labels stay descriptive until introduced. */
+function personUiLabel(
+  id: PersonId,
+  notebooks: ReturnType<typeof useDeutsch>["save"]["notebooks"],
+): string {
+  if (id === "kalle") return "Kalle";
+  const p = personById(id);
+  if (!p) return "???";
+  const known = Boolean(notebooks[id]?.unlocked);
+  return known ? p.nameDe : p.seenAsDe;
+}
 
 type SheetKind = "none" | "map" | "book" | "tasks" | "suspects" | "evidence";
 
@@ -118,9 +130,26 @@ export function Deutsch() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [activeThread, setActiveThread] = useState<string | null>(null);
   const [smsDraft, setSmsDraft] = useState("");
+  const [smsBusy, setSmsBusy] = useState(false);
   const [officePlan, setOfficePlan] = useState(true);
   const [taskFocus, setTaskFocus] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetKind>("none");
+
+  // Writing drafts must not carry from one day's task into the next.
+  useEffect(() => {
+    setDraft("");
+    setDraft2("");
+  }, [g.day]);
+
+  // Restore same-day draft after diegetic editor review.
+  useEffect(() => {
+    if (g.phase !== "writing") return;
+    const snap = g.save.inProgress;
+    if (snap?.day === g.day && typeof snap.draftText === "string" && snap.draftText) {
+      setDraft(snap.draftText);
+      setDraft2(snap.secondaryDraftText ?? "");
+    }
+  }, [g.phase, g.day, g.save.inProgress]);
 
   const place = CITY_PLACES.find((p) => p.id === g.placeId);
   const room = OFFICE_ROOMS.find((r) => r.id === g.officeRoomId);
@@ -272,8 +301,20 @@ export function Deutsch() {
           ) : (
             <>
               <div className="mt-6 rounded-xl border border-[#e8d5b0]/20 bg-[#1a1612]/90 p-5">
-                <p className="text-[13px] font-bold uppercase tracking-wide text-[#c4a574]">EOD Feedback</p>
-                <p className="mt-2 text-[15px] leading-relaxed">{g.writingFeedback}</p>
+                <p className="text-[13px] font-bold uppercase tracking-wide text-[#c4a574]">
+                  Veröffentlicht · Tutor
+                </p>
+                <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed">{g.writingFeedback}</p>
+                {g.save.aftermath && g.save.aftermath.length > 0 && g.day === 7 ? (
+                  <div className="mt-4 border-t border-white/10 pt-3">
+                    <p className="text-[12px] font-bold uppercase tracking-wide text-[#c4a574]">Nachspiel</p>
+                    <ul className="mt-2 space-y-2 text-[14px] text-[#e8dcc8]">
+                      {g.save.aftermath.map((b) => (
+                        <li key={b.id}>· {b.textDe}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
               <button
                 type="button"
@@ -341,16 +382,19 @@ export function Deutsch() {
       />
       <div className="absolute inset-0 bg-gradient-to-t from-[#1a1612]/95 via-[#1a1612]/35 to-[#1a1612]/45" />
 
-      {/* Top HUD */}
+      {/* Top HUD — titles wrap/resize; never clip at 375/390/desktop */}
       <header className="safe-top relative z-30 flex items-start justify-between gap-2 px-2 py-2 sm:px-4">
-        <div className="min-w-0 max-w-[42%] rounded-xl bg-[#1a1612]/55 px-2.5 py-2 backdrop-blur-md sm:max-w-none sm:px-3">
-          <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[#c4a574] sm:text-[11px]">
-            Tag {g.day}
-            <span className="hidden sm:inline">
-              /{g.maxDay} · {g.plan.titleDe}
+        <div className="min-w-0 max-w-[min(58%,18rem)] rounded-xl bg-[#1a1612]/55 px-2.5 py-2 backdrop-blur-md sm:max-w-sm sm:px-3">
+          <p className="text-[10px] font-bold uppercase leading-snug tracking-[0.12em] text-[#c4a574] sm:text-[11px]">
+            Tag {g.day}/{g.maxDay}
+            <span className="mt-0.5 block normal-case tracking-normal text-[11px] font-semibold text-[#e8dcc8] sm:text-[12px]">
+              {g.plan.titleDe}
             </span>
           </p>
-          <p className="truncate font-serif text-[13px] font-semibold text-[#f3ebe0] sm:text-[15px]" title={locationName}>
+          <p
+            className="mt-1 break-words font-serif text-[12px] font-semibold leading-snug text-[#f3ebe0] sm:text-[15px]"
+            title={locationName}
+          >
             {locationName}
           </p>
         </div>
@@ -431,10 +475,7 @@ export function Deutsch() {
               {peopleHere.length > 0 ? (
                 <p className="mt-1 text-[12px] text-[#c4a574]">
                   Hier:{" "}
-                  {peopleHere
-                    .map((id) => personById(id)?.nameDe)
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {peopleHere.map((id) => personUiLabel(id, g.save.notebooks)).join(" · ")}
                 </p>
               ) : g.placeId === "office" && officePlan ? (
                 <p className="mt-1 text-[12px] text-[#c4a574]">Räume freischalten sich mit Vertrauen.</p>
@@ -732,7 +773,17 @@ export function Deutsch() {
           setActiveThread={setActiveThread}
           smsDraft={smsDraft}
           setSmsDraft={setSmsDraft}
+          smsBusy={smsBusy}
           onRead={(id) => g.readSms(id)}
+          onSend={async (threadId, text) => {
+            setSmsBusy(true);
+            try {
+              await g.sendSms(threadId, text);
+              setSmsDraft("");
+            } finally {
+              setSmsBusy(false);
+            }
+          }}
           onClose={() => setPhoneOpen(false)}
         />
       ) : null}
@@ -845,7 +896,7 @@ export function Deutsch() {
               >
                 {PEOPLE.filter((p) => p.id !== "kalle").map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nameDe}
+                    {personUiLabel(p.id, g.save.notebooks)}
                   </option>
                 ))}
               </select>
@@ -1171,7 +1222,9 @@ function PhoneUI({
   setActiveThread,
   smsDraft,
   setSmsDraft,
+  smsBusy,
   onRead,
+  onSend,
   onClose,
 }: {
   threads: ReturnType<typeof useDeutsch>["save"]["smsThreads"];
@@ -1179,7 +1232,9 @@ function PhoneUI({
   setActiveThread: (id: string | null) => void;
   smsDraft: string;
   setSmsDraft: (v: string) => void;
+  smsBusy: boolean;
   onRead: (id: string) => void;
+  onSend: (threadId: string, text: string) => Promise<void>;
   onClose: () => void;
 }) {
   const thread = threads.find((t) => t.id === activeThread);
@@ -1237,29 +1292,39 @@ function PhoneUI({
               {thread.messages.map((m) => (
                 <div
                   key={m.id}
-                  className="max-w-[85%] rounded-2xl rounded-bl-sm bg-[#2a3344] px-3 py-2 text-[14px] leading-relaxed text-[#f3ebe0]"
+                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-[14px] leading-relaxed text-[#f3ebe0] ${
+                    m.outbound
+                      ? "ml-auto rounded-br-sm bg-[#3d5a40]"
+                      : "rounded-bl-sm bg-[#2a3344]"
+                  }`}
                 >
                   <p className="mb-1 text-[11px] font-bold text-[#c4a574]">{m.from}</p>
                   {m.textDe}
                 </div>
               ))}
+              {smsBusy ? (
+                <p className="text-center text-[12px] text-[#c4a574]">Antwort kommt…</p>
+              ) : null}
             </div>
             <form
               className="flex gap-2 border-t border-white/10 bg-[#1a1612] p-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                setSmsDraft("");
+                if (!smsDraft.trim() || smsBusy || !thread) return;
+                void onSend(thread.id, smsDraft);
               }}
             >
               <input
                 value={smsDraft}
                 onChange={(e) => setSmsDraft(e.target.value)}
+                disabled={smsBusy}
                 className="min-h-11 flex-1 rounded-full border border-white/15 bg-black/40 px-4 text-[14px]"
                 placeholder="Antwort tippen…"
               />
               <button
                 type="submit"
-                className="min-h-11 rounded-full bg-[#e8d5b0] px-4 text-[13px] font-bold text-[#1a1612]"
+                disabled={smsBusy || !smsDraft.trim()}
+                className="min-h-11 rounded-full bg-[#e8d5b0] px-4 text-[13px] font-bold text-[#1a1612] disabled:opacity-50"
               >
                 Senden
               </button>

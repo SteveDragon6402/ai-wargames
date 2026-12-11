@@ -18,6 +18,8 @@ interface Body {
   history?: Turn[];
   said?: string;
   placeId?: string;
+  /** Diegetic desk-review brief when editor interrupted a shortfall draft. */
+  editorBriefDe?: string;
 }
 
 const SPEAK: Anthropic.Tool = {
@@ -107,10 +109,15 @@ Day ${day}. Place: ${body.placeId ?? "?"}. Flags (private): ${flags.slice(0, 40)
     });
   }
 
+  const deskReview = typeof body.editorBriefDe === "string" && body.editorBriefDe.trim()
+    ? `\nDESK REVIEW MODE: You walked over because today's draft falls short. Problems to raise (in character, German, as an editor — never say "reject" or "system"): ${body.editorBriefDe.trim()}
+Push for a same-day rewrite. Be concrete. Do not dump mystery solutions.`
+    : "";
+
   const messages: Anthropic.MessageParam[] = [
     {
       role: "user",
-      content: `Scene brief for ${person.nameDe}.\n${mysteryHardRules}\nRecent turns:\n${history
+      content: `Scene brief for ${person.nameDe}.\n${mysteryHardRules}${deskReview}\nRecent turns:\n${history
         .map((t) => `${t.who === "you" ? "Volontär:in" : person.nameDe}: ${t.text ?? ""}`)
         .join("\n")}\n\nVolontär:in just said: ${said || "(öffnet das Gespräch)"}\nRespond in character with the speak tool.`,
     },
@@ -119,8 +126,9 @@ Day ${day}. Place: ${body.placeId ?? "?"}. Flags (private): ${flags.slice(0, 40)
   try {
     const result = await createMessage(client, {
       max_tokens: 800,
-      system: `${person.systemPrompt}\n${mysteryHardRules}`,
+      system: `${person.systemPrompt}\n${mysteryHardRules}${deskReview}`,
       tools: [SPEAK, NOTE_FACT, UPDATE_OPINION],
+      tool_choice: { type: "tool", name: "speak" },
       messages,
     });
     if ("error" in result) {

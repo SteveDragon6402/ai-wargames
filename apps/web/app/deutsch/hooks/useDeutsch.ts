@@ -31,11 +31,15 @@ import {
   type DeutschSave,
 } from "../lib/save";
 import type {
+  AftermathBeat,
   CityPlaceId,
   EvidenceId,
   OfficeRoomId,
+  OpinionScore,
   PersonId,
   PresentRecipeId,
+  PublishJudgement,
+  SmsMessage,
   SmsThread,
   Textsorte,
 } from "../types";
@@ -117,15 +121,19 @@ export function useDeutsch() {
   const syncInProgress = useCallback(
     (partial: Partial<DeutschInProgress> & { phase: DeutschInProgress["phase"] }, base?: DeutschSave) => {
       const cur = base ?? saveRef.current;
+      const prev = cur.inProgress;
       const snap: DeutschInProgress = {
         day,
         phase: partial.phase,
         placeId: partial.placeId ?? placeId,
         officeRoomId: partial.officeRoomId ?? officeRoomId,
-        personId: partial.personId ?? personId ?? undefined,
+        personId: partial.personId !== undefined ? partial.personId : personId ?? undefined,
         history: partial.history ?? history,
-        draftText: partial.draftText,
-        secondaryDraftText: partial.secondaryDraftText,
+        draftText: partial.draftText !== undefined ? partial.draftText : prev?.draftText,
+        secondaryDraftText:
+          partial.secondaryDraftText !== undefined ? partial.secondaryDraftText : prev?.secondaryDraftText,
+        writingPass: partial.writingPass !== undefined ? partial.writingPass : prev?.writingPass,
+        editorReview: partial.editorReview !== undefined ? partial.editorReview : prev?.editorReview,
         updatedAt: new Date().toISOString(),
       };
       const next = { ...cur, inProgress: snap };
@@ -300,6 +308,89 @@ export function useDeutsch() {
     [commit],
   );
 
+  const sendSms = useCallback(
+    async (threadId: string, text: string) => {
+      const said = text.trim();
+      if (!said) return;
+      const cur = saveRef.current;
+      const thread = cur.smsThreads.find((t) => t.id === threadId);
+      if (!thread) return;
+
+      const outbound: SmsMessage = {
+        id: `${threadId}_out_${Date.now()}`,
+        from: "Du",
+        textDe: said.slice(0, 600),
+        at: new Date().toISOString(),
+        day,
+        outbound: true,
+      };
+      let threads = cur.smsThreads.map((t) =>
+        t.id === threadId ? { ...t, messages: [...t.messages, outbound], unread: false } : t,
+      );
+      void commit({ ...cur, smsThreads: threads }, "deutsch_sms_send");
+
+      const nb = thread.personId ? cur.notebooks[thread.personId] : undefined;
+      let replyText =
+        thread.personId === "anke"
+          ? "Papiere, keine Theorien. Schreib wenn du was hast."
+          : "Mhm. Kurz und auf Deutsch.";
+      let replyFrom = thread.titleDe;
+      try {
+        const res = await fetch("/api/deutsch/sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            threadId,
+            personId: thread.personId ?? null,
+            day,
+            flags: cur.flags,
+            history: thread.messages.slice(-16).map((m) => ({
+              from: m.from,
+              textDe: m.textDe,
+              outbound: Boolean(m.outbound),
+            })),
+            said,
+            opinionScore: nb?.opinion.score,
+            notebookDigest: nb
+              ? [...nb.facts, ...nb.observations]
+                  .slice(-6)
+                  .map((l) => l.textDe)
+                  .join(" · ")
+              : "",
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { textDe?: string; from?: string };
+          if (data.textDe) replyText = data.textDe;
+          if (data.from) replyFrom = data.from;
+        }
+      } catch {
+        // offline reply kept
+      }
+
+      const inbound: SmsMessage = {
+        id: `${threadId}_in_${Date.now()}`,
+        from: replyFrom,
+        textDe: replyText.slice(0, 600),
+        at: new Date().toISOString(),
+        day,
+        outbound: false,
+      };
+      threads = saveRef.current.smsThreads.map((t) =>
+        t.id === threadId
+          ? {
+              ...t,
+              messages: [...t.messages, inbound],
+              // Badge when a new NPC reply lands (thread stays "fresh").
+              unread: true,
+            }
+          : t,
+      );
+      void commit({ ...saveRef.current, smsThreads: threads }, "deutsch_sms_reply");
+    },
+    [commit, day],
+  );
+
   const startTalk = useCallback(
     (pid: PersonId) => {
       if (pid === "kalle") return;
@@ -417,11 +508,26 @@ export function useDeutsch() {
   }, [commit, day, history, personId, syncInProgress]);
 
   const dismissReview = useCallback(() => {
+    const editor = saveRef.current.inProgress?.editorReview;
     setReviewPayload(null);
     setPersonId(null);
     setHistory([]);
+    if (editor?.returnToWriting) {
+      setPhase("writing");
+      syncInProgress({
+        phase: "writing",
+        personId: undefined,
+        history: [],
+        editorReview: undefined,
+        placeId: "office",
+        officeRoomId: "konferenz",
+      });
+      setPlaceId("office");
+      setOfficeRoomId("konferenz");
+      return;
+    }
     setPhase("explore");
-    syncInProgress({ phase: "explore", personId: undefined, history: [] });
+    syncInProgress({ phase: "explore", personId: undefined, history: [], editorReview: undefined });
   }, [syncInProgress]);
 
   const sendTalk = useCallback(
@@ -483,6 +589,7 @@ export function useDeutsch() {
             history: nextHistory,
             said,
             placeId,
+            editorBriefDe: saveRef.current.inProgress?.editorReview?.briefDe,
           }),
         });
         if (res.ok) {
@@ -651,12 +758,57 @@ export function useDeutsch() {
     setLastPresentNote("Anke gibt dir die Nummer ihrer alten Elster-Quelle.");
   }, [commit, day]);
 
+  const applyOpinionDeltas = useCallback(
+    (
+      base: DeutschSave,
+      deltas: { personId: string; delta: number; noteDe: string }[],
+    ): DeutschSave => {
+      let notebooks = { ...base.notebooks };
+      for (const d of deltas) {
+        const nb = notebooks[d.personId];
+        if (!nb) continue;
+        const score = Math.min(3, Math.max(-3, (nb.opinion.score || 0) + d.delta)) as OpinionScore;
+        notebooks = {
+          ...notebooks,
+          [d.personId]: {
+            ...nb,
+            opinion: {
+              ...nb.opinion,
+              score,
+              label:
+                score >= 2 ? "warm" : score >= 1 ? "ally" : score <= -2 ? "hostile" : score < 0 ? "wary" : "transactional",
+              notes: [
+                ...nb.opinion.notes,
+                {
+                  id: `op_${Date.now()}_${d.personId}`,
+                  at: new Date().toISOString(),
+                  day,
+                  source: "writing" as const,
+                  textDe: d.noteDe,
+                },
+              ],
+              lastUpdatedDay: day,
+              lastUpdatedAt: new Date().toISOString(),
+            },
+          },
+        };
+      }
+      return { ...base, notebooks };
+    },
+    [day],
+  );
+
   const submitWriting = useCallback(
     async (text: string, textsorte: Textsorte, secondaryText?: string) => {
       const brief = plan.writingBrief;
-      type ScoreBand = "publish" | "revise" | "hold";
+      const pass = (saveRef.current.inProgress?.writingPass ?? 0) + 1;
+      type ScoreBand = "publish" | "revise";
       let band: ScoreBand = "publish";
       let feedback = "Textsorte getroffen. Register okay für den Desk.";
+      let editorId: PersonId = "mira";
+      let editorBriefDe = "";
+      let editorOpeningDe = "";
+
       try {
         const res = await fetch("/api/deutsch/writing", {
           method: "POST",
@@ -668,37 +820,177 @@ export function useDeutsch() {
             secondaryText,
             flags: saveRef.current.flags,
             promptDe: brief.promptDe,
+            pass,
           }),
         });
         if (res.ok) {
-          const data = (await res.json()) as { scoreBand?: ScoreBand; feedbackSummary?: string };
-          if (data.scoreBand === "publish" || data.scoreBand === "revise" || data.scoreBand === "hold") {
-            band = data.scoreBand;
-          }
+          const data = (await res.json()) as {
+            scoreBand?: ScoreBand;
+            feedbackSummary?: string;
+            editorId?: PersonId;
+            editorBriefDe?: string;
+            editorOpeningDe?: string;
+          };
+          if (data.scoreBand === "publish" || data.scoreBand === "revise") band = data.scoreBand;
           if (data.feedbackSummary) feedback = data.feedbackSummary;
+          if (data.editorId === "mira" || data.editorId === "jonas" || data.editorId === "tom") {
+            editorId = data.editorId;
+          }
+          if (data.editorBriefDe) editorBriefDe = data.editorBriefDe;
+          if (data.editorOpeningDe) editorOpeningDe = data.editorOpeningDe;
         }
       } catch {
-        // local length gate
         if (text.trim().length < brief.minChars) {
           band = "revise";
           feedback = "Zu kurz für die Textsorte — bitte erweitern.";
+          editorId = "jonas";
+          editorBriefDe = "Zu kurz.";
+          editorOpeningDe =
+            "Passt scho ned — das ist zu dünn für die Spalte. Schreib ordentlich aus, gell.";
         }
       }
 
-      if (band === "hold") {
-        setWritingFeedback(feedback);
+      // Diegetic shortfall: editor walks over — no reject banner. Same-day revise.
+      if (band === "revise") {
+        const opening =
+          editorOpeningDe ||
+          "Komm kurz rüber. Das Stück ist noch nicht druckreif — ich sag dir warum.";
+        const nextHistory = [{ who: "them" as const, text: opening }];
+        const editorReview = {
+          personId: editorId,
+          briefDe: editorBriefDe || feedback.slice(0, 400),
+          openingDe: opening,
+          returnToWriting: true,
+        };
+        setPersonId(editorId);
+        setHistory(nextHistory);
+        setPlaceId("office");
+        setOfficeRoomId(editorId === "tom" ? "layout_bay" : editorId === "jonas" ? "open_desk" : "konferenz");
+        setPhase("conversation");
+        const next = syncInProgress(
+          {
+            phase: "conversation",
+            personId: editorId,
+            history: nextHistory,
+            writingPass: pass,
+            draftText: text,
+            secondaryDraftText: secondaryText,
+            editorReview,
+            placeId: "office",
+            officeRoomId: editorId === "tom" ? "layout_bay" : editorId === "jonas" ? "open_desk" : "konferenz",
+          },
+          saveRef.current,
+        );
+        // Seed editor notebook unlock if needed
+        const person = personById(editorId);
+        if (person && next.notebooks[editorId] && !next.notebooks[editorId].unlocked) {
+          void commit(
+            {
+              ...next,
+              notebooks: {
+                ...next.notebooks,
+                [editorId]: unlockNotebookName(next.notebooks[editorId], person),
+              },
+              unlockedPeople: [...new Set([...next.unlockedPeople, editorId])],
+            },
+            "deutsch_editor_review",
+            { day, pass, editorId },
+          );
+        } else {
+          void commit(next, "deutsch_editor_review", { day, pass, editorId });
+        }
         return false;
       }
 
+      // PUBLISH path — day gate is publishing, not mere submit.
       let flags = saveRef.current.flags;
+      let judgement: PublishJudgement | undefined;
+      let aftermath: AftermathBeat[] = [];
+      let nextSave: DeutschSave = { ...saveRef.current };
+
+      if (day === 7 || textsorte === "investigativ_publish") {
+        try {
+          const gmRes = await fetch("/api/deutsch/gm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              day,
+              text,
+              secondaryText,
+              flags: nextSave.flags,
+              textsorte,
+            }),
+          });
+          if (gmRes.ok) {
+            const gm = (await gmRes.json()) as {
+              sensationalist?: boolean;
+              claimsSupported?: boolean;
+              fairToSources?: boolean;
+              toneMeasured?: boolean;
+              summaryDe?: string;
+              consequenceLines?: string[];
+              opinionDeltas?: { personId: string; delta: number; noteDe: string }[];
+              smsBeats?: {
+                threadId: string;
+                titleDe: string;
+                from: string;
+                textDe: string;
+                personId?: string;
+              }[];
+            };
+            judgement = {
+              sensationalist: Boolean(gm.sensationalist),
+              claimsSupported: Boolean(gm.claimsSupported),
+              fairToSources: Boolean(gm.fairToSources),
+              toneMeasured: Boolean(gm.toneMeasured),
+              summaryDe: gm.summaryDe ?? "",
+              consequenceLines: gm.consequenceLines ?? [],
+            };
+            aftermath = (gm.consequenceLines ?? []).map((line, i) => ({
+              id: `aftermath_${day}_${i}`,
+              kind: judgement!.sensationalist || !judgement!.claimsSupported ? "backlash" : "praise",
+              textDe: line,
+            }));
+            if (Array.isArray(gm.opinionDeltas) && gm.opinionDeltas.length) {
+              nextSave = applyOpinionDeltas(nextSave, gm.opinionDeltas);
+            }
+            if (Array.isArray(gm.smsBeats)) {
+              const extra: SmsThread[] = gm.smsBeats.map((b) => ({
+                id: b.threadId,
+                titleDe: b.titleDe,
+                personId: b.personId as PersonId | undefined,
+                unread: true,
+                messages: [
+                  {
+                    id: `${b.threadId}_1`,
+                    from: b.from,
+                    textDe: b.textDe,
+                    at: new Date().toISOString(),
+                    day,
+                  },
+                ],
+              }));
+              const merged = [...extra, ...nextSave.smsThreads.filter((t) => !extra.some((e) => e.id === t.id))];
+              nextSave = { ...nextSave, smsThreads: merged };
+            }
+            if (judgement.summaryDe) {
+              feedback = `${feedback}\n\n— Nachspiel —\n${judgement.summaryDe}\n${(judgement.consequenceLines ?? []).join("\n")}`;
+            }
+          }
+        } catch {
+          console.warn("[deutsch] gm aftermath failed");
+        }
+      }
+
       const writings = [
-        ...saveRef.current.writings,
+        ...nextSave.writings.filter((w) => !(w.day === day && w.scoreBand === "revise")),
         {
           day,
           textsorte,
           submittedText: text,
           feedbackSummary: feedback,
-          scoreBand: band,
+          scoreBand: "publish" as const,
+          judgement,
         },
       ];
       if (secondaryText && brief.secondaryBrief) {
@@ -707,7 +999,7 @@ export function useDeutsch() {
           textsorte: brief.secondaryBrief.textsorte,
           submittedText: secondaryText,
           feedbackSummary: feedback,
-          scoreBand: band,
+          scoreBand: "publish",
         });
       }
 
@@ -719,17 +1011,48 @@ export function useDeutsch() {
       if (day === 6) flags = addFlags(flags, "wrote_day_6_book", "wrote_day_6_draft", "mira_greenlight");
       if (day === 7) flags = addFlags(flags, "wrote_day_7", "published_story");
 
-      const next = { ...saveRef.current, flags, writings };
-      void commit(next, "deutsch_writing_submit", { day, textsorte });
+      nextSave = {
+        ...nextSave,
+        flags,
+        writings,
+        aftermath: aftermath.length ? aftermath : nextSave.aftermath ?? [],
+        lastJudgement: judgement ?? nextSave.lastJudgement ?? null,
+      };
+      void commit(nextSave, "deutsch_writing_publish", { day, textsorte, pass });
       setWritingFeedback(feedback);
       setPhase("eod_feedback");
-      syncInProgress({ phase: "eod_feedback" }, next);
+      syncInProgress(
+        {
+          phase: "eod_feedback",
+          writingPass: pass,
+          draftText: undefined,
+          secondaryDraftText: undefined,
+          editorReview: undefined,
+        },
+        nextSave,
+      );
       return true;
     },
-    [commit, day, plan.writingBrief, syncInProgress],
+    [applyOpinionDeltas, commit, day, plan.writingBrief, syncInProgress],
   );
 
   const completeDay = useCallback(() => {
+    // End-day gate is publishing (wrote_* / published_story already set on publish path).
+    const writingFlags = plan.requiredFlags.filter((f) => f.startsWith("wrote_"));
+    const publishedOk = writingFlags.every((f) => hasFlag(saveRef.current.flags, f));
+    if (!publishedOk && day < DEUTSCH_MAX_DAY) {
+      setLastPresentNote("Noch nicht veröffentlicht — Desk-Gespräch, dann überarbeiten und publishen.");
+      setPhase("writing");
+      syncInProgress({ phase: "writing" });
+      return;
+    }
+    if (day === DEUTSCH_MAX_DAY && !hasFlag(saveRef.current.flags, "published_story")) {
+      setLastPresentNote("Der Tag endet erst mit Publish.");
+      setPhase("writing");
+      syncInProgress({ phase: "writing" });
+      return;
+    }
+
     const finished = Math.min(DEUTSCH_MAX_DAY, day);
     let next: DeutschSave = {
       ...saveRef.current,
@@ -742,7 +1065,6 @@ export function useDeutsch() {
       setWritingFeedback(null);
       return;
     }
-    // Apply unlocks for the *next* play day (playDay = finished + 1).
     const nextPlay = Math.min(DEUTSCH_MAX_DAY, finished + 1);
     const unlocked = applyPlayDayUnlocks(
       next.flags,
@@ -761,6 +1083,9 @@ export function useDeutsch() {
         placeId: "office",
         officeRoomId: "open_desk",
         history: [],
+        writingPass: 0,
+        draftText: undefined,
+        secondaryDraftText: undefined,
         updatedAt: new Date().toISOString(),
       },
     };
@@ -773,7 +1098,7 @@ export function useDeutsch() {
     setOfficeRoomId("open_desk");
     setPersonId(null);
     setHistory([]);
-  }, [commit, day]);
+  }, [commit, day, plan.requiredFlags, syncInProgress]);
 
   const goWriting = useCallback(() => {
     const writingFlags = plan.requiredFlags.filter((f) => f.startsWith("wrote_"));
@@ -820,6 +1145,7 @@ export function useDeutsch() {
     travelOffice,
     travelCity,
     readSms,
+    sendSms,
     startTalk,
     leaveTalk,
     dismissReview,
