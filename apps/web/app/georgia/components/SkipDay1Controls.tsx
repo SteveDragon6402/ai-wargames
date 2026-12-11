@@ -1,9 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { day1StepLabel, type Day1SkippableStep } from "../lib/skip-day1-lesson";
 
-const CONFIRM =
+const CONFIRM_DAY =
   "Skip Day 1 and start Day 2? Day 1 will count as done (phrasebook basics and unlocks are added so Day 2 still makes sense). This cannot be undone except by Start over.";
+
+function confirmLesson(step: Day1SkippableStep): string {
+  const label = day1StepLabel(step);
+  if (step === "reading") {
+    return `Skip this ${label} and finish Day 1? Day 2 will unlock the same way as after completing Day 1. This cannot be undone except by Start over.`;
+  }
+  return `Skip this ${label} and go to the next step? It will count as done for moving forward. This cannot be undone except by Start over.`;
+}
 
 /**
  * Skip Day 1 affordances — hub CTA and compact in-day menu entry.
@@ -26,12 +35,45 @@ export function SkipDay1Button({
       disabled={busy}
       className={className}
       onClick={() => {
-        if (!window.confirm(CONFIRM)) return;
+        if (!window.confirm(CONFIRM_DAY)) return;
         setBusy(true);
         void Promise.resolve(onSkip()).finally(() => setBusy(false));
       }}
     >
       {busy ? busyLabel : "Skip Day 1"}
+    </button>
+  );
+}
+
+/**
+ * Skip one Day 1 lesson/phase (confirm → advance or finish day).
+ */
+export function SkipDay1LessonButton({
+  step,
+  onSkip,
+  className,
+  busyLabel = "Skipping…",
+}: {
+  step: Day1SkippableStep;
+  onSkip: () => void | Promise<void>;
+  className?: string;
+  busyLabel?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const label = day1StepLabel(step);
+
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className={className}
+      onClick={() => {
+        if (!window.confirm(confirmLesson(step))) return;
+        setBusy(true);
+        void Promise.resolve(onSkip()).finally(() => setBusy(false));
+      }}
+    >
+      {busy ? busyLabel : `Skip ${label}`}
     </button>
   );
 }

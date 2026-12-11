@@ -22,6 +22,11 @@ import { getGeorgiaDayPlan } from "../content/plan";
 import { sceneById } from "../content/scenes";
 import { vocabForDay } from "../content/vocab";
 import { applySkipDay1 } from "../lib/skip-day1";
+import {
+  applySkipDay1Lesson,
+  type Day1SkippableStep,
+  type SkipDay1LessonResult,
+} from "../lib/skip-day1-lesson";
 
 async function persist(save: GeorgiaSave, event?: string, details?: Record<string, unknown>) {
   try {
@@ -188,6 +193,19 @@ export function useGeorgia() {
     return next;
   }, [commit]);
 
+  /**
+   * Skip one Day 1 lesson/phase — credits the unit, advances inProgress (or finishes Day 1),
+   * and persists via the same Georgia save path so re-login resumes correctly.
+   */
+  const skipDay1Lesson = useCallback(
+    async (step: Day1SkippableStep): Promise<SkipDay1LessonResult> => {
+      const result = applySkipDay1Lesson(saveRef.current, step);
+      await commit(result.save, "georgia_skip_day1_lesson", { day: 1, step, kind: result.kind });
+      return result;
+    },
+    [commit],
+  );
+
   const markCheckpointDone = useCallback(
     async (day: number) => {
       const curr = saveRef.current;
@@ -278,6 +296,7 @@ export function useGeorgia() {
     streak: Math.max(save.day, save.day >= 1 ? save.day : 0),
     completeDay,
     skipDay1,
+    skipDay1Lesson,
     markTutorialDone,
     markCheckpointDone,
     setListeningMode,
