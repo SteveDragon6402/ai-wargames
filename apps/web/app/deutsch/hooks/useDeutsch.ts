@@ -345,6 +345,11 @@ export function useDeutsch() {
     const pid = personId;
     const lines = history;
     setPhase("review");
+    setReviewPayload({
+      storyUnlocks: [],
+      analysis: "Review wird geschrieben…",
+      tip: "Einen Moment.",
+    });
     // Opinion bump on leave (coworkers)
     let next = saveRef.current;
     if (pid && next.notebooks[pid]) {

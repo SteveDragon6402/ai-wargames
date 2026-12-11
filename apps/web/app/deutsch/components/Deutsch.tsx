@@ -209,14 +209,14 @@ export function Deutsch() {
     <main className="relative min-h-dvh overflow-hidden text-[#f3ebe0]" style={{ background: SCENE_BG[sceneKey] }}>
       {/* HUD */}
       <header className="safe-top relative z-20 flex items-center gap-1.5 px-2 py-2 sm:gap-2 sm:px-5">
-        <div className="min-w-0 shrink basis-16 sm:flex-1 sm:basis-auto">
+        <div className="min-w-0 max-w-[28%] shrink sm:max-w-none sm:flex-1 sm:basis-auto">
           <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-[#c4a574] sm:text-[11px] sm:tracking-[0.16em]">
-            <span className="sm:hidden">T{g.day}</span>
+            <span className="sm:hidden">Tag {g.day}</span>
             <span className="hidden sm:inline">
               Tag {g.day}/{g.maxDay} · {g.plan.titleDe}
             </span>
           </p>
-          <p className="truncate text-[12px] text-[#e8dcc8]/90 sm:text-[13px]">
+          <p className="truncate text-[12px] text-[#e8dcc8]/90 sm:text-[13px]" title={g.placeId === "office" ? room?.nameDe : place?.nameDe}>
             {g.placeId === "office" ? room?.nameDe : place?.nameDe}
           </p>
         </div>
