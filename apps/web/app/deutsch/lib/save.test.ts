@@ -21,7 +21,7 @@ test("emptyDeutschSave seeds four locked suspects and office rooms", () => {
 });
 
 test("parseDeutschSave defaults mapNavTutorialDone for legacy saves", () => {
-  const raw = emptyDeutschSave() as Record<string, unknown>;
+  const raw = emptyDeutschSave() as unknown as Record<string, unknown>;
   delete raw.mapNavTutorialDone;
   raw.tutorialDone = true;
   const parsed = parseDeutschSave(raw);
