@@ -9,6 +9,7 @@ import {
   addFlags,
   ankeCatchupSummary,
   applyAnkeCatchup,
+  applyPlayDayUnlocks,
   applyPresentSuccess,
   evaluateLeylaAsk,
   evaluatePresent,
@@ -191,34 +192,18 @@ export function useDeutsch() {
   const startDay = useCallback(() => {
     let next = saveRef.current;
     if (day === 1) next = seedDay1Sms(next);
-    // Day unlocks
-    if (day >= 3) {
-      next = {
-        ...next,
-        flags: addFlags(next.flags, "unlock_leyla", "unlock_cafe"),
-        unlockedPlaces: [...new Set([...next.unlockedPlaces, "cafe" as CityPlaceId])],
-        unlockedPeople: [...new Set([...next.unlockedPeople, "leyla" as PersonId])],
-      };
-    }
-    if (day >= 4) {
-      next = {
-        ...next,
-        flags: addFlags(next.flags, "unlock_amt_phone"),
-        unlockedPlaces: [...new Set([...next.unlockedPlaces, "amt_phone" as CityPlaceId])],
-      };
-    }
-    if (day >= 5) {
-      next = {
-        ...next,
-        flags: addFlags(next.flags, "unlock_library"),
-        unlockedPlaces: [...new Set([...next.unlockedPlaces, "library" as CityPlaceId])],
-        unlockedPeople: [...new Set([...next.unlockedPeople, "bibli" as PersonId])],
-      };
-    }
-    // Anke catch-up prompt flag (UI shows summary)
-    if (day >= 2 && !hasFlag(next.flags, "archive_flipped") && !hasFlag(next.flags, "clerk_named_steen")) {
-      // leave for UI; don't auto-apply
-    }
+    const unlocked = applyPlayDayUnlocks(
+      next.flags,
+      next.unlockedPlaces,
+      next.unlockedPeople,
+      day,
+    );
+    next = {
+      ...next,
+      flags: unlocked.flags,
+      unlockedPlaces: unlocked.unlockedPlaces as CityPlaceId[],
+      unlockedPeople: unlocked.unlockedPeople as PersonId[],
+    };
     setPhase("hub");
     setPlaceId("office");
     setOfficeRoomId("open_desk");
@@ -226,6 +211,7 @@ export function useDeutsch() {
     setHistory([]);
     setSheet("none");
     setReviewPayload(null);
+    setLastPresentNote(null);
     void commit(
       {
         ...next,
@@ -245,13 +231,32 @@ export function useDeutsch() {
 
   /** Leave Morgenlage brief and enter the office / city explore loop. */
   const enterExplore = useCallback(() => {
+    // Re-apply day unlocks so D3+ café/library work even if startDay was skipped (resume / old saves).
+    const cur = saveRef.current;
+    const unlocked = applyPlayDayUnlocks(cur.flags, cur.unlockedPlaces, cur.unlockedPeople, day);
+    const next = {
+      ...cur,
+      flags: unlocked.flags,
+      unlockedPlaces: unlocked.unlockedPlaces as CityPlaceId[],
+      unlockedPeople: unlocked.unlockedPeople as PersonId[],
+    };
+    if (
+      next.flags.length !== cur.flags.length ||
+      next.unlockedPlaces.length !== cur.unlockedPlaces.length ||
+      next.unlockedPeople.length !== cur.unlockedPeople.length
+    ) {
+      void commit(next, "deutsch_day_unlocks");
+    }
     setPhase("explore");
     setPlaceId("office");
     setOfficeRoomId("open_desk");
     setPersonId(null);
     setSheet("none");
-    syncInProgress({ phase: "explore", placeId: "office", officeRoomId: "open_desk", history: [] });
-  }, [syncInProgress]);
+    syncInProgress(
+      { phase: "explore", placeId: "office", officeRoomId: "open_desk", history: [] },
+      next,
+    );
+  }, [commit, day, syncInProgress]);
 
   const finishTutorial = useCallback(() => {
     const next = { ...saveRef.current, tutorialDone: true };
@@ -726,19 +731,48 @@ export function useDeutsch() {
 
   const completeDay = useCallback(() => {
     const finished = Math.min(DEUTSCH_MAX_DAY, day);
-    const next: DeutschSave = {
+    let next: DeutschSave = {
       ...saveRef.current,
       day: finished,
       inProgress: null,
     };
-    void commit(next, "deutsch_day_complete", { day: finished });
-    setPhase(finished >= DEUTSCH_MAX_DAY ? "close" : "hub");
-    setWritingFeedback(null);
-    if (finished < DEUTSCH_MAX_DAY) {
-      // advance play day via playDay()
-      setPlaceId("office");
-      setOfficeRoomId("open_desk");
+    if (finished >= DEUTSCH_MAX_DAY) {
+      void commit(next, "deutsch_day_complete", { day: finished });
+      setPhase("close");
+      setWritingFeedback(null);
+      return;
     }
+    // Apply unlocks for the *next* play day (playDay = finished + 1).
+    const nextPlay = Math.min(DEUTSCH_MAX_DAY, finished + 1);
+    const unlocked = applyPlayDayUnlocks(
+      next.flags,
+      next.unlockedPlaces,
+      next.unlockedPeople,
+      nextPlay,
+    );
+    next = {
+      ...next,
+      flags: unlocked.flags,
+      unlockedPlaces: unlocked.unlockedPlaces as CityPlaceId[],
+      unlockedPeople: unlocked.unlockedPeople as PersonId[],
+      inProgress: {
+        day: nextPlay,
+        phase: "hub",
+        placeId: "office",
+        officeRoomId: "open_desk",
+        history: [],
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    if (nextPlay === 1) next = seedDay1Sms(next);
+    void commit(next, "deutsch_day_complete", { day: finished, nextPlay });
+    setPhase("hub");
+    setWritingFeedback(null);
+    setLastPresentNote(null);
+    setPlaceId("office");
+    setOfficeRoomId("open_desk");
+    setPersonId(null);
+    setHistory([]);
   }, [commit, day]);
 
   const goWriting = useCallback(() => {

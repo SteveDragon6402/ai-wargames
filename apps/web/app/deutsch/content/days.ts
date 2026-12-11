@@ -148,8 +148,9 @@ export const DAY_PLANS: DayPlan[] = [
         minChars: 500,
       },
     },
-    requiredFlags: ["wrote_day_6_book", "wrote_day_6_draft", "mira_greenlight"],
-    optionalFlags: ["desk_polish"],
+    // mira_greenlight is a writing/talk outcome — not a pre-writing gate
+    requiredFlags: ["confirm_rheinaue", "wrote_day_6_book", "wrote_day_6_draft"],
+    optionalFlags: ["desk_polish", "mira_greenlight"],
     optionalThreshold: 0,
     starterPlaceId: "office",
   },
@@ -165,8 +166,9 @@ export const DAY_PLANS: DayPlan[] = [
         "Finalisiere den investigativen Text. Stance (hart / vorsichtig / 24h halten) als Flag, Copy fair-play-genau. Optional 40-Wort-Notiz „was wir noch prüfen“.",
       minChars: 500,
     },
-    requiredFlags: ["published_story", "wrote_day_7"],
-    optionalFlags: ["aftermath_mira", "aftermath_anke"],
+    // published_story is set on submit — not a pre-writing gate
+    requiredFlags: ["confirm_rheinaue", "wrote_day_7"],
+    optionalFlags: ["aftermath_mira", "aftermath_anke", "published_story"],
     optionalThreshold: 1,
     starterPlaceId: "office",
   },
