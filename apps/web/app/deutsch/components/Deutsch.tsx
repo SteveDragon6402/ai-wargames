@@ -187,8 +187,10 @@ export function Deutsch() {
               ))}
             </ul>
           ) : null}
-          <p className="mt-5 text-[15px] leading-relaxed text-[#e8dcc8]">{g.reviewPayload.analysis}</p>
-          <p className="mt-3 text-[14px] text-[#c4a574]">Tipp: {g.reviewPayload.tip}</p>
+          <p className="mt-5 text-[15px] leading-relaxed text-[#e8dcc8]">
+            {stripReviewMarkup(g.reviewPayload.analysis)}
+          </p>
+          <p className="mt-3 text-[14px] text-[#c4a574]">Tipp: {stripReviewMarkup(g.reviewPayload.tip)}</p>
           <button
             type="button"
             onClick={g.dismissReview}
@@ -206,24 +208,33 @@ export function Deutsch() {
   return (
     <main className="relative min-h-dvh overflow-hidden text-[#f3ebe0]" style={{ background: SCENE_BG[sceneKey] }}>
       {/* HUD */}
-      <header className="safe-top relative z-20 flex items-center gap-2 px-3 py-2 sm:px-5">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-[#c4a574]">
-            Tag {g.day}/{g.maxDay} · {g.plan.titleDe}
+      <header className="safe-top relative z-20 flex items-center gap-1.5 px-2 py-2 sm:gap-2 sm:px-5">
+        <div className="min-w-0 shrink basis-16 sm:flex-1 sm:basis-auto">
+          <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-[#c4a574] sm:text-[11px] sm:tracking-[0.16em]">
+            <span className="sm:hidden">T{g.day}</span>
+            <span className="hidden sm:inline">
+              Tag {g.day}/{g.maxDay} · {g.plan.titleDe}
+            </span>
           </p>
-          <p className="truncate text-[13px] text-[#e8dcc8]/90">
+          <p className="truncate text-[12px] text-[#e8dcc8]/90 sm:text-[13px]">
             {g.placeId === "office" ? room?.nameDe : place?.nameDe}
           </p>
         </div>
-        <HudBtn icon={<Phone className="h-5 w-5" />} badge={g.unreadSms} onClick={() => g.setSheet("phone")} label="Telefon" />
-        <HudBtn icon={<MapIcon className="h-5 w-5" />} onClick={() => !inConvo && g.setSheet("map")} label="Karte" disabled={inConvo} />
-        <HudBtn icon={<BookOpen className="h-5 w-5" />} onClick={() => g.setSheet("book")} label="Buch" />
-        <HudBtn icon={<ClipboardList className="h-5 w-5" />} onClick={() => g.setSheet("tasks")} label="Tasks" />
-        <HudBtn icon={<Users className="h-5 w-5" />} onClick={() => g.setSheet("suspects")} label="Verdacht" />
-        <HudBtn icon={<FileSearch className="h-5 w-5" />} onClick={() => g.setSheet("evidence")} label="Belege" />
-        <a href="/home" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-black/25 text-[#e8dcc8]" aria-label="Menü">
-          <LogOut className="h-5 w-5" />
-        </a>
+        <div className="flex shrink-0 items-center gap-1 overflow-x-auto sm:gap-2">
+          <HudBtn icon={<Phone className="h-5 w-5" />} badge={g.unreadSms} onClick={() => g.setSheet("phone")} label="Telefon" />
+          <HudBtn icon={<MapIcon className="h-5 w-5" />} onClick={() => !inConvo && g.setSheet("map")} label="Karte" disabled={inConvo} />
+          <HudBtn icon={<BookOpen className="h-5 w-5" />} onClick={() => g.setSheet("book")} label="Buch" />
+          <HudBtn icon={<ClipboardList className="h-5 w-5" />} onClick={() => g.setSheet("tasks")} label="Tasks" />
+          <HudBtn icon={<Users className="h-5 w-5" />} onClick={() => g.setSheet("suspects")} label="Verdacht" />
+          <HudBtn icon={<FileSearch className="h-5 w-5" />} onClick={() => g.setSheet("evidence")} label="Belege" />
+          <a
+            href="/home"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-black/25 text-[#e8dcc8]"
+            aria-label="Menü"
+          >
+            <LogOut className="h-5 w-5" />
+          </a>
+        </div>
       </header>
 
       {/* Scene */}
@@ -247,7 +258,7 @@ export function Deutsch() {
             ) : null}
             <button
               type="button"
-              onClick={g.startDay}
+              onClick={g.enterExplore}
               className="mt-6 min-h-12 w-full rounded-xl bg-[#e8d5b0] px-5 py-3 font-bold text-[#1a1612]"
             >
               In die Redaktion
@@ -677,6 +688,7 @@ export function Deutsch() {
                       ? selectedEvidence
                       : (recipe?.requiredEvidence ?? []);
                     g.doPresent(presentRecipe, ids, presentTarget);
+                    g.setSheet("none");
                   }}
                 >
                   Vorlegen
@@ -743,6 +755,14 @@ function Sheet({
       </div>
     </div>
   );
+}
+
+/** Strip accidental XML/tool markup from review coach text. */
+function stripReviewMarkup(text: string): string {
+  return text
+    .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function sheetTitle(sheet: string): string {

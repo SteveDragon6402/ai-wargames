@@ -92,10 +92,17 @@ Prefer German metalanguage in analysis.`,
       tip?: string;
       storyUnlocks?: string[];
     };
+    const clean = (raw: string) =>
+      raw
+        .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
     return NextResponse.json({
-      analysis: typeof input.analysis === "string" ? input.analysis : fallback.analysis,
-      tip: typeof input.tip === "string" ? input.tip : fallback.tip,
-      storyUnlocks: Array.isArray(input.storyUnlocks) ? input.storyUnlocks.slice(0, 8) : [],
+      analysis: clean(typeof input.analysis === "string" ? input.analysis : fallback.analysis),
+      tip: clean(typeof input.tip === "string" ? input.tip : fallback.tip),
+      storyUnlocks: Array.isArray(input.storyUnlocks)
+        ? input.storyUnlocks.slice(0, 8).map((s) => clean(String(s)))
+        : [],
     });
   } catch {
     return NextResponse.json(fallback);
