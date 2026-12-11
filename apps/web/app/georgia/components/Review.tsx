@@ -107,12 +107,12 @@ function PracticeCards({
           }}
         >
           <input
-            className="min-w-[16rem] flex-1 rounded-xl border border-[#1c2a24]/25 bg-white px-3 py-2 text-[16px]"
+            className="min-w-0 flex-1 rounded-xl border border-[#1c2a24]/25 bg-white px-3 py-2 text-[16px]"
             value={typed}
             aria-label="Type the Georgian"
             onChange={(event) => setTyped(event.target.value)}
           />
-          <button type="submit" className="rounded-xl bg-[#1c2a24] px-4 py-2 text-[14px] font-bold text-white">
+          <button type="submit" className="min-h-11 rounded-xl bg-[#1c2a24] px-4 py-2 text-[14px] font-bold text-white">
             Check
           </button>
         </form>

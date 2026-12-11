@@ -133,7 +133,7 @@ export function HomeMeal({
             </div>
           </div>
 
-          <div className="min-w-[200px]">
+          <div className="min-w-0">
             <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--ep-ink-soft)]">Table vocabulary (click to hear)</p>
             <ul className="mt-1 space-y-1 text-[13px]">
               {words.map((w) => (

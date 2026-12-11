@@ -152,26 +152,26 @@ export default function WeeklyExamPage() {
 
   return (
     <main className="min-h-dvh bg-[#f5efe2] text-[#231b12] pb-16">
-      <header className="border-b border-[#3c2d1e]/15 bg-[#231b12] text-[#fbf7ee] px-6 py-4">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <div>
+      <header className="border-b border-[#3c2d1e]/15 bg-[#231b12] px-4 py-4 text-[#fbf7ee] sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <div className="text-[11px] uppercase tracking-[0.2em] text-amber-300">
               DELF A1 Weekly Checkpoint · Week {week} of 4
             </div>
-            <h1 className="font-serif text-xl font-bold">
+            <h1 className="font-serif text-lg font-bold sm:text-xl">
               Week {week} Personalized Exam ({items.length} Questions)
             </h1>
           </div>
           <a
-            href="/home"
-            className="rounded-full border border-white/25 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/10"
+            href="/course"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/25 px-3.5 py-2 text-xs font-semibold hover:bg-white/10"
           >
             ← Course Hub
           </a>
         </div>
       </header>
 
-      <form onSubmit={handleSubmit} className="mx-auto max-w-3xl px-6 pt-6 space-y-5">
+      <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-5 px-4 pt-6 sm:px-6">
         {locked ? (
           <p className="rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-950" role="alert">
             {locked}

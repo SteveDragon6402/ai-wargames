@@ -127,7 +127,7 @@ export function GeorgiaPractice({
       {card.fresh && !taught ? (
         <>
           <p className="mt-3 text-[15px] text-[#5a7368]">A new one — Listen, then type it.</p>
-          <h2 className="mt-2 font-serif text-[36px] leading-tight text-[#1c2a24]">{card.ka}</h2>
+          <h2 className="mt-2 break-words font-serif text-[28px] leading-tight text-[#1c2a24] sm:text-[36px]">{card.ka}</h2>
           <p className="mt-2 font-mono text-[18px] text-[#3d6b5a]">{card.latin}</p>
           <p className="mt-1 text-[16px]">{card.en}</p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -157,7 +157,7 @@ export function GeorgiaPractice({
                 : "How do you say this? (latin)"}
           </p>
           <h2
-            className="mt-2 font-serif text-[32px] leading-tight text-[#1c2a24]"
+            className="mt-2 break-words font-serif text-[26px] leading-tight text-[#1c2a24] sm:text-[32px]"
             lang={card.script || card.direction === "from" ? "ka" : undefined}
           >
             {prompt}
@@ -181,7 +181,7 @@ export function GeorgiaPractice({
             }}
           >
             <input
-              className="min-w-[16rem] flex-1 rounded-xl border border-[#1c2a24]/25 bg-white px-3 py-2.5 text-[16px]"
+              className="min-w-0 flex-1 rounded-xl border border-[#1c2a24]/25 bg-white px-3 py-2.5 text-[16px]"
               value={typed}
               disabled={locked}
               aria-label={

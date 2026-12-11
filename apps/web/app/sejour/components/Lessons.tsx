@@ -31,10 +31,10 @@ export function Lessons({
       aria-label="Lessons and A1 Progress"
       data-voice="rousseau"
     >
-      <div className="sj-sheet max-h-[88vh] w-full max-w-2xl overflow-auto rounded-xl">
+      <div className="sj-sheet max-h-[min(88dvh,var(--vv-height,88dvh))] w-full max-w-2xl overflow-auto rounded-xl pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="ep-display text-[26px]">A1 DELF Curriculum &amp; Progress</h2>
-          <button type="button" className="ep-button" onClick={onClose}>
+          <h2 className="ep-display text-[22px] sm:text-[26px]">A1 DELF Curriculum &amp; Progress</h2>
+          <button type="button" className="ep-button shrink-0" onClick={onClose}>
             Close
           </button>
         </div>

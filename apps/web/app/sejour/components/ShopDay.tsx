@@ -498,7 +498,7 @@ export function ShopDay({
               </div>
             ) : null}
           </div>
-          <aside className="max-w-xs rounded-lg bg-white/60 p-3" aria-label="Her list">
+          <aside className="w-full max-w-full rounded-lg bg-white/60 p-3 sm:max-w-xs" aria-label="Her list">
             <p className="text-[13px] uppercase tracking-wide">Shopping list</p>
             <ul className="mt-1 text-[15px]">
               {recipe.note.map((item) => (

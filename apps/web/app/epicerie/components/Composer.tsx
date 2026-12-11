@@ -29,7 +29,7 @@ export function Composer({ pointed, busy, disabled, text, onText, onClearPoint, 
 
   return (
     <form
-      className="mt-3 border-t border-[rgb(43_29_20/0.12)] pt-3"
+      className="sj-composer mt-3 border-t border-[rgb(43_29_20/0.12)] pt-3"
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -37,11 +37,11 @@ export function Composer({ pointed, busy, disabled, text, onText, onClearPoint, 
     >
       <div className="flex flex-wrap items-center gap-2">
         {item ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ep-brass)]/25 py-1 pl-1.5 pr-1 text-[14px] text-[var(--ep-ink)]">
+          <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--ep-brass)]/25 py-1 pl-1.5 pr-1 text-[14px] text-[var(--ep-ink)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={itemIcon(item.id)} alt="" width={26} height={26} />
             <span>Pointing at this</span>
-            <button type="button" onClick={onClearPoint} className="grid h-7 w-7 place-items-center rounded-full hover:bg-black/10" aria-label="Stop pointing">
+            <button type="button" onClick={onClearPoint} className="grid h-11 w-11 place-items-center rounded-full hover:bg-black/10" aria-label="Stop pointing">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </span>
@@ -55,7 +55,7 @@ export function Composer({ pointed, busy, disabled, text, onText, onClearPoint, 
         )}
       </div>
 
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <GesturePad disabled={blocked} onPick={(gesture) => send(gesture)} />
 
         <label className="sr-only" htmlFor="ep-say">
@@ -68,7 +68,7 @@ export function Composer({ pointed, busy, disabled, text, onText, onClearPoint, 
           maxLength={300}
           autoComplete="off"
           placeholder="Say something… in French if you can"
-          className="h-11 min-w-0 flex-1 rounded-full border border-[rgb(43_29_20/0.2)] bg-white/70 px-4 text-[16px] text-[var(--ep-ink)] placeholder:text-[var(--ep-ink-soft)]/70"
+          className="h-11 min-w-0 flex-1 basis-[12rem] rounded-full border border-[rgb(43_29_20/0.2)] bg-white/70 px-4 text-[16px] text-[var(--ep-ink)] placeholder:text-[var(--ep-ink-soft)]/70"
           disabled={blocked}
           lang="fr"
         />

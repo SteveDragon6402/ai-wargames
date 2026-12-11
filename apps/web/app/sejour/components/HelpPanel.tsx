@@ -197,7 +197,7 @@ export function HelpPanel({
               value={playerNote}
               onChange={(e) => setPlayerNote(e.target.value)}
               placeholder="Tell the agent what's wrong (e.g. 'She added 5 baguettes by mistake')…"
-              className="min-w-[200px] flex-1 rounded-lg border border-indigo-900/25 bg-white px-3 py-1.5 text-[14px]"
+              className="min-w-0 flex-1 rounded-lg border border-indigo-900/25 bg-white px-3 py-1.5 text-[14px]"
             />
             <button
               type="submit"

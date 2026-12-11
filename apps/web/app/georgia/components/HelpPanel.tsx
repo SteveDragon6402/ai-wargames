@@ -109,7 +109,7 @@ export function HelpPanel({
 
       <div className="mt-3 flex flex-wrap gap-2">
         <input
-          className="min-w-[12rem] flex-1 rounded-md border border-[#1c2a24]/20 bg-white px-2.5 py-2 text-[14px]"
+          className="min-w-0 flex-1 rounded-md border border-[#1c2a24]/20 bg-white px-2.5 py-2 text-[14px]"
           placeholder="What are you trying to say?"
           value={playerNote}
           onChange={(e) => setPlayerNote(e.target.value)}

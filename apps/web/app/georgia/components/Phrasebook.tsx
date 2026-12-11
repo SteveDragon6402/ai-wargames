@@ -108,17 +108,17 @@ export function Phrasebook({
 
   return (
     <div
-      className="fixed inset-0 z-30 grid place-items-center bg-[#1c2a24]/55 p-4"
+      className="fixed inset-0 z-30 flex items-end justify-center bg-[#1c2a24]/55 p-3 sm:items-center sm:p-4"
       role="dialog"
       aria-label="Phrasebook"
     >
-      <div className="ga-sheet flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl p-4 pb-5 shadow-lg">
+      <div className="ga-sheet flex max-h-[min(88dvh,var(--vv-height,88dvh))] w-full max-w-lg flex-col overflow-hidden rounded-xl p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-lg">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="ga-display text-[28px] leading-tight text-[#1c2a24]">Phrasebook</h2>
+            <h2 className="ga-display text-[24px] leading-tight text-[#1c2a24] sm:text-[28px]">Phrasebook</h2>
             <p className="mt-0.5 text-[13px] text-[#5a7368]">{phrases.length} saved</p>
           </div>
-          <button type="button" className="text-[15px] font-semibold text-[#3d6b5a] underline" onClick={onClose}>
+          <button type="button" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#3d6b5a] underline" onClick={onClose}>
             Close
           </button>
         </div>
@@ -245,7 +245,7 @@ export function Phrasebook({
                   }}
                 >
                   <input
-                    className="min-w-[12rem] flex-1 rounded-xl border border-[#1c2a24]/25 bg-white px-3 py-2.5 text-[16px]"
+                    className="min-w-0 flex-1 rounded-xl border border-[#1c2a24]/25 bg-white px-3 py-2.5 text-[16px]"
                     value={typed}
                     disabled={locked}
                     aria-label="Type the Georgian (latin)"

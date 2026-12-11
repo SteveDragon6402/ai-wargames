@@ -104,12 +104,12 @@ export default function StartMenuPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#f5efe2] text-[#231b12] px-4 py-10 flex flex-col items-center justify-center">
-      <div className="w-full max-w-xl rounded-2xl border-2 border-[#3c2d1e]/25 bg-[#fbf7ee] p-7 shadow-xl">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[#f5efe2] px-3 py-8 text-[#231b12] sm:px-4 sm:py-10">
+      <div className="w-full max-w-xl rounded-2xl border-2 border-[#3c2d1e]/25 bg-[#fbf7ee] p-5 shadow-xl sm:p-7">
         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8b5e34]">Saint-Aubin</p>
-        <h1 className="mt-1 font-serif text-5xl font-bold tracking-tight text-[#231b12]">Le Séjour</h1>
+        <h1 className="mt-1 font-serif text-4xl font-bold tracking-tight text-[#231b12] sm:text-5xl">Le Séjour</h1>
 
-        <p className="mt-4 text-[17px] leading-relaxed text-[#4a3b2a]">
+        <p className="mt-4 text-[16px] leading-relaxed text-[#4a3b2a] sm:text-[17px]">
           Four weeks with Madame Rousseau. One lesson, then the village.
         </p>
 
@@ -125,7 +125,7 @@ export default function StartMenuPage() {
               <label className="block text-xs font-bold uppercase tracking-wider text-[#5c4934]">
                 1. Invite Code (required for new students)
               </label>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                 <input
                   type="text"
                   value={inviteCode}
@@ -135,12 +135,12 @@ export default function StartMenuPage() {
                   }}
                   onBlur={() => verifyCode(inviteCode)}
                   placeholder="e.g. SEJOUR2026"
-                  className="flex-1 rounded-lg border border-[#3c2d1e]/30 bg-white px-3.5 py-2 text-sm font-mono uppercase tracking-wider text-[#231b12]"
+                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#3c2d1e]/30 bg-white px-3.5 py-2.5 font-mono text-base uppercase tracking-wider text-[#231b12]"
                 />
                 <button
                   type="button"
                   onClick={() => verifyCode(inviteCode)}
-                  className="rounded-lg border border-[#3c2d1e]/30 bg-[#e6dac3] px-3.5 py-2 text-xs font-bold text-[#231b12] hover:bg-[#dccbb0]"
+                  className="min-h-11 shrink-0 rounded-lg border border-[#3c2d1e]/30 bg-[#e6dac3] px-4 py-2.5 text-sm font-bold text-[#231b12] hover:bg-[#dccbb0]"
                 >
                   Check Code
                 </button>
@@ -164,7 +164,7 @@ export default function StartMenuPage() {
             <div className="space-y-2">
               <a
                 href={`/api/auth/google?invite=${encodeURIComponent(inviteCode.trim().toUpperCase())}&next=/home`}
-                className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-[#3c2d1e]/30 bg-white px-4 py-3 text-[15px] font-bold text-[#231b12] shadow-sm hover:bg-[#f7f1e3] transition"
+                className="flex min-h-12 w-full flex-wrap items-center justify-center gap-2 rounded-xl border-2 border-[#3c2d1e]/30 bg-white px-4 py-3 text-[15px] font-bold text-[#231b12] shadow-sm transition hover:bg-[#f7f1e3] sm:gap-3"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -242,7 +242,7 @@ export default function StartMenuPage() {
               <button
                 type="button"
                 onClick={() => setAdminMode((v) => !v)}
-                className="underline hover:text-[#231b12]"
+                className="inline-flex min-h-11 items-center underline hover:text-[#231b12]"
               >
                 {adminMode ? "Hide Admin Login" : "Admin / Instructor Login"}
               </button>

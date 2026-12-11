@@ -243,17 +243,17 @@ export default function GrammarLessonPage() {
   const choiceBank = bank.length ? bank : currentEx?.options ?? [];
 
   return (
-    <main className="min-h-dvh bg-[#f5efe2] text-[#231b12] pb-16">
-      <header className="px-6 py-5">
-        <div className="mx-auto flex max-w-xl items-center justify-between">
+    <main className="min-h-dvh bg-[#f5efe2] pb-16 text-[#231b12]">
+      <header className="px-4 py-5 sm:px-6">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#8b5e34]">Day {courseDay}</p>
-          <a href="/course" className="text-sm font-semibold text-[#6e563a] underline">Leave</a>
+          <a href="/course" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#6e563a] underline">Leave</a>
         </div>
       </header>
 
-      <div className="mx-auto max-w-3xl px-6 pt-6">
+      <div className="mx-auto max-w-3xl px-4 pt-4 sm:px-6 sm:pt-6">
         {step === "study" && (
-          <div className="space-y-6 rounded-2xl border-2 border-[#3c2d1e]/20 bg-[#fbf7ee] p-6 shadow-md">
+          <div className="space-y-6 rounded-2xl border-2 border-[#3c2d1e]/20 bg-[#fbf7ee] p-4 shadow-md sm:p-6">
             {teacherSummary && (
               <div className="rounded-xl border border-amber-800/30 bg-amber-50 p-4 text-sm text-amber-950">
                 <div className="text-xs font-bold uppercase tracking-wider text-amber-900">

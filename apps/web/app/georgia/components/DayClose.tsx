@@ -21,14 +21,14 @@ export function DayClose({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14241c] px-6 text-[#eef6f1]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14241c] px-4 text-[#eef6f1] sm:px-6"
       role="dialog"
       aria-label="Day complete"
     >
       <div className="w-full max-w-md text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#8fbfa8]">Day {day} complete</p>
-        <p className="mt-4 font-serif text-[7rem] leading-none tabular-nums">{Math.max(1, streak)}</p>
-        <h1 className="mt-3 font-serif text-3xl">{streak === 1 ? "day in a row" : "days in a row"}</h1>
+        <p className="mt-4 font-serif text-[5rem] leading-none tabular-nums sm:text-[7rem]">{Math.max(1, streak)}</p>
+        <h1 className="mt-3 font-serif text-2xl sm:text-3xl">{streak === 1 ? "day in a row" : "days in a row"}</h1>
         <p className="mt-3 text-[15px] text-[#c5d8cc]">{note ?? "Progress saved."}</p>
         {goalSummary ? <p className="mt-2 text-[14px] text-[#a8d4c0]">{goalSummary}</p> : null}
         {nextHint ? <p className="mt-2 text-[14px] text-[#8fbfa8]">{nextHint}</p> : null}
