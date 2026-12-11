@@ -212,10 +212,10 @@ export default function GameSelectPage() {
             "radial-gradient(900px 420px at 12% -8%, rgba(139,94,52,0.14), transparent 55%), radial-gradient(700px 380px at 88% 8%, rgba(61,107,90,0.16), transparent 50%), linear-gradient(180deg, #f7f2e8 0%, #efe6d6 48%, #e8dfd0 100%)",
         }}
       />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-5 py-10 sm:px-8 sm:py-14">
-        <header className="mb-10 text-center sm:mb-12 sm:text-left">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 py-8 sm:px-8 sm:py-14">
+        <header className="mb-8 text-center sm:mb-12 sm:text-left">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#7a5a3a]">Language games</p>
-          <h1 className="mt-2 font-serif text-4xl font-bold tracking-tight sm:text-5xl">Pick a course</h1>
+          <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-5xl">Pick a course</h1>
           <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#5c4934]">
             Same account. Equal weight — French immersion or beginner Georgian for the ski trip.
           </p>
@@ -256,7 +256,7 @@ export default function GameSelectPage() {
             return (
               <li key={game.id} className="flex">
                 <article
-                  className={`flex w-full flex-col rounded-2xl border-2 p-6 sm:p-7 ${
+                  className={`flex w-full flex-col rounded-2xl border-2 p-5 sm:p-7 ${
                     game.accent === "french" ? frenchCard : georgiaCard
                   }`}
                 >
@@ -267,7 +267,7 @@ export default function GameSelectPage() {
                   >
                     {game.language}
                   </p>
-                  <h2 className="mt-2 font-serif text-3xl font-bold leading-tight tracking-tight">{game.name}</h2>
+                  <h2 className="mt-2 font-serif text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{game.name}</h2>
                   <p className="mt-3 flex-1 text-[15px] leading-relaxed text-[#4a3b2a]/90">{game.description}</p>
                   {detail ? (
                     <p
@@ -280,7 +280,7 @@ export default function GameSelectPage() {
                   ) : null}
                   <a
                     href={href}
-                    className={`mt-6 block w-full rounded-xl px-5 py-4 text-center text-lg font-bold transition ${
+                    className={`mt-6 block min-h-12 w-full rounded-xl px-5 py-4 text-center text-lg font-bold transition ${
                       game.accent === "french" ? frenchBtn : georgiaBtn
                     }`}
                   >

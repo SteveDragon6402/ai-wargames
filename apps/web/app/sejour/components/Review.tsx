@@ -99,7 +99,7 @@ function PracticeCards({ items }: { items: { topic: string; said: string; correc
           }}
         >
           <input
-            className="min-w-[16rem] flex-1 rounded-md border border-[rgb(43_29_20/0.28)] bg-white px-3 py-2 text-[16px]"
+            className="min-w-0 flex-1 rounded-md border border-[rgb(43_29_20/0.28)] bg-white px-3 py-2 text-[16px]"
             value={typed}
             aria-label="Type the French"
             onChange={(event) => setTyped(event.target.value)}

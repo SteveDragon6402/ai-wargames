@@ -23,13 +23,13 @@ export function GesturePad({ disabled, onPick }: { disabled?: boolean; onPick: (
       <PopoverTrigger asChild>
         <button type="button" className="ep-button ep-ink-quiet" aria-label="Gesture" disabled={disabled}>
           <Hand className="h-5 w-5" aria-hidden="true" />
-          Gesture
+          <span className="hidden min-[380px]:inline">Gesture</span>
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         side="top"
-        className="w-[296px] border-[rgb(43_29_20/0.2)] bg-[var(--ep-paper)] p-3 text-[var(--ep-ink)] shadow-[0_18px_40px_rgb(0_0_0/0.45)]"
+        className="w-[min(296px,calc(100vw-24px))] border-[rgb(43_29_20/0.2)] bg-[var(--ep-paper)] p-3 text-[var(--ep-ink)] shadow-[0_18px_40px_rgb(0_0_0/0.45)]"
       >
         <p className="mb-2 text-[13px] text-[var(--ep-ink-soft)]">Sent with anything you've typed or pointed at.</p>
         <div className="grid grid-cols-2 gap-1.5">

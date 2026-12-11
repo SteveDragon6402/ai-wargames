@@ -31,11 +31,11 @@ export function Phrasebook({ save, onClose, onAdd, onPage, onMove, onJournal }: 
   }
 
   return (
-    <div className="fixed inset-0 z-20 grid place-items-center bg-black/75 p-4" role="dialog" aria-label="Phrasebook">
-      <div className="sj-sheet flex max-h-[85dvh] w-full max-w-lg flex-col rounded-xl p-4 pb-5">
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/75 p-3 sm:items-center sm:p-4" role="dialog" aria-label="Phrasebook">
+      <div className="sj-sheet flex max-h-[min(88dvh,var(--vv-height,88dvh))] w-full max-w-lg flex-col rounded-xl p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="ep-display text-[28px]">Phrasebook</h2>
-          <button type="button" className="text-[15px] underline" onClick={onClose}>
+          <h2 className="ep-display text-[24px] sm:text-[28px]">Phrasebook</h2>
+          <button type="button" className="inline-flex min-h-11 items-center text-[15px] underline" onClick={onClose}>
             Close
           </button>
         </div>
@@ -64,7 +64,7 @@ export function Phrasebook({ save, onClose, onAdd, onPage, onMove, onJournal }: 
           }}
         >
           <input
-            className="min-h-[44px] min-w-[12rem] flex-1 rounded-md border border-[rgb(43_29_20/0.28)] bg-white px-2"
+            className="min-h-[44px] min-w-0 flex-1 rounded-md border border-[rgb(43_29_20/0.28)] bg-white px-2"
             value={title}
             placeholder="New page name"
             aria-label="New page name"
@@ -87,7 +87,7 @@ export function Phrasebook({ save, onClose, onAdd, onPage, onMove, onJournal }: 
                   </button>
                   {others.length ? (
                     <select
-                      className="min-h-[44px] min-w-[10rem] rounded-md border border-[rgb(43_29_20/0.28)] bg-white px-2"
+                      className="min-h-[44px] min-w-0 flex-1 rounded-md border border-[rgb(43_29_20/0.28)] bg-white px-2"
                       value=""
                       aria-label={`Move ${phrase.fr}`}
                       onChange={(event) => {

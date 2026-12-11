@@ -27,19 +27,19 @@ export function StreakClose({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#231b12] px-6 text-[#fbf7ee]"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#231b12] px-4 text-[#fbf7ee] sm:px-6"
       role="dialog"
       aria-label="Day complete"
     >
       <div className="w-full max-w-md text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.22em] text-amber-200">Day complete</p>
         <p
-          className="mt-4 font-serif text-[7.5rem] leading-none tabular-nums transition-transform duration-500"
+          className="mt-4 font-serif text-[5rem] leading-none tabular-nums transition-transform duration-500 sm:text-[7.5rem]"
           style={{ transform: shown === streak ? "scale(1)" : "scale(0.82)" }}
         >
           {shown}
         </p>
-        <h1 className="mt-3 font-serif text-3xl">{streak === 1 ? "day in a row" : "days in a row"}</h1>
+        <h1 className="mt-3 font-serif text-2xl sm:text-3xl">{streak === 1 ? "day in a row" : "days in a row"}</h1>
         <p className="mt-3 text-[15px] text-[#e7d7c0]">
           {examReady
             ? "Your weekly DELF A1 checkpoint exam is ready on the Course Hub!"

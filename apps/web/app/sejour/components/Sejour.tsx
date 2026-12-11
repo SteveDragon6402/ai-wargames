@@ -219,31 +219,31 @@ export function Sejour() {
           {stay.villageNote}
         </p>
       ) : null}
-      <header className="mb-4 flex items-center justify-between gap-4 text-[var(--ep-cream)]">
+      <header className="mb-4 flex items-center justify-between gap-3 text-[var(--ep-cream)]">
         <p className="text-sm font-semibold uppercase tracking-[0.18em]">
           {stay.phase === "arrival" ? "Evening" : `Day ${day}`}
         </p>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <button
             type="button"
             aria-pressed={stay.textHidden("host")}
             title="Madame's words stay hidden. More of the village hides its words as the weeks go on. Turning this off limits listening progress."
-            className="min-h-11 text-sm font-semibold text-[var(--ep-cream)] underline"
+            className="min-h-11 px-1 text-sm font-semibold text-[var(--ep-cream)] underline"
             onClick={stay.toggleListening}
           >
             {stay.textHidden("host") ? "Listening" : "Reading"}
           </button>
           <details className="relative">
-            <summary className="cursor-pointer text-sm font-semibold underline">More</summary>
-            <div className="absolute right-0 z-30 mt-2 flex w-48 flex-col gap-1 rounded-xl bg-[#fbf7ee] p-2 text-[#231b12] shadow-lg">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline">More</summary>
+            <div className="absolute right-0 z-30 mt-2 flex w-[min(12rem,calc(100vw-1.5rem))] flex-col gap-1 rounded-xl bg-[#fbf7ee] p-2 text-[#231b12] shadow-lg">
               <p className="px-2 py-1 text-sm text-[#6e563a]">{eurosInWords(walletTotal)}</p>
-              <button type="button" className="rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => setLessonsOpen(true)}>
+              <button type="button" className="min-h-11 rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => setLessonsOpen(true)}>
                 Lessons
               </button>
-              <button type="button" className="rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => stay.setBookOpen(true)}>
+              <button type="button" className="min-h-11 rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => stay.setBookOpen(true)}>
                 Phrasebook ({stay.save.phrases.length})
               </button>
-              <a href="/course" className="rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">Leave</a>
+              <a href="/course" className="flex min-h-11 items-center rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">Leave</a>
               <button
                 type="button"
                 className="rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5"

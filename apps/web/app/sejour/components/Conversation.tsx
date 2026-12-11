@@ -681,7 +681,7 @@ export function Conversation({
 
       {!closed || !effectiveCanEnd ? (
         <form
-          className="space-y-2"
+          className="sj-composer space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
             void send();
@@ -689,7 +689,7 @@ export function Conversation({
         >
           <GesturePad disabled={busy} onPick={(gesture) => void send(gesture)} />
           <textarea
-            className="ep-ruled min-h-[82px] w-full resize-none rounded-md border border-[rgb(43_29_20/0.28)] bg-white p-3"
+            className="ep-ruled min-h-[82px] w-full resize-none rounded-md border border-[rgb(43_29_20/0.28)] bg-white p-3 text-[16px]"
             value={text}
             disabled={busy}
             placeholder={placeholder ?? "Speak in French (or ask in English if you're stuck)…"}
@@ -718,7 +718,7 @@ export function Conversation({
                 <button
                   type="button"
                   disabled={busy}
-                  className="rounded-lg border border-black/20 bg-white/80 px-2.5 py-1.5 text-[13px] font-medium text-[var(--ep-ink)] hover:bg-white"
+                  className="min-h-11 rounded-lg border border-black/20 bg-white/80 px-3 py-2 text-[13px] font-medium text-[var(--ep-ink)] hover:bg-white"
                   onClick={() => void handleRestartInteraction()}
                   title="Start this conversation over fresh (your earlier lines will still be included in Review)"
                 >
@@ -727,7 +727,7 @@ export function Conversation({
               ) : null}
               <button
                 type="button"
-                className="rounded-lg border border-indigo-900/30 bg-indigo-50/90 px-2.5 py-1.5 text-[13px] font-semibold text-indigo-950 hover:bg-indigo-100"
+                className="min-h-11 rounded-lg border border-indigo-900/30 bg-indigo-50/90 px-3 py-2 text-[13px] font-semibold text-indigo-950 hover:bg-indigo-100"
                 onClick={() => setHelpOpen((prev) => !prev)}
               >
                 🆘 Help

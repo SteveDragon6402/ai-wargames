@@ -84,10 +84,10 @@ export default function CourseHubPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#f5efe2] px-6 text-[#231b12]">
+    <main className="flex min-h-dvh items-center justify-center bg-[#f5efe2] px-4 text-[#231b12] sm:px-6">
       <div className="w-full max-w-md text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#8b5e34]">Day {day} of 28</p>
-        <h1 className="mt-4 text-balance font-serif text-4xl font-bold leading-tight sm:text-5xl">
+        <h1 className="mt-4 text-balance font-serif text-3xl font-bold leading-tight sm:text-5xl">
           {line.replace(/\s*\([^)]*\)\s*$/, "")}
         </h1>
         {/\([^)]*\)\s*$/.test(line) ? (
@@ -105,11 +105,11 @@ export default function CourseHubPage() {
           onClick={() => {
             window.location.href = href;
           }}
-          className="mt-12 w-full rounded-xl bg-[#231b12] px-6 py-4 text-lg font-bold text-[#fbf7ee]"
+          className="mt-12 min-h-12 w-full rounded-xl bg-[#231b12] px-6 py-4 text-lg font-bold text-[#fbf7ee]"
         >
           {label}
         </button>
-        <a href="/home" className="mt-5 inline-block text-[14px] font-semibold text-[#6e563a] underline">
+        <a href="/home" className="mt-5 inline-flex min-h-11 items-center text-[14px] font-semibold text-[#6e563a] underline">
           All games
         </a>
       </div>

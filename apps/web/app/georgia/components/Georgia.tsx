@@ -360,7 +360,7 @@ export function Georgia() {
 
   if (phase === "tutorial") {
     return (
-      <main className="px-4 py-8 text-[#1c2a24]">
+      <main className="px-3 py-6 text-[#1c2a24] sm:px-4 sm:py-8">
         <div className="mx-auto w-full max-w-xl">
           <Tutorial
             onDone={() => {
@@ -409,7 +409,7 @@ export function Georgia() {
 
   if (phase === "checkpoint") {
     return (
-      <main className="px-4 py-8 text-[#1c2a24]">
+      <main className="px-3 py-6 text-[#1c2a24] sm:px-4 sm:py-8">
         <div className="mx-auto w-full max-w-xl">
           <Checkpoint
             day={day}
@@ -440,12 +440,12 @@ export function Georgia() {
   }
 
   return (
-    <main className="px-4 py-8 text-[#1c2a24]">
+    <main className="px-3 py-6 text-[#1c2a24] sm:px-4 sm:py-8">
       <div className="mx-auto w-full max-w-xl">
-        <header className="mb-6 flex items-end justify-between gap-3">
-          <div>
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#3d6b5a]">Tourist Mode — Georgia</p>
-            <h1 className="ga-display mt-1 text-3xl text-[#1c2a24]">{plan.title}</h1>
+            <h1 className="ga-display mt-1 text-2xl text-[#1c2a24] sm:text-3xl">{plan.title}</h1>
           </div>
           <div className="text-right">
             <p className="text-sm tabular-nums text-[#5a7368]">
@@ -453,7 +453,7 @@ export function Georgia() {
             </p>
             <button
               type="button"
-              className="mt-1 text-[13px] font-semibold text-[#3d6b5a] underline"
+              className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-[#3d6b5a] underline"
               onClick={() => setPhrasebookOpen(true)}
             >
               Phrasebook ({stay.save.phrases.length})
