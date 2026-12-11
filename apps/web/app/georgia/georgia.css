@@ -215,20 +215,32 @@
 
 .ga-chat {
   min-height: 8rem;
-  flex: 1 1 auto;
   min-width: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   border-top: 1px solid rgb(28 42 36 / 0.1);
   border-bottom: 1px solid rgb(28 42 36 / 0.1);
   background: rgb(244 250 246 / 0.55);
   padding: 0.85rem 0.95rem;
-  -webkit-overflow-scrolling: touch;
 }
 
 .ga-roleplay {
-  max-height: var(--vv-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   max-width: 100%;
+  /* Fill remaining space under Georgia chrome (set by .ga-roleplay-shell). */
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.ga-roleplay-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ga-composer {
@@ -236,10 +248,28 @@
   position: sticky;
   bottom: var(--keyboard-inset, 0px);
   z-index: 15;
-  background: rgb(255 255 255 / 0.92);
+  background: rgb(255 255 255 / 0.96);
   backdrop-filter: blur(8px);
   border-top: 1px solid rgb(28 42 36 / 0.08);
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Page shell used while a roleplay scene is open — pins composer in the visual viewport. */
+.ga-roleplay-shell {
+  box-sizing: border-box;
+  display: flex;
+  height: var(--vv-height, 100dvh);
+  max-height: var(--vv-height, 100dvh);
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.ga-roleplay-shell > .ga-roleplay-frame {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
 }
 
 @media (max-width: 419px) {
@@ -259,14 +289,30 @@
 }
 
 @media (min-width: 640px) {
-  .ga-chat {
-    min-height: 12rem;
-    max-height: min(42vh, 22rem);
-    flex: 0 1 auto;
+  .ga-roleplay-shell {
+    height: auto;
+    max-height: none;
+    overflow: visible;
   }
 
   .ga-roleplay {
+    height: auto;
     max-height: none;
+    overflow: visible;
+  }
+
+  .ga-roleplay-body {
+    overflow: visible;
+  }
+
+  .ga-chat {
+    min-height: 12rem;
+    max-height: min(42vh, 22rem);
+    overflow-y: auto;
+  }
+
+  .ga-composer {
+    position: static;
   }
 }
 
