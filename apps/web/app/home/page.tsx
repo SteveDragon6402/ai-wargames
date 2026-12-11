@@ -157,6 +157,7 @@ function deutschFromSave(raw: unknown): DeutschStatus {
     version: 1,
     day: 0,
     tutorialDone: false,
+    mapNavTutorialDone: false,
     flags: [],
     unlockedPlaces: ["office"],
     unlockedOfficeRooms: ["open_desk", "konferenz", "kitchenette", "dog_bed"],

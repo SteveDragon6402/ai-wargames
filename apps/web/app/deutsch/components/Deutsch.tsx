@@ -848,7 +848,7 @@ export function Deutsch() {
                   </div>
                   <button
                     type="button"
-                    disabled={g.reviewLoading || g.phase === "review"}
+                    disabled={g.reviewLoading}
                     onClick={() => void g.leaveTalk()}
                     className="min-h-11 rounded-xl border border-[#e8d5b0]/50 px-4 text-[14px] font-semibold disabled:opacity-40"
                   >

@@ -305,15 +305,18 @@ export function useDeutsch() {
             }
             if (next.inProgress?.personId) setPersonId(next.inProgress.personId);
           }
+          const snap = next.inProgress;
           saveRef.current = next;
           setSave(next);
           setPhase(resumePhase);
-          setPlaceId(next.inProgress.placeId);
-          if (next.inProgress.officeRoomId) setOfficeRoomId(next.inProgress.officeRoomId);
-          if (resumePhase === "conversation" && next.inProgress.personId) {
-            setPersonId(next.inProgress.personId);
+          if (snap) {
+            setPlaceId(snap.placeId);
+            if (snap.officeRoomId) setOfficeRoomId(snap.officeRoomId);
+            if (resumePhase === "conversation" && snap.personId) {
+              setPersonId(snap.personId);
+            }
+            setHistory(snap.history ?? []);
           }
-          setHistory(next.inProgress.history ?? []);
         } else if (!next.tutorialDone) {
           saveRef.current = next;
           setSave(next);
