@@ -44,7 +44,12 @@ import type {
   Textsorte,
 } from "../types";
 
-async function persist(save: DeutschSave, event?: string, details?: Record<string, unknown>) {
+async function persist(
+  save: DeutschSave,
+  event?: string,
+  details?: Record<string, unknown>,
+  opts?: { keepalive?: boolean },
+) {
   try {
     localStorage.setItem(DEUTSCH_SAVE_KEY, JSON.stringify(save));
   } catch {
@@ -55,9 +60,10 @@ async function persist(save: DeutschSave, event?: string, details?: Record<strin
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ game: "deutsch", save, event, details }),
+      keepalive: Boolean(opts?.keepalive),
     });
   } catch {
-    // offline ok
+    // offline ok — localStorage still holds a cache; server is source of truth when signed in
   }
 }
 
@@ -119,7 +125,12 @@ export function useDeutsch() {
   const plan = getDayPlan(day);
 
   const syncInProgress = useCallback(
-    (partial: Partial<DeutschInProgress> & { phase: DeutschInProgress["phase"] }, base?: DeutschSave) => {
+    (
+      partial: Partial<DeutschInProgress> & { phase: DeutschInProgress["phase"] },
+      base?: DeutschSave,
+      event = "deutsch_progress",
+      opts?: { keepalive?: boolean },
+    ) => {
       const cur = base ?? saveRef.current;
       const prev = cur.inProgress;
       const snap: DeutschInProgress = {
@@ -137,22 +148,57 @@ export function useDeutsch() {
         updatedAt: new Date().toISOString(),
       };
       const next = { ...cur, inProgress: snap };
-      void commit(next, "deutsch_progress");
+      saveRef.current = next;
+      setSave(next);
+      void persist(next, event, { day: snap.day, phase: snap.phase }, opts);
       return next;
     },
-    [commit, day, history, officeRoomId, personId, placeId],
+    [day, history, officeRoomId, personId, placeId],
+  );
+
+  /**
+   * Persist mid-writing draft to server (debounced from UI).
+   * Uses saveRef so async POSTs never wipe progress (Georgia #22 pattern).
+   */
+  const saveWritingDraft = useCallback(
+    (draftText: string, secondaryDraftText?: string, opts?: { keepalive?: boolean }) => {
+      const cur = saveRef.current;
+      const snap: DeutschInProgress = {
+        day,
+        phase: "writing",
+        placeId: "office",
+        officeRoomId: cur.inProgress?.officeRoomId ?? "konferenz",
+        history: [],
+        draftText: draftText.slice(0, 12000),
+        secondaryDraftText:
+          secondaryDraftText !== undefined ? secondaryDraftText.slice(0, 12000) : cur.inProgress?.secondaryDraftText,
+        writingPass: cur.inProgress?.writingPass ?? 0,
+        editorReview: undefined,
+        updatedAt: new Date().toISOString(),
+      };
+      const next = { ...cur, inProgress: snap };
+      saveRef.current = next;
+      setSave(next);
+      void persist(next, "deutsch_draft", { day, chars: draftText.length }, opts);
+      return next;
+    },
+    [day],
   );
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       let next = emptyDeutschSave();
+      let fromServer: DeutschSave | null = null;
       try {
         const res = await fetch("/api/save?game=deutsch");
         if (res.ok) {
           const data = (await res.json()) as { save?: unknown };
           const parsed = parseDeutschSave(data.save);
-          if (parsed) next = parsed;
+          if (parsed) {
+            fromServer = parsed;
+            next = parsed;
+          }
         }
       } catch {
         // fall through
@@ -161,8 +207,18 @@ export function useDeutsch() {
         const raw = localStorage.getItem(DEUTSCH_SAVE_KEY);
         if (raw) {
           const parsed = parseDeutschSave(JSON.parse(raw));
-          if (parsed) next = preferDeutschSave(parsed, next);
+          if (parsed) {
+            // Server is source of truth when signed in; preferDeutschSave uses
+            // inProgress.updatedAt so a newer cloud mid-draft/talk wins over stale local.
+            next = fromServer ? preferDeutschSave(parsed, fromServer) : parsed;
+          }
         }
+      } catch {
+        // ignore
+      }
+      // Re-cache the chosen save locally so offline continues from the merge result.
+      try {
+        localStorage.setItem(DEUTSCH_SAVE_KEY, JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -1112,7 +1168,17 @@ export function useDeutsch() {
       return;
     }
     setPhase("writing");
-    syncInProgress({ phase: "writing" });
+    const prev = saveRef.current.inProgress;
+    syncInProgress({
+      phase: "writing",
+      placeId: "office",
+      officeRoomId: "konferenz",
+      personId: undefined,
+      history: [],
+      draftText: prev?.draftText,
+      secondaryDraftText: prev?.secondaryDraftText,
+      writingPass: prev?.writingPass ?? 0,
+    });
   }, [plan.requiredFlags, save.flags, syncInProgress]);
 
   const evidence = ownedEvidence(save.flags);
@@ -1159,6 +1225,7 @@ export function useDeutsch() {
     submitWriting,
     completeDay,
     goWriting,
+    saveWritingDraft,
   };
 }
 

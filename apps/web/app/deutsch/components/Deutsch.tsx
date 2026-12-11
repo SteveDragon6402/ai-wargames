@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CITY_MAP_PINS,
   DEUTSCH_ASSETS,
@@ -124,6 +124,9 @@ export function Deutsch() {
   const [dogInput, setDogInput] = useState("");
   const [draft, setDraft] = useState("");
   const [draft2, setDraft2] = useState("");
+  const draftRef = useRef(draft);
+  const draft2Ref = useRef(draft2);
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [presentRecipe, setPresentRecipe] = useState<PresentRecipeId>("present_index_mismatch");
   const [presentTarget, setPresentTarget] = useState<PersonId>("clerk");
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceId[]>([]);
@@ -135,13 +138,45 @@ export function Deutsch() {
   const [taskFocus, setTaskFocus] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetKind>("none");
 
+  draftRef.current = draft;
+  draft2Ref.current = draft2;
+
+  const saveWritingDraft = g.saveWritingDraft;
+  const writingPhase = g.phase === "writing";
+
+  const flushDraft = useCallback(
+    (keepalive = false) => {
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      if (!writingPhase) return;
+      const text = draftRef.current;
+      const text2 = draft2Ref.current;
+      if (!text.trim() && !text2.trim()) return;
+      saveWritingDraft(text, text2 || undefined, { keepalive });
+    },
+    [saveWritingDraft, writingPhase],
+  );
+
+  const scheduleDraftSave = useCallback(
+    (nextDraft: string, nextDraft2: string) => {
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = setTimeout(() => {
+        draftTimerRef.current = null;
+        saveWritingDraft(nextDraft, nextDraft2 || undefined);
+      }, 450);
+    },
+    [saveWritingDraft],
+  );
+
   // Writing drafts must not carry from one day's task into the next.
   useEffect(() => {
     setDraft("");
     setDraft2("");
   }, [g.day]);
 
-  // Restore same-day draft after diegetic editor review.
+  // Restore same-day draft after diegetic editor review / server resume.
   useEffect(() => {
     if (g.phase !== "writing") return;
     const snap = g.save.inProgress;
@@ -150,6 +185,21 @@ export function Deutsch() {
       setDraft2(snap.secondaryDraftText ?? "");
     }
   }, [g.phase, g.day, g.save.inProgress]);
+
+  // Flush mid-draft to server before tab close / hide (cookie-clear resume path).
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushDraft(true);
+    };
+    const onUnload = () => flushDraft(true);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onUnload);
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    };
+  }, [flushDraft]);
 
   const place = CITY_PLACES.find((p) => p.id === g.placeId);
   const room = OFFICE_ROOMS.find((r) => r.id === g.officeRoomId);
@@ -272,7 +322,12 @@ export function Deutsch() {
             <>
               <textarea
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setDraft(next);
+                  scheduleDraftSave(next, draft2);
+                }}
+                onBlur={() => flushDraft(false)}
                 rows={10}
                 className="mt-5 w-full rounded-xl border border-[#e8d5b0]/25 bg-[#1a1612]/90 p-4 text-[15px] text-[#f3ebe0]"
                 placeholder="Deutsch tippen…"
@@ -283,7 +338,12 @@ export function Deutsch() {
                   <p className="mt-2 text-[14px] text-[#d9cbb4]">{brief.secondaryBrief.promptDe}</p>
                   <textarea
                     value={draft2}
-                    onChange={(e) => setDraft2(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDraft2(next);
+                      scheduleDraftSave(draft, next);
+                    }}
+                    onBlur={() => flushDraft(false)}
                     rows={12}
                     className="mt-3 w-full rounded-xl border border-[#e8d5b0]/25 bg-[#1a1612]/90 p-4 text-[15px]"
                     placeholder="Investigativ-Draft…"
@@ -292,7 +352,10 @@ export function Deutsch() {
               ) : null}
               <button
                 type="button"
-                onClick={() => void g.submitWriting(draft, brief.textsorte, draft2 || undefined)}
+                onClick={() => {
+                  flushDraft(false);
+                  void g.submitWriting(draft, brief.textsorte, draft2 || undefined);
+                }}
                 className="mt-6 min-h-12 w-full rounded-xl bg-[#e8d5b0] px-5 py-3 font-bold text-[#1a1612]"
               >
                 Einreichen

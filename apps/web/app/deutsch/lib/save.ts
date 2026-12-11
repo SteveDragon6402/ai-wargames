@@ -240,13 +240,40 @@ export function parseDeutschSave(raw: unknown): DeutschSave | null {
   };
 }
 
-/** Prefer the save with more progress (finished days, then flags, then inProgress). */
+/**
+ * Prefer the fresher / richer save.
+ * Order: finished day → flag count → mid-day inProgress presence →
+ * inProgress.updatedAt → history/draft depth. Ties keep `a`.
+ * Used when merging localStorage cache with server (server should win after
+ * cookie clear / other device if it has newer inProgress.updatedAt).
+ */
 export function preferDeutschSave(a: DeutschSave, b: DeutschSave): DeutschSave {
   if (a.day !== b.day) return a.day > b.day ? a : b;
   if (a.flags.length !== b.flags.length) return a.flags.length > b.flags.length ? a : b;
-  const aProg = a.inProgress ? 1 : 0;
-  const bProg = b.inProgress ? 1 : 0;
-  if (aProg !== bProg) return aProg > bProg ? a : b;
+  const aProg = a.inProgress ?? null;
+  const bProg = b.inProgress ?? null;
+  if (aProg && !bProg) return a;
+  if (bProg && !aProg) return b;
+  if (aProg && bProg) {
+    if (aProg.updatedAt !== bProg.updatedAt) {
+      return aProg.updatedAt >= bProg.updatedAt ? a : b;
+    }
+    const aDepth =
+      aProg.history.length +
+      (aProg.draftText?.length ?? 0) +
+      (aProg.secondaryDraftText?.length ?? 0) +
+      (aProg.writingPass ?? 0);
+    const bDepth =
+      bProg.history.length +
+      (bProg.draftText?.length ?? 0) +
+      (bProg.secondaryDraftText?.length ?? 0) +
+      (bProg.writingPass ?? 0);
+    return aDepth >= bDepth ? a : b;
+  }
+  if (a.writings.length !== b.writings.length) return a.writings.length >= b.writings.length ? a : b;
+  if (a.smsThreads.length !== b.smsThreads.length) {
+    return a.smsThreads.length >= b.smsThreads.length ? a : b;
+  }
   return a;
 }
 
