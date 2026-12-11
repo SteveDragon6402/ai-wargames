@@ -223,7 +223,7 @@ export default function GameSelectPage() {
             <p className="mt-3 text-[13px] text-[#6e563a]">
               Signed in as {user.name}
               {" · "}
-              <button type="button" onClick={handleLogout} className="font-semibold underline">
+              <button type="button" onClick={handleLogout} className="inline-flex min-h-11 items-center font-semibold underline">
                 Sign out
               </button>
               {user.role === "admin" ? (

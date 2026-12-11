@@ -120,7 +120,7 @@ export default function StartMenuPage() {
         ) : (
           <div className="mt-6 flex flex-col gap-5">
             <details className="order-2 rounded-xl border border-[#3c2d1e]/15 bg-[#f4ecdc] p-4">
-            <summary className="cursor-pointer text-sm font-semibold">New here?</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">New here?</summary>
             <div className="mt-3">
               <label className="block text-xs font-bold uppercase tracking-wider text-[#5c4934]">
                 1. Invite Code (required for new students)

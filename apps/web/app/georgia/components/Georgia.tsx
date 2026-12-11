@@ -439,13 +439,29 @@ export function Georgia() {
     );
   }
 
+  const roleplayActive = phase === "roleplay";
+
   return (
-    <main className="px-3 py-6 text-[#1c2a24] sm:px-4 sm:py-8">
-      <div className="mx-auto w-full max-w-xl">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+    <main
+      className={
+        roleplayActive
+          ? "ga-roleplay-shell px-3 pt-3 text-[#1c2a24] sm:px-4 sm:pt-4"
+          : "px-3 py-6 text-[#1c2a24] sm:px-4 sm:py-8"
+      }
+    >
+      <div className={roleplayActive ? "ga-roleplay-frame mx-auto w-full max-w-xl" : "mx-auto w-full max-w-xl"}>
+        <header
+          className={
+            roleplayActive
+              ? "mb-2 flex shrink-0 flex-wrap items-end justify-between gap-2"
+              : "mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6"
+          }
+        >
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#3d6b5a]">Tourist Mode — Georgia</p>
-            <h1 className="ga-display mt-1 text-2xl text-[#1c2a24] sm:text-3xl">{plan.title}</h1>
+            <h1 className={`ga-display mt-1 text-[#1c2a24] ${roleplayActive ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>
+              {plan.title}
+            </h1>
           </div>
           <div className="text-right">
             <p className="text-sm tabular-nums text-[#5a7368]">
@@ -545,7 +561,7 @@ export function Georgia() {
               </div>
             ) : null}
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <a href="/home" className="text-[14px] font-semibold text-[#3d6b5a] underline">
+              <a href="/home" className="inline-flex min-h-11 items-center text-[14px] font-semibold text-[#3d6b5a] underline">
                 Back to games
               </a>
               {stay.save.day >= 1 || stay.save.inProgress ? (
@@ -603,9 +619,9 @@ export function Georgia() {
         ) : null}
 
         {phase === "roleplay" ? (
-          <>
+          <div className="flex min-h-0 flex-1 flex-col">
           {dualDay ? (
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#3d6b5a]">
+            <p className="mb-2 shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-[#3d6b5a]">
               Conversation {sceneIndex + 1} of {dayScenes.length} · {scene.title}
             </p>
           ) : null}
@@ -666,7 +682,7 @@ export function Georgia() {
               });
             }}
           />
-          </>
+          </div>
         ) : null}
 
         {phase === "script" ? (

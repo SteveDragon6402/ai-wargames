@@ -325,8 +325,9 @@ export function Roleplay({
   }, [requiredComplete, goalsCueFired]);
 
   return (
-    <section className="ga-sheet ga-roleplay flex flex-col overflow-hidden rounded-xl" aria-label={scene.title} data-voice={scene.character}>
-      <header className="shrink-0 space-y-3 px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
+    <section className="ga-sheet ga-roleplay rounded-xl" aria-label={scene.title} data-voice={scene.character}>
+      <div className="ga-roleplay-body">
+      <header className="space-y-3 px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -525,7 +526,7 @@ export function Roleplay({
                   <div className="mt-1 flex flex-wrap gap-3">
                     <button
                       type="button"
-                      className="text-[12px] font-semibold text-[#3d6b5a] underline"
+                      className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#3d6b5a] underline"
                       onClick={() => void hear(scene.character, turn.audio || turn.text, turn.latinHint)}
                     >
                       Hear again
@@ -533,7 +534,7 @@ export function Roleplay({
                     {masked ? (
                       <button
                         type="button"
-                        className="text-[12px] font-semibold text-[#3d6b5a] underline"
+                        className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[#3d6b5a] underline"
                         onClick={() => setRevealed((prev) => ({ ...prev, [i]: true }))}
                       >
                         Show this line
@@ -546,6 +547,7 @@ export function Roleplay({
           })}
         </ol>
         {busy && history.length > 0 ? <p className="mt-3 text-[13px] text-[#5a7368]">Listening…</p> : null}
+      </div>
       </div>
 
       <footer className="ga-composer space-y-2.5 px-3 py-3 sm:px-5">
