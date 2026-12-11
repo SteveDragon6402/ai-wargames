@@ -44,6 +44,9 @@ import type {
   Textsorte,
 } from "../types";
 
+/** Serialize cloud POSTs so an older in-flight save cannot overwrite a newer one (talk-turn race). */
+let persistChain: Promise<void> = Promise.resolve();
+
 async function persist(
   save: DeutschSave,
   event?: string,
@@ -55,16 +58,24 @@ async function persist(
   } catch {
     // ignore
   }
-  try {
-    await fetch("/api/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ game: "deutsch", save, event, details }),
-      keepalive: Boolean(opts?.keepalive),
-    });
-  } catch {
-    // offline ok — localStorage still holds a cache; server is source of truth when signed in
-  }
+  const run = async () => {
+    try {
+      await fetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game: "deutsch", save, event, details }),
+        keepalive: Boolean(opts?.keepalive),
+      });
+    } catch {
+      // offline ok — localStorage still holds a cache; server is source of truth when signed in
+    }
+  };
+  const next = persistChain.then(run, run);
+  persistChain = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
 }
 
 function seedDay1Sms(save: DeutschSave): DeutschSave {
@@ -98,6 +109,8 @@ export function useDeutsch() {
   const [loaded, setLoaded] = useState(false);
   const [save, setSave] = useState<DeutschSave>(emptyDeutschSave());
   const saveRef = useRef<DeutschSave>(emptyDeutschSave());
+  /** Bumped when leaving a talk-review wait so a late review POST cannot clobber explore/writing. */
+  const leaveGenerationRef = useRef(0);
   const [phase, setPhase] = useState<DeutschInProgress["phase"]>("hub");
   const [placeId, setPlaceId] = useState<CityPlaceId>("office");
   const [officeRoomId, setOfficeRoomId] = useState<OfficeRoomId>("open_desk");
@@ -304,23 +317,21 @@ export function useDeutsch() {
       unlockedPlaces: unlocked.unlockedPlaces as CityPlaceId[],
       unlockedPeople: unlocked.unlockedPeople as PersonId[],
     };
-    if (
-      next.flags.length !== cur.flags.length ||
-      next.unlockedPlaces.length !== cur.unlockedPlaces.length ||
-      next.unlockedPeople.length !== cur.unlockedPeople.length
-    ) {
-      void commit(next, "deutsch_day_unlocks");
-    }
     setPhase("explore");
     setPlaceId("office");
     setOfficeRoomId("open_desk");
     setPersonId(null);
     setSheet("none");
+    const unlockChanged =
+      next.flags.length !== cur.flags.length ||
+      next.unlockedPlaces.length !== cur.unlockedPlaces.length ||
+      next.unlockedPeople.length !== cur.unlockedPeople.length;
     syncInProgress(
       { phase: "explore", placeId: "office", officeRoomId: "open_desk", history: [] },
       next,
+      unlockChanged ? "deutsch_day_unlocks" : "deutsch_progress",
     );
-  }, [commit, day, syncInProgress]);
+  }, [day, syncInProgress]);
 
   const finishTutorial = useCallback(() => {
     const next = { ...saveRef.current, tutorialDone: true };
@@ -487,15 +498,20 @@ export function useDeutsch() {
       setPersonId(pid);
       setHistory([]);
       setPhase("conversation");
-      void commit(next, "deutsch_talk_start", { personId: pid });
-      syncInProgress({ phase: "conversation", personId: pid, history: [] }, next);
+      // Single POST: never commit() then syncInProgress() (stale inProgress can win the race).
+      syncInProgress(
+        { phase: "conversation", personId: pid, history: [] },
+        next,
+        "deutsch_talk_start",
+      );
     },
-    [commit, day, save.unlockedPeople, syncInProgress],
+    [day, save.unlockedPeople, syncInProgress],
   );
 
   const leaveTalk = useCallback(async () => {
     const pid = personId;
     const lines = history;
+    const leaveGen = ++leaveGenerationRef.current;
     setPhase("review");
     setReviewPayload({
       storyUnlocks: [],
@@ -558,12 +574,14 @@ export function useDeutsch() {
     if (pid === "steen" && hasFlag(next.flags, "suspect_board_open")) {
       storyUnlocks = [...storyUnlocks, "Verdachtstafel: vier Kandidaten freigeschaltet"];
     }
+    // Player may have dismissed while the review LLM was in flight.
+    if (leaveGen !== leaveGenerationRef.current) return;
     setReviewPayload({ storyUnlocks, analysis, tip });
-    void commit(next, "deutsch_leave");
-    syncInProgress({ phase: "review", history: lines }, next);
-  }, [commit, day, history, personId, syncInProgress]);
+    syncInProgress({ phase: "review", history: lines }, next, "deutsch_leave");
+  }, [day, history, personId, syncInProgress]);
 
   const dismissReview = useCallback(() => {
+    leaveGenerationRef.current += 1;
     const editor = saveRef.current.inProgress?.editorReview;
     setReviewPayload(null);
     setPersonId(null);
@@ -595,6 +613,8 @@ export function useDeutsch() {
       setHistory(nextHistory);
 
       let next = saveRef.current;
+      // Persist the player turn immediately so a mid-LLM clear/reload keeps history.
+      syncInProgress({ phase: "conversation", history: nextHistory }, next, "deutsch_talk_you");
 
       // Leyla ask-gate (deterministic before LLM)
       if (personId === "leyla") {
@@ -616,8 +636,7 @@ export function useDeutsch() {
           const reply = { who: "them" as const, text: result.replyHintDe };
           nextHistory = [...nextHistory, reply];
           setHistory(nextHistory);
-          void commit(next, "deutsch_leyla_ask");
-          syncInProgress({ phase: "conversation", history: nextHistory }, next);
+          syncInProgress({ phase: "conversation", history: nextHistory }, next, "deutsch_leyla_ask");
           return;
         }
         const fails = (next.leylaAskFails || 0) + 1;
@@ -628,8 +647,7 @@ export function useDeutsch() {
             : result.replyHintDe;
         nextHistory = [...nextHistory, { who: "them", text: hedge }];
         setHistory(nextHistory);
-        void commit(next, "deutsch_leyla_hedge");
-        syncInProgress({ phase: "conversation", history: nextHistory }, next);
+        syncInProgress({ phase: "conversation", history: nextHistory }, next, "deutsch_leyla_hedge");
         return;
       }
 
@@ -680,10 +698,9 @@ export function useDeutsch() {
       }
 
       setHistory(nextHistory);
-      void commit(next, "deutsch_talk_turn");
-      syncInProgress({ phase: "conversation", history: nextHistory }, next);
+      syncInProgress({ phase: "conversation", history: nextHistory }, next, "deutsch_talk_turn");
     },
-    [commit, day, history, personId, placeId, syncInProgress],
+    [day, history, personId, placeId, syncInProgress],
   );
 
   const doFindEvidence = useCallback(
@@ -1074,7 +1091,6 @@ export function useDeutsch() {
         aftermath: aftermath.length ? aftermath : nextSave.aftermath ?? [],
         lastJudgement: judgement ?? nextSave.lastJudgement ?? null,
       };
-      void commit(nextSave, "deutsch_writing_publish", { day, textsorte, pass });
       setWritingFeedback(feedback);
       setPhase("eod_feedback");
       syncInProgress(
@@ -1086,10 +1102,11 @@ export function useDeutsch() {
           editorReview: undefined,
         },
         nextSave,
+        "deutsch_writing_publish",
       );
       return true;
     },
-    [applyOpinionDeltas, commit, day, plan.writingBrief, syncInProgress],
+    [applyOpinionDeltas, day, plan.writingBrief, syncInProgress],
   );
 
   const completeDay = useCallback(() => {
