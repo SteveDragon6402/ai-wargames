@@ -16,7 +16,17 @@ test("emptyDeutschSave seeds four locked suspects and office rooms", () => {
   assert.equal(s.suspects.length, 4);
   assert.ok(s.unlockedOfficeRooms.includes("dog_bed"));
   assert.ok(s.unlockedPeople.includes("mira"));
+  assert.equal(s.mapNavTutorialDone, false);
   assert.equal(DEUTSCH_SAVE_KEY, "deutsch:v1");
+});
+
+test("parseDeutschSave defaults mapNavTutorialDone for legacy saves", () => {
+  const raw = emptyDeutschSave() as Record<string, unknown>;
+  delete raw.mapNavTutorialDone;
+  raw.tutorialDone = true;
+  const parsed = parseDeutschSave(raw);
+  assert.ok(parsed);
+  assert.equal(parsed!.mapNavTutorialDone, false);
 });
 
 test("parseDeutschSave rejects wrong version and accepts round-trip", () => {
@@ -49,6 +59,31 @@ test("parseDeutschInProgress keeps mid-conversation resume", () => {
   assert.equal(snap!.phase, "conversation");
   assert.equal(snap!.history.length, 2);
   assert.equal(parseDeutschInProgress({ day: 0, phase: "hub" }), null);
+});
+
+test("parseDeutschInProgress keeps pending leave-review for resume", () => {
+  const snap = parseDeutschInProgress({
+    day: 1,
+    phase: "review",
+    placeId: "office",
+    personId: "anke",
+    history: [
+      { who: "you", text: "Wo ist das Archiv?" },
+      { who: "them", text: "Karte, Treppe, UG." },
+    ],
+    pendingReview: {
+      storySummary: "Weg zum Archiv.",
+      storyUnlocks: ["Ort: Bürgerarchiv"],
+      analysis: "Achsen:\nRegister: ok\n«Wo ist das Archiv?» — präziser fragen.",
+      tip: "Karte öffnen.",
+      ready: true,
+    },
+    updatedAt: "2026-12-11T13:00:00.000Z",
+  });
+  assert.ok(snap);
+  assert.equal(snap!.phase, "review");
+  assert.equal(snap!.pendingReview?.ready, true);
+  assert.ok(snap!.pendingReview?.analysis.includes("Achsen"));
 });
 
 test("preferDeutschSave keeps richer progress", () => {

@@ -86,8 +86,8 @@ export const CITY_PLACES: CityPlace[] = [
   },
   {
     id: "archive",
-    nameDe: "Bürgerarchiv",
-    blurbDe: "Lesesaal. Akten, Index, Amtsdeutsch.",
+    nameDe: "Bürgerarchiv — Lesesaal (UG)",
+    blurbDe: "Untergeschoss. Treppe vom Eingang. Akten, Index, Amtsdeutsch.",
     unlockFlag: "unlock_archive",
     dayMin: 1,
     people: ["clerk"],

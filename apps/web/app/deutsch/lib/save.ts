@@ -10,6 +10,7 @@ import type {
   DeutschInProgress,
   DeutschPhase,
   AftermathBeat,
+  DeutschPendingReview,
   DeutschPhrase,
   DeutschSavedTurn,
   OfficeRoomId,
@@ -29,6 +30,7 @@ export type {
   CharacterNotebook,
   CityPlaceId,
   DeutschInProgress,
+  DeutschPendingReview,
   DeutschPhase,
   AftermathBeat,
   DeutschPhrase,
@@ -47,6 +49,8 @@ export interface DeutschSave {
   /** Days finished (0 = not started). Play day = min(7, day+1). */
   day: number;
   tutorialDone: boolean;
+  /** First-time city-map / stairs tutorial dismissed (replayable from Hilfe). */
+  mapNavTutorialDone: boolean;
   flags: string[];
   unlockedPlaces: CityPlaceId[];
   unlockedOfficeRooms: OfficeRoomId[];
@@ -91,6 +95,7 @@ export function emptyDeutschSave(): DeutschSave {
     version: 1,
     day: 0,
     tutorialDone: false,
+    mapNavTutorialDone: false,
     flags: [],
     unlockedPlaces: ["office"],
     unlockedOfficeRooms: ["open_desk", "konferenz", "kitchenette", "dog_bed"],
@@ -147,7 +152,24 @@ export function parseDeutschInProgress(raw: unknown): DeutschInProgress | null {
             returnToWriting: Boolean((item.editorReview as { returnToWriting?: boolean }).returnToWriting),
           }
         : undefined,
+    pendingReview: parsePendingReview(item.pendingReview),
     updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
+  };
+}
+
+function parsePendingReview(raw: unknown): DeutschPendingReview | null | undefined {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== "object") return undefined;
+  const item = raw as Partial<DeutschPendingReview>;
+  if (typeof item.analysis !== "string" || !item.analysis.trim()) return undefined;
+  return {
+    storySummary: typeof item.storySummary === "string" ? item.storySummary.slice(0, 2000) : "",
+    storyUnlocks: Array.isArray(item.storyUnlocks)
+      ? item.storyUnlocks.filter((u): u is string => typeof u === "string").slice(0, 10)
+      : [],
+    analysis: item.analysis.slice(0, 8000),
+    tip: typeof item.tip === "string" ? item.tip.slice(0, 800) : "",
+    ready: Boolean(item.ready),
   };
 }
 
@@ -187,6 +209,7 @@ export function parseDeutschSave(raw: unknown): DeutschSave | null {
     version: 1,
     day: Math.floor(item.day),
     tutorialDone: Boolean(item.tutorialDone),
+    mapNavTutorialDone: Boolean(item.mapNavTutorialDone),
     flags: Array.isArray(item.flags) ? item.flags.filter((f) => typeof f === "string").slice(0, 400) : [],
     unlockedPlaces: (() => {
       const places = Array.isArray(item.unlockedPlaces)

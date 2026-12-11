@@ -372,7 +372,7 @@ export function ankeCatchupSummary(flags: string[], day: number): string | null 
   if (day < 2) return null;
   if (hasFlag(flags, "clerk_named_steen") || hasFlag(flags, "anke_catchup")) return null;
   if (hasFlag(flags, "archive_flipped")) return null;
-  return "Anke (Teil-Summary): Es gibt Gerüchte, dass die öffentliche Hafenhalle-Akte unvollständig wirkt — Index und Inhalt sollen nicht zusammenpassen. Du solltest selbst ins Archiv. Sie nennt keinen Käufer.";
+  return "Anke (Teil-Summary): Es gibt Gerüchte, dass die öffentliche Hafenhalle-Akte unvollständig wirkt — Index und Inhalt sollen nicht zusammenpassen. Selbst hin: Karte → Treppe → UG Lesesaal. Sie nennt keinen Käufer.";
 }
 
 export function applyAnkeCatchup(flags: string[]): string[] {

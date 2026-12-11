@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, createMessage, toolUses, textOf } from "@/lib/anthropic";
+import {
+  GENERIC_REVIEW_FALLBACK,
+  formatReviewAnalysis,
+  localConversationReview,
+  type ReviewCorrection,
+  type ReviewLine,
+} from "@/app/deutsch/lib/review";
 
 export const maxDuration = 60;
 
@@ -9,6 +16,8 @@ interface Body {
   personId?: string;
   day?: number;
   flags?: string[];
+  /** Client-computed unlock notes (pins, names, board) — merge with model. */
+  storyUnlocks?: string[];
 }
 
 const TOOL: Anthropic.Tool = {
@@ -17,16 +26,31 @@ const TOOL: Anthropic.Tool = {
   input_schema: {
     type: "object",
     properties: {
+      storySummary: {
+        type: "string",
+        description: "2–4 German sentences: what this conversation was about (plot/beat), no mystery dump.",
+      },
       analysis: {
         type: "string",
         description:
-          "German metalanguage preferred: Register, Abtönung, Indirektheit, Textsorte. 4–8 sentences. Quote player lines in «…». Grammar ≤10% unless meaning broke.",
+          "REQUIRED long German tutor prose (6–12 sentences). Quote player lines in «…» with concrete rewrites. Axes: Register/Textsorte, Partikeln, Vermittlung, K.I/II. Grammar ≤10%. Never a one-line generic tip.",
       },
       tip: { type: "string", description: "One concrete next-time tip (German or short EN)." },
       storyUnlocks: {
         type: "array",
         items: { type: "string" },
         description: "Player-facing unlock notes (pins, visitor book, suspect crumbs) — never dump the mystery solution.",
+      },
+      corrections: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            quote: { type: "string" },
+            noteDe: { type: "string" },
+          },
+          required: ["quote", "noteDe"],
+        },
       },
       axes: {
         type: "object",
@@ -44,32 +68,47 @@ const TOOL: Anthropic.Tool = {
   },
 };
 
-const FALLBACK = {
-  analysis:
-    "Gespräch beendet. Achte auf Sie/du, Partikeln (doch, halt, wohl) und ob du Belege vorgelegt oder präzise gefragt hast — nicht nach der Lösung gebettelt.",
-  tip: "Nächstes Mal: Evidence-Tray nutzen und gezielt vorlegen.",
-  storyUnlocks: [] as string[],
-};
+function clean(raw: string): string {
+  return raw
+    .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
-function formatAnalysis(
-  analysis: string,
+function mergeUnlocks(a: string[], b: string[]): string[] {
+  return [...new Set([...a, ...b].map((s) => clean(String(s))).filter(Boolean))].slice(0, 10);
+}
+
+function assemblePayload(opts: {
+  analysis: string;
+  tip: string;
+  storySummary: string;
+  storyUnlocks: string[];
+  corrections?: ReviewCorrection[];
   axes?: {
     register?: string;
     particles?: string;
     mediation?: string;
     konjunktiv?: string;
     grammar?: string;
-  },
-): string {
-  if (!axes) return analysis;
-  const lines = [
-    axes.register ? `Register: ${axes.register}` : null,
-    axes.particles ? `Partikeln: ${axes.particles}` : null,
-    axes.mediation ? `Vermittlung: ${axes.mediation}` : null,
-    axes.konjunktiv ? `Konjunktiv: ${axes.konjunktiv}` : null,
-    axes.grammar ? `Grammatik: ${axes.grammar}` : null,
-  ].filter(Boolean);
-  return lines.length ? `${analysis}\n\n${lines.join("\n")}` : analysis;
+  };
+  source: string;
+}) {
+  const analysis = formatReviewAnalysis(opts.analysis, opts.axes, opts.corrections);
+  const tooThin =
+    !analysis ||
+    analysis === GENERIC_REVIEW_FALLBACK ||
+    analysis.length < 80 ||
+    (!/«|Achsen:|Korrekturen:/i.test(analysis) && analysis.length < 160);
+
+  return {
+    storySummary: opts.storySummary,
+    analysis: tooThin ? opts.analysis : analysis,
+    tip: opts.tip,
+    storyUnlocks: opts.storyUnlocks,
+    corrections: opts.corrections ?? [],
+    source: opts.source,
+  };
 }
 
 export async function POST(req: NextRequest) {
@@ -80,22 +119,43 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Malformed JSON" }, { status: 400 });
   }
 
-  const lines = Array.isArray(body.lines) ? body.lines.slice(0, 40) : [];
+  const lines: ReviewLine[] = Array.isArray(body.lines)
+    ? body.lines.slice(0, 40).map((l) => ({
+        role: typeof l.role === "string" ? l.role : "them",
+        text: typeof l.text === "string" ? l.text : "",
+      }))
+    : [];
   const personId = body.personId ?? "?";
   const day = body.day ?? 1;
+  const clientUnlocks = Array.isArray(body.storyUnlocks)
+    ? body.storyUnlocks.map((s) => clean(String(s))).filter(Boolean)
+    : [];
+
+  const local = localConversationReview(lines, personId === "?" ? undefined : personId, day);
 
   const client = anthropicClient();
   if ("error" in client) {
     console.warn("[deutsch/review] offline client", client.error);
-    return NextResponse.json({ ...FALLBACK, fallbackReason: "no_client" });
+    return NextResponse.json(
+      assemblePayload({
+        analysis: local.analysis,
+        tip: local.tip,
+        storySummary: local.storySummary,
+        storyUnlocks: clientUnlocks,
+        corrections: local.corrections,
+        axes: local.axes,
+        source: "local_no_client",
+      }),
+    );
   }
 
   try {
     const result = await createMessage(client, {
-      max_tokens: 1400,
+      max_tokens: 1600,
       system: `You review advanced German (B2→C2) newsroom conversations for Die Querschrift.
 Axes: register/Textsorte, particles/Abtönung, Konjunktiv/mediation, Nominal↔Verbal, grammar only if meaning broke.
-Always call debrief. analysis must be full German tutor prose quoting the player («…»).
+Always call debrief. analysis must be full German tutor prose quoting the player («…») with concrete rewrites — NEVER a one-line generic tip like "${GENERIC_REVIEW_FALLBACK.slice(0, 40)}…".
+storySummary = what the talk was about (story beat), not language notes.
 Never reveal the mystery buyer or kinship. Never invent unlocks the player did not earn.
 Prefer German metalanguage in analysis.`,
       tools: [TOOL],
@@ -103,15 +163,27 @@ Prefer German metalanguage in analysis.`,
       messages: [
         {
           role: "user",
-          content: `Day ${day}. NPC ${personId}. Flags: ${(body.flags ?? []).slice(0, 30).join(", ")}\nTranscript:\n${lines
-            .map((l, i) => `${i}. ${l.role}: ${l.text}`)
-            .join("\n")}\nCall debrief with axes.`,
+          content: `Day ${day}. NPC ${personId}. Flags: ${(body.flags ?? []).slice(0, 30).join(", ")}
+Known unlocks (merge, do not contradict): ${clientUnlocks.join(" · ") || "(none yet)"}
+Transcript:
+${lines.map((l, i) => `${i}. ${l.role}: ${l.text}`).join("\n")}
+Call debrief with storySummary, axes, and «quoted» corrections.`,
         },
       ],
     });
     if ("error" in result) {
       console.warn("[deutsch/review] createMessage error", { day, personId, error: result.error });
-      return NextResponse.json({ ...FALLBACK, fallbackReason: "create_error" });
+      return NextResponse.json(
+        assemblePayload({
+          analysis: local.analysis,
+          tip: local.tip,
+          storySummary: local.storySummary,
+          storyUnlocks: clientUnlocks,
+          corrections: local.corrections,
+          axes: local.axes,
+          source: "local_create_error",
+        }),
+      );
     }
 
     const use = toolUses(result).find((u) => u.name === "debrief");
@@ -123,21 +195,38 @@ Prefer German metalanguage in analysis.`,
         stop: result.stop_reason,
         proseLen: prose.length,
       });
-      if (prose.length > 40) {
-        return NextResponse.json({
-          analysis: prose.slice(0, 4000),
-          tip: FALLBACK.tip,
-          storyUnlocks: [],
-          fallbackReason: "text_without_tool",
-        });
+      if (prose.length > 80 && prose !== GENERIC_REVIEW_FALLBACK) {
+        return NextResponse.json(
+          assemblePayload({
+            analysis: formatReviewAnalysis(prose.slice(0, 4000), local.axes, local.corrections),
+            tip: local.tip,
+            storySummary: local.storySummary,
+            storyUnlocks: clientUnlocks,
+            corrections: local.corrections,
+            axes: local.axes,
+            source: "text_without_tool",
+          }),
+        );
       }
-      return NextResponse.json({ ...FALLBACK, fallbackReason: "missing_tool" });
+      return NextResponse.json(
+        assemblePayload({
+          analysis: local.analysis,
+          tip: local.tip,
+          storySummary: local.storySummary,
+          storyUnlocks: clientUnlocks,
+          corrections: local.corrections,
+          axes: local.axes,
+          source: "local_missing_tool",
+        }),
+      );
     }
 
     const input = (use.input ?? {}) as {
+      storySummary?: string;
       analysis?: string;
       tip?: string;
       storyUnlocks?: string[];
+      corrections?: { quote?: string; noteDe?: string }[];
       axes?: {
         register?: string;
         particles?: string;
@@ -146,31 +235,68 @@ Prefer German metalanguage in analysis.`,
         grammar?: string;
       };
     };
-    const clean = (raw: string) =>
-      raw
-        .replace(/<\/?[a-zA-Z][^>]*>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
 
     const analysisRaw = typeof input.analysis === "string" ? clean(input.analysis) : "";
-    if (!analysisRaw) {
-      console.warn("[deutsch/review] empty analysis", { day, personId });
-      return NextResponse.json({ ...FALLBACK, fallbackReason: "empty_analysis" });
+    const corrections: ReviewCorrection[] = Array.isArray(input.corrections)
+      ? input.corrections
+          .map((c) => ({
+            quote: clean(String(c.quote ?? "")),
+            noteDe: clean(String(c.noteDe ?? "")),
+          }))
+          .filter((c) => c.quote && c.noteDe)
+          .slice(0, 6)
+      : [];
+
+    const modelUnlocks = Array.isArray(input.storyUnlocks)
+      ? input.storyUnlocks.map((s) => clean(String(s)))
+      : [];
+
+    if (!analysisRaw || analysisRaw === GENERIC_REVIEW_FALLBACK || analysisRaw.length < 80) {
+      console.warn("[deutsch/review] thin/empty analysis → local", { day, personId, len: analysisRaw.length });
+      return NextResponse.json(
+        assemblePayload({
+          analysis: local.analysis,
+          tip: clean(typeof input.tip === "string" ? input.tip : local.tip),
+          storySummary: clean(typeof input.storySummary === "string" ? input.storySummary : local.storySummary),
+          storyUnlocks: mergeUnlocks(clientUnlocks, modelUnlocks),
+          corrections: corrections.length ? corrections : local.corrections,
+          axes: input.axes ?? local.axes,
+          source: "local_thin_model",
+        }),
+      );
     }
 
-    return NextResponse.json({
-      analysis: formatAnalysis(analysisRaw, input.axes),
-      tip: clean(typeof input.tip === "string" ? input.tip : FALLBACK.tip),
-      storyUnlocks: Array.isArray(input.storyUnlocks)
-        ? input.storyUnlocks.slice(0, 8).map((s) => clean(String(s)))
-        : [],
-    });
+    return NextResponse.json(
+      assemblePayload({
+        analysis: analysisRaw,
+        tip: clean(typeof input.tip === "string" ? input.tip : local.tip),
+        storySummary: clean(
+          typeof input.storySummary === "string" && input.storySummary.trim()
+            ? input.storySummary
+            : local.storySummary,
+        ),
+        storyUnlocks: mergeUnlocks(clientUnlocks, modelUnlocks),
+        corrections: corrections.length ? corrections : local.corrections,
+        axes: input.axes,
+        source: "model",
+      }),
+    );
   } catch (err) {
     console.warn("[deutsch/review] exception", {
       day,
       personId,
       error: err instanceof Error ? err.message : String(err),
     });
-    return NextResponse.json({ ...FALLBACK, fallbackReason: "exception" });
+    return NextResponse.json(
+      assemblePayload({
+        analysis: local.analysis,
+        tip: local.tip,
+        storySummary: local.storySummary,
+        storyUnlocks: clientUnlocks,
+        corrections: local.corrections,
+        axes: local.axes,
+        source: "local_exception",
+      }),
+    );
   }
 }

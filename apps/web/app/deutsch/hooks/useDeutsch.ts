@@ -20,6 +20,7 @@ import {
   openSuspectBoardAfterSteen,
   ownedEvidence,
 } from "../lib/mystery";
+import { computeStoryUnlocks, localConversationReview } from "../lib/review";
 import {
   DEUTSCH_MAX_DAY,
   DEUTSCH_SAVE_KEY,
@@ -33,6 +34,7 @@ import {
 import type {
   AftermathBeat,
   CityPlaceId,
+  DeutschPendingReview,
   EvidenceId,
   OfficeRoomId,
   OpinionScore,
@@ -46,6 +48,13 @@ import type {
 
 /** Serialize cloud POSTs so an older in-flight save cannot overwrite a newer one (talk-turn race). */
 let persistChain: Promise<void> = Promise.resolve();
+
+type TalkBaseline = {
+  flags: string[];
+  people: string[];
+  places: string[];
+  notebookUnlocked: boolean;
+};
 
 async function persist(
   save: DeutschSave,
@@ -89,7 +98,7 @@ function seedDay1Sms(save: DeutschSave): DeutschSave {
         id: "tip_d1_1",
         from: "Unbekannt",
         textDe:
-          "Die Querschrift wird übernommen. Käufer unbekannt. Schaut euch die Hafenhalle-Akte im Bürgerarchiv an — und euren Mietvertrag.",
+          "Die Querschrift wird übernommen. Käufer unbekannt. Hafenhalle-Akte: Bürgerarchiv, Treppe runter in den Lesesaal (UG) — und euren Mietvertrag.",
         at: new Date().toISOString(),
         day: 1,
       },
@@ -118,15 +127,16 @@ export function useDeutsch() {
   const [history, setHistory] = useState<{ who: "you" | "them"; text: string }[]>([]);
   const [lastPresentNote, setLastPresentNote] = useState<string | null>(null);
   const [dogLine, setDogLine] = useState<string | null>(null);
-  const [reviewPayload, setReviewPayload] = useState<{
-    storyUnlocks: string[];
-    analysis: string;
-    tip: string;
-  } | null>(null);
+  const [reviewPayload, setReviewPayload] = useState<DeutschPendingReview | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const [writingFeedback, setWritingFeedback] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"none" | "phone" | "map" | "book" | "tasks" | "suspects" | "evidence">(
     "none",
   );
+  /** Overlay: first-time map / stairs tutorial (or Hilfe replay). */
+  const [mapTutorialOpen, setMapTutorialOpen] = useState(false);
+  const [mapTutorialReplay, setMapTutorialReplay] = useState(false);
+  const talkBaselineRef = useRef<TalkBaseline | null>(null);
 
   const commit = useCallback((next: DeutschSave, event?: string, details?: Record<string, unknown>) => {
     saveRef.current = next;
@@ -158,6 +168,8 @@ export function useDeutsch() {
           partial.secondaryDraftText !== undefined ? partial.secondaryDraftText : prev?.secondaryDraftText,
         writingPass: partial.writingPass !== undefined ? partial.writingPass : prev?.writingPass,
         editorReview: partial.editorReview !== undefined ? partial.editorReview : prev?.editorReview,
+        pendingReview:
+          partial.pendingReview !== undefined ? partial.pendingReview : prev?.pendingReview,
         updatedAt: new Date().toISOString(),
       };
       const next = { ...cur, inProgress: snap };
@@ -236,16 +248,65 @@ export function useDeutsch() {
         // ignore
       }
       if (!cancelled) {
-        saveRef.current = next;
-        setSave(next);
         if (next.inProgress && next.inProgress.phase !== "hub" && next.inProgress.phase !== "close") {
-          // Review/eod payloads are ephemeral — never resume into a blank screen.
+          // eod_feedback text is ephemeral → explore. Review MUST resume (pendingReview persisted).
           const resumePhase =
-            next.inProgress.phase === "review" || next.inProgress.phase === "eod_feedback"
+            next.inProgress.phase === "eod_feedback"
               ? "explore"
               : next.inProgress.phase === "conversation" && !(next.inProgress.history?.length)
                 ? "explore"
                 : next.inProgress.phase;
+          // Orphaned review without payload → rebuild local tutor so player cannot skip.
+          if (resumePhase === "review") {
+            const pending = next.inProgress.pendingReview;
+            const hist = next.inProgress.history ?? [];
+            if (pending && pending.analysis) {
+              // Mid-load quit: promote local draft to ready so Continue is not stuck forever.
+              const resumed: DeutschPendingReview = pending.ready
+                ? pending
+                : { ...pending, ready: true };
+              setReviewPayload(resumed);
+              setReviewLoading(false);
+              if (!pending.ready) {
+                next = {
+                  ...next,
+                  inProgress: {
+                    ...next.inProgress,
+                    pendingReview: resumed,
+                    updatedAt: new Date().toISOString(),
+                  },
+                };
+                void persist(next, "deutsch_review_resume_ready");
+              }
+            } else {
+              const local = localConversationReview(
+                hist.map((l) => ({ role: l.who === "you" ? "you" : "them", text: l.text })),
+                next.inProgress.personId,
+                next.inProgress.day,
+              );
+              const rebuilt: DeutschPendingReview = {
+                storySummary: local.storySummary,
+                storyUnlocks: [],
+                analysis: local.analysis,
+                tip: local.tip,
+                ready: true,
+              };
+              setReviewPayload(rebuilt);
+              setReviewLoading(false);
+              next = {
+                ...next,
+                inProgress: {
+                  ...next.inProgress,
+                  pendingReview: rebuilt,
+                  updatedAt: new Date().toISOString(),
+                },
+              };
+              void persist(next, "deutsch_review_rebuild");
+            }
+            if (next.inProgress?.personId) setPersonId(next.inProgress.personId);
+          }
+          saveRef.current = next;
+          setSave(next);
           setPhase(resumePhase);
           setPlaceId(next.inProgress.placeId);
           if (next.inProgress.officeRoomId) setOfficeRoomId(next.inProgress.officeRoomId);
@@ -254,8 +315,12 @@ export function useDeutsch() {
           }
           setHistory(next.inProgress.history ?? []);
         } else if (!next.tutorialDone) {
+          saveRef.current = next;
+          setSave(next);
           setPhase("tutorial");
         } else {
+          saveRef.current = next;
+          setSave(next);
           setPhase("hub");
         }
         setLoaded(true);
@@ -363,16 +428,54 @@ export function useDeutsch() {
     [phase, save.unlockedPlaces, syncInProgress],
   );
 
+  /** First navigation prompt (tip / archive unlock) → short map tutorial once. */
+  const maybeOpenMapTutorial = useCallback((force = false) => {
+    if (force) {
+      setMapTutorialReplay(true);
+      setMapTutorialOpen(true);
+      return;
+    }
+    if (saveRef.current.mapNavTutorialDone) return;
+    setMapTutorialReplay(false);
+    setMapTutorialOpen(true);
+  }, []);
+
+  const dismissMapTutorial = useCallback(() => {
+    setMapTutorialOpen(false);
+    if (!mapTutorialReplay && !saveRef.current.mapNavTutorialDone) {
+      void commit({ ...saveRef.current, mapNavTutorialDone: true }, "deutsch_map_tutorial_done");
+    }
+    setMapTutorialReplay(false);
+  }, [commit, mapTutorialReplay]);
+
+  const openMapSheet = useCallback(() => {
+    if (phase === "conversation") return;
+    setSheet("map");
+    // First time player needs city travel (archive unlocked, tutorial not done).
+    if (
+      !saveRef.current.mapNavTutorialDone &&
+      (saveRef.current.unlockedPlaces.includes("archive") || hasFlag(saveRef.current.flags, "tip_read"))
+    ) {
+      maybeOpenMapTutorial(false);
+    }
+  }, [maybeOpenMapTutorial, phase]);
+
   const readSms = useCallback(
     (threadId: string) => {
       const threads = saveRef.current.smsThreads.map((t) =>
         t.id === threadId ? { ...t, unread: false } : t,
       );
       let flags = saveRef.current.flags;
-      if (threadId === "tip_d1") flags = addFlags(flags, "tip_read");
+      if (threadId === "tip_d1") {
+        flags = addFlags(flags, "tip_read");
+        // Tip sends player to archive → fire map tutorial after read.
+        if (!saveRef.current.mapNavTutorialDone) {
+          queueMicrotask(() => maybeOpenMapTutorial(false));
+        }
+      }
       void commit({ ...saveRef.current, smsThreads: threads, flags }, "deutsch_sms_read");
     },
-    [commit],
+    [commit, maybeOpenMapTutorial],
   );
 
   const sendSms = useCallback(
@@ -465,7 +568,15 @@ export function useDeutsch() {
       if (!person) return;
       if (!save.unlockedPeople.includes(pid) && person.dayMin > day) return;
 
-      let next = saveRef.current;
+      const before = saveRef.current;
+      talkBaselineRef.current = {
+        flags: [...before.flags],
+        people: [...before.unlockedPeople],
+        places: [...before.unlockedPlaces],
+        notebookUnlocked: Boolean(before.notebooks[pid]?.unlocked),
+      };
+
+      let next = before;
       // Unlock visitor book name on first talk
       const nb = next.notebooks[pid];
       if (nb && !nb.unlocked && person) {
@@ -509,15 +620,11 @@ export function useDeutsch() {
   );
 
   const leaveTalk = useCallback(async () => {
+    if (phase === "review" || reviewLoading) return;
     const pid = personId;
     const lines = history;
     const leaveGen = ++leaveGenerationRef.current;
-    setPhase("review");
-    setReviewPayload({
-      storyUnlocks: [],
-      analysis: "Review wird geschrieben…",
-      tip: "Einen Moment.",
-    });
+    const baseline = talkBaselineRef.current;
     // Opinion bump on leave (coworkers)
     let next = saveRef.current;
     if (pid && next.notebooks[pid]) {
@@ -541,10 +648,55 @@ export function useDeutsch() {
       };
     }
 
-    let storyUnlocks: string[] = [];
-    let analysis =
-      "Gespräch beendet. Achte auf Register (Sie/du), Partikeln und ob du Belege vorgelegt oder präzise gefragt hast.";
-    let tip = "Nächstes Mal: Belege im Evidence-Tray sammeln und gezielt vorlegen.";
+    const person = pid ? personById(pid) : undefined;
+    const notebooksUnlocked =
+      baseline && person && !baseline.notebookUnlocked && next.notebooks[pid ?? ""]?.unlocked
+        ? [person.nameDe]
+        : [];
+    const localUnlocks = computeStoryUnlocks({
+      beforeFlags: baseline?.flags ?? [],
+      afterFlags: next.flags,
+      beforePeople: baseline?.people ?? [],
+      afterPeople: next.unlockedPeople,
+      beforePlaces: baseline?.places ?? [],
+      afterPlaces: next.unlockedPlaces,
+      personId: pid,
+      notebooksUnlocked,
+    });
+
+    // Immediate local tutor so Leave never strands the player on a blank/skipable screen.
+    const local = localConversationReview(
+      lines.map((l) => ({ role: l.who === "you" ? "you" : "them", text: l.text })),
+      pid ?? undefined,
+      day,
+    );
+    const pending: DeutschPendingReview = {
+      storySummary: local.storySummary,
+      storyUnlocks: localUnlocks,
+      analysis: local.analysis,
+      tip: local.tip,
+      ready: false,
+    };
+
+    setPhase("review");
+    setReviewLoading(true);
+    setReviewPayload(pending);
+    // Persist review phase + payload BEFORE the API round-trip so refresh/back cannot skip.
+    next = syncInProgress(
+      {
+        phase: "review",
+        history: lines,
+        personId: pid ?? undefined,
+        pendingReview: pending,
+      },
+      next,
+      "deutsch_leave_review_pending",
+    );
+
+    let storyUnlocks = localUnlocks;
+    let storySummary = local.storySummary;
+    let analysis = local.analysis;
+    let tip = local.tip;
 
     try {
       const res = await fetch("/api/deutsch/review", {
@@ -555,35 +707,58 @@ export function useDeutsch() {
           personId: pid,
           day,
           flags: next.flags,
+          storyUnlocks: localUnlocks,
         }),
       });
       if (res.ok) {
         const data = (await res.json()) as {
           analysis?: string;
           tip?: string;
+          storySummary?: string;
           storyUnlocks?: string[];
         };
         if (data.analysis) analysis = data.analysis;
         if (data.tip) tip = data.tip;
-        if (data.storyUnlocks) storyUnlocks = data.storyUnlocks;
+        if (data.storySummary) storySummary = data.storySummary;
+        if (data.storyUnlocks?.length) storyUnlocks = data.storyUnlocks;
       }
     } catch {
-      // offline fallback review
+      // keep local synthesizer — never fall back to empty / skip
     }
 
-    if (pid === "steen" && hasFlag(next.flags, "suspect_board_open")) {
-      storyUnlocks = [...storyUnlocks, "Verdachtstafel: vier Kandidaten freigeschaltet"];
-    }
     // Player may have dismissed while the review LLM was in flight.
     if (leaveGen !== leaveGenerationRef.current) return;
-    setReviewPayload({ storyUnlocks, analysis, tip });
-    syncInProgress({ phase: "review", history: lines }, next, "deutsch_leave");
-  }, [day, history, personId, syncInProgress]);
+    const readyPayload: DeutschPendingReview = {
+      storySummary,
+      storyUnlocks,
+      analysis,
+      tip,
+      ready: true,
+    };
+    setReviewPayload(readyPayload);
+    setReviewLoading(false);
+    talkBaselineRef.current = null;
+    syncInProgress(
+      {
+        phase: "review",
+        history: lines,
+        personId: pid ?? undefined,
+        pendingReview: readyPayload,
+      },
+      saveRef.current,
+      "deutsch_leave_review_ready",
+    );
+  }, [day, history, personId, phase, reviewLoading, syncInProgress]);
 
   const dismissReview = useCallback(() => {
+    // Hard gate: cannot skip while tutor is still loading.
+    const pending = reviewPayload ?? saveRef.current.inProgress?.pendingReview;
+    if (!pending?.ready || reviewLoading) return;
     leaveGenerationRef.current += 1;
+
     const editor = saveRef.current.inProgress?.editorReview;
     setReviewPayload(null);
+    setReviewLoading(false);
     setPersonId(null);
     setHistory([]);
     if (editor?.returnToWriting) {
@@ -593,6 +768,7 @@ export function useDeutsch() {
         personId: undefined,
         history: [],
         editorReview: undefined,
+        pendingReview: null,
         placeId: "office",
         officeRoomId: "konferenz",
       });
@@ -601,8 +777,14 @@ export function useDeutsch() {
       return;
     }
     setPhase("explore");
-    syncInProgress({ phase: "explore", personId: undefined, history: [], editorReview: undefined });
-  }, [syncInProgress]);
+    syncInProgress({
+      phase: "explore",
+      personId: undefined,
+      history: [],
+      editorReview: undefined,
+      pendingReview: null,
+    });
+  }, [reviewLoading, reviewPayload, syncInProgress]);
 
   const sendTalk = useCallback(
     async (text: string) => {
@@ -935,6 +1117,13 @@ export function useDeutsch() {
           openingDe: opening,
           returnToWriting: true,
         };
+        const before = saveRef.current;
+        talkBaselineRef.current = {
+          flags: [...before.flags],
+          people: [...before.unlockedPeople],
+          places: [...before.unlockedPlaces],
+          notebookUnlocked: Boolean(before.notebooks[editorId]?.unlocked),
+        };
         setPersonId(editorId);
         setHistory(nextHistory);
         setPlaceId("office");
@@ -1217,10 +1406,13 @@ export function useDeutsch() {
     lastPresentNote,
     dogLine,
     reviewPayload,
+    reviewLoading,
     writingFeedback,
     evidence,
     unreadSms,
     catchupText,
+    mapTutorialOpen,
+    mapTutorialReplay,
     maxDay: DEUTSCH_MAX_DAY,
     startDay,
     enterExplore,
@@ -1243,6 +1435,9 @@ export function useDeutsch() {
     completeDay,
     goWriting,
     saveWritingDraft,
+    openMapSheet,
+    maybeOpenMapTutorial,
+    dismissMapTutorial,
   };
 }
 
@@ -1256,7 +1451,7 @@ function offlineNpcLine(personId: PersonId, day: number, flags: string[]): strin
       return "Na super. Noch ein Tag ohne Aufmacher. Bring mir etwas, das wir drucken können — ohne Quellen zu verbrennen.";
     case "anke":
       return day >= 2 && !hasFlag(flags, "archive_flipped")
-        ? "Du warst noch nicht im Archiv? Die Akte soll unvollständig wirken. Schau selbst. Käuferrate ich nicht."
+        ? "Du warst noch nicht im Archiv? Karte → Treppe → UG Lesesaal. Schau selbst. Käufer rate ich nicht."
         : "Zeig mir Papiere, keine Theorien.";
     case "jonas":
       return hasFlag(flags, "suspect_board_open")
