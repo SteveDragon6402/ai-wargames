@@ -24,6 +24,11 @@ import {
   type GeorgiaSavedTurn,
 } from "../lib/save";
 import { canSkipDay1 } from "../lib/skip-day1";
+import {
+  canSkipDay1Lesson,
+  isDay1SkippableStep,
+  type Day1SkippableStep,
+} from "../lib/skip-day1-lesson";
 import { taughtLatinForDay } from "../lib/spoken";
 import type { GeorgiaTalkTurn } from "../lib/voice";
 import { requiredGoals } from "../lib/goals";
@@ -37,7 +42,7 @@ import { Phrasebook } from "./Phrasebook";
 import { Roleplay, type RoleplayMiss } from "./Roleplay";
 import { ScriptSignsStage } from "./ScriptSignsStage";
 import { SelectionMenu } from "./SelectionMenu";
-import { Day1Menu, SkipDay1Button } from "./SkipDay1Controls";
+import { Day1Menu, SkipDay1Button, SkipDay1LessonButton } from "./SkipDay1Controls";
 import { TransitionScreen } from "./TransitionScreen";
 import { Tutorial } from "./Tutorial";
 import { VocabIntro } from "./VocabIntro";
@@ -90,6 +95,9 @@ export function Georgia() {
   const [resumeReady, setResumeReady] = useState(false);
   const resumedOnce = useRef(false);
   const offerSkipDay1 = canSkipDay1(stay.save, activeDay);
+  const offerSkipLesson = day === 1 && canSkipDay1Lesson(stay.save, activeDay, phase);
+  const skipLessonStep: Day1SkippableStep | null =
+    offerSkipLesson && isDay1SkippableStep(phase) ? phase : null;
 
   const scene = dayScenes[Math.min(sceneIndex, dayScenes.length - 1)] ?? dayScenes[0]!;
   const knownLatin = useMemo(() => taughtLatinForDay(day, scene), [day, scene]);
@@ -257,6 +265,51 @@ export function Georgia() {
     startDay(2);
   }
 
+  /** Skip one Day 1 unit — persist credit + resume point, then advance UI. */
+  async function handleSkipDay1Lesson(step: Day1SkippableStep) {
+    const result = await stay.skipDay1Lesson(step);
+    setDayMenuOpen(false);
+    if (result.kind === "complete") {
+      setMisses([]);
+      setGoalsDone([]);
+      setReviewLines([]);
+      setReviewPhrases([]);
+      setCheckpointScore(null);
+      clearRoleplayBuffers();
+      setActiveDay(1);
+      setPhase("close");
+      return;
+    }
+    const o = result.overrides;
+    if (o?.reviewLines) setReviewLines(o.reviewLines as GeorgiaReviewLine[]);
+    if (o?.afterReview) setAfterReview(o.afterReview);
+    if (o?.history) setRoleplayHistory(toTalkTurns(o.history));
+    if (o?.roleplayGoalsDone) setRoleplayGoalsDone(o.roleplayGoalsDone);
+    if (o?.roleplayPhrases) setRoleplayPhrases(o.roleplayPhrases);
+    if (
+      result.nextPhase === "roleplay" ||
+      result.nextPhase === "flashcards" ||
+      result.nextPhase === "lesson" ||
+      result.nextPhase === "open" ||
+      result.nextPhase === "reading"
+    ) {
+      clearRoleplayBuffers();
+    }
+    setActiveDay(1);
+    setPhase(result.nextPhase);
+  }
+
+  const skipLessonButton = (className?: string) =>
+    skipLessonStep ? (
+      <SkipDay1LessonButton
+        step={skipLessonStep}
+        onSkip={() => handleSkipDay1Lesson(skipLessonStep)}
+        className={
+          className ?? "ga-button mt-3 w-full text-[14px] font-semibold text-[#3d6b5a]"
+        }
+      />
+    ) : null;
+
   function reviewContinue() {
     if (afterReview === "script") {
       clearRoleplayBuffers();
@@ -395,10 +448,11 @@ export function Georgia() {
               void stay.markTutorialDone().then(() => goPhase("open"));
             }}
           />
+          {skipLessonButton("ga-button mt-4 w-full text-[14px] font-semibold text-[#3d6b5a]")}
           {offerSkipDay1 ? (
             <SkipDay1Button
               onSkip={handleSkipDay1}
-              className="ga-button mt-4 w-full text-[14px] font-semibold text-[#3d6b5a]"
+              className="ga-button mt-3 w-full text-[14px] font-semibold text-[#3d6b5a]"
             />
           ) : null}
         </div>
@@ -433,11 +487,22 @@ export function Georgia() {
           cta={flow.open.cta}
           onContinue={afterOpen}
           footer={
-            offerSkipDay1 && day === 1 ? (
-              <SkipDay1Button
-                onSkip={handleSkipDay1}
-                className="min-h-11 w-full text-[15px] font-semibold text-[#8fbfa8] underline"
-              />
+            day === 1 ? (
+              <div className="flex flex-col gap-3">
+                {skipLessonStep ? (
+                  <SkipDay1LessonButton
+                    step={skipLessonStep}
+                    onSkip={() => handleSkipDay1Lesson(skipLessonStep)}
+                    className="min-h-11 w-full text-[15px] font-semibold text-[#8fbfa8] underline"
+                  />
+                ) : null}
+                {offerSkipDay1 ? (
+                  <SkipDay1Button
+                    onSkip={handleSkipDay1}
+                    className="min-h-11 w-full text-[15px] font-semibold text-[#8fbfa8] underline"
+                  />
+                ) : null}
+              </div>
             ) : null
           }
         />
@@ -701,7 +766,10 @@ export function Georgia() {
         ) : null}
 
         {phase === "lesson" && lesson ? (
-          <LessonStage lesson={lesson} sceneAim={plan.focusNote} onDone={afterLessonOrVocab} />
+          <>
+            <LessonStage lesson={lesson} sceneAim={plan.focusNote} onDone={afterLessonOrVocab} />
+            {skipLessonButton()}
+          </>
         ) : null}
 
         {phase === "lesson" && !lesson ? (
@@ -710,6 +778,7 @@ export function Georgia() {
             <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={afterLessonOrVocab}>
               Continue
             </button>
+            {skipLessonButton()}
           </section>
         ) : null}
 
@@ -777,6 +846,7 @@ export function Georgia() {
               });
             }}
           />
+          {skipLessonButton("ga-button mt-2 w-full shrink-0 text-[14px] font-semibold text-[#3d6b5a]")}
           </div>
         ) : null}
 
@@ -799,44 +869,53 @@ export function Georgia() {
         ) : null}
 
         {phase === "review" ? (
-          <Review
-            key={`review-${day}-${scene.id}-${sceneIndex}`}
-            lines={
-              reviewLines.length
-                ? reviewLines
-                : [{ role: "them", text: "(No lines recorded — still worth a quick tip.)" }]
-            }
-            scene={scene.id}
-            voice={scene.character}
-            continueLabel={continueLabelForAfterReview(afterReview)}
-            onDrill={(phrases) => {
-              setReviewPhrases((prev) => {
-                const merged = mergeReviewPhrases(prev, phrases);
-                persistPhase("review", { reviewPhrases: merged });
-                return merged;
-              });
-              if (phrases.length) void stay.mergePhrases(phrases, "review");
-            }}
-            onContinue={reviewContinue}
-          />
+          <>
+            <Review
+              key={`review-${day}-${scene.id}-${sceneIndex}`}
+              lines={
+                reviewLines.length
+                  ? reviewLines
+                  : [{ role: "them", text: "(No lines recorded — still worth a quick tip.)" }]
+              }
+              scene={scene.id}
+              voice={scene.character}
+              continueLabel={continueLabelForAfterReview(afterReview)}
+              onDrill={(phrases) => {
+                setReviewPhrases((prev) => {
+                  const merged = mergeReviewPhrases(prev, phrases);
+                  persistPhase("review", { reviewPhrases: merged });
+                  return merged;
+                });
+                if (phrases.length) void stay.mergePhrases(phrases, "review");
+              }}
+              onContinue={reviewContinue}
+            />
+            {skipLessonButton()}
+          </>
         ) : null}
 
         {phase === "flashcards" ? (
-          <GeorgiaPractice
-            day={day}
-            extra={practiceExtra}
-            gapIds={[...stay.save.gaps.map((g) => g.id), ...misses.map((m) => m.id)]}
-            masteredIds={stay.save.mastered}
-            onDone={() => {
-              // Mid-day script owns Mkhedruli teaching on Day 2+ — skip duplicate end reading.
-              if (day === 1 && reading) goPhase("reading");
-              else finishReadingAndMaybeCheckpoint();
-            }}
-          />
+          <>
+            <GeorgiaPractice
+              day={day}
+              extra={practiceExtra}
+              gapIds={[...stay.save.gaps.map((g) => g.id), ...misses.map((m) => m.id)]}
+              masteredIds={stay.save.mastered}
+              onDone={() => {
+                // Mid-day script owns Mkhedruli teaching on Day 2+ — skip duplicate end reading.
+                if (day === 1 && reading) goPhase("reading");
+                else finishReadingAndMaybeCheckpoint();
+              }}
+            />
+            {skipLessonButton()}
+          </>
         ) : null}
 
         {phase === "reading" && reading ? (
-          <ReadingPanel reading={reading} onDone={finishReadingAndMaybeCheckpoint} />
+          <>
+            <ReadingPanel reading={reading} onDone={finishReadingAndMaybeCheckpoint} />
+            {skipLessonButton()}
+          </>
         ) : null}
 
         {phase === "reading" && !reading ? (
@@ -845,6 +924,7 @@ export function Georgia() {
             <button type="button" className="mt-4 rounded-xl bg-[#1c2a24] px-4 py-2 font-bold text-white" onClick={finishReadingAndMaybeCheckpoint}>
               Finish day →
             </button>
+            {skipLessonButton()}
           </section>
         ) : null}
 
