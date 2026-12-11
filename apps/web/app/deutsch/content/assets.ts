@@ -60,8 +60,8 @@ export const CITY_MAP_PINS: Record<CityPlaceId, { left: string; top: string }> =
   interview_booth: { left: "38%", top: "36%" },
 };
 
-/** Stairs hotspot on EG — switches to Bürgerarchiv UG floor (offset from Eingang label). */
-export const CITY_MAP_STAIRS = { left: "70%", top: "48%" } as const;
+/** Stairs hotspot on EG — switches to Bürgerarchiv UG floor (clear of Eingang label). */
+export const CITY_MAP_STAIRS = { left: "74%", top: "56%" } as const;
 
 /** Archive reading-room pin on UG floor overlay. */
 export const ARCHIVE_UG_PIN = { left: "55%", top: "52%" } as const;
