@@ -44,6 +44,36 @@ test("skip roleplay credits cabin_day1 and advances to review", () => {
   assert.equal(result.nextPhase, "review");
   assert.ok(result.save.scenariosDone.includes("cabin_day1"));
   assert.equal(result.save.inProgress?.phase, "review");
+  assert.equal(result.save.inProgress?.reviewLines[0]?.text, "(Skipped — no lines recorded.)");
+});
+
+test("skip roleplay keeps lines and aims already played", () => {
+  const mid = {
+    ...emptyGeorgiaSave(),
+    inProgress: {
+      day: 1,
+      phase: "roleplay" as const,
+      sceneIndex: 0,
+      afterReview: "flashcards" as const,
+      history: [
+        { who: "npc" as const, text: "gamarjoba" },
+        { who: "you" as const, text: "gamarjoba" },
+      ],
+      roleplayGoalsDone: ["greet"],
+      roleplayPhrases: [],
+      goalsDone: [] as string[],
+      misses: [],
+      reviewLines: [],
+      reviewPhrases: [],
+      checkpointScore: null,
+      updatedAt: "2026-12-11T00:00:00.000Z",
+    },
+  };
+  const result = applySkipDay1Lesson(mid, "roleplay");
+  assert.equal(result.kind, "advance");
+  if (result.kind !== "advance") return;
+  assert.equal(result.save.inProgress?.reviewLines.length, 2);
+  assert.ok(result.save.inProgress?.goalsDone.includes("cabin_day1:greet"));
 });
 
 test("skip reading finishes Day 1 and unlocks Day 2 watermark", () => {

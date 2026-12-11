@@ -9,9 +9,10 @@ const CONFIRM_DAY =
 function confirmLesson(step: Day1SkippableStep): string {
   const label = day1StepLabel(step);
   if (step === "reading") {
-    return `Skip this ${label} and finish Day 1? Day 2 will unlock the same way as after completing Day 1. This cannot be undone except by Start over.`;
+    return `Skip the reading and finish Day 1? Day 2 will unlock the same way as after completing Day 1. This cannot be undone except by Start over.`;
   }
-  return `Skip this ${label} and go to the next step? It will count as done for moving forward. This cannot be undone except by Start over.`;
+  // Avoid "Skip this flashcards" — label is already the unit name.
+  return `Skip ${label} and go to the next step? It will count as done for moving forward. This cannot be undone except by Start over.`;
 }
 
 /**

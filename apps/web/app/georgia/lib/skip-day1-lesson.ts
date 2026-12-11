@@ -55,6 +55,7 @@ export type SkipDay1LessonResult =
         roleplayPhrases: GeorgiaInProgress["roleplayPhrases"];
         reviewLines: GeorgiaInProgress["reviewLines"];
         afterReview: GeorgiaInProgress["afterReview"];
+        goalsDone: string[];
       }>;
     }
   | {
@@ -139,15 +140,31 @@ export function applySkipDay1Lesson(
       return { kind: "advance", save, nextPhase: "roleplay", overrides: emptyProgressOverrides() };
     }
     case "roleplay": {
-      // Skip conversation → review with empty transcript (review itself remains skippable).
+      // Skip conversation → review. Keep any lines already played; otherwise a skip placeholder.
       const credited = creditScenario(curr);
-      const reviewLines: GeorgiaInProgress["reviewLines"] = [
-        { role: "them", text: "(Skipped — no lines recorded.)" },
-      ];
+      const history = curr.inProgress?.history ?? [];
+      const reviewLines: GeorgiaInProgress["reviewLines"] = history.length
+        ? history.map((turn) => ({
+            role: turn.who === "you" ? ("you" as const) : ("them" as const),
+            text: turn.text,
+            pointed: turn.pointed,
+          }))
+        : [{ role: "them", text: "(Skipped — no lines recorded.)" }];
+      const plan = getGeorgiaDayPlan(1);
+      const sceneId = planSceneIds(plan)[0];
+      const scopedFromRoleplay = (curr.inProgress?.roleplayGoalsDone ?? []).map((id) =>
+        sceneId ? `${sceneId}:${id}` : id,
+      );
+      const goalsDone = Array.from(
+        new Set([...(curr.inProgress?.goalsDone ?? []), ...scopedFromRoleplay]),
+      );
       const overrides = {
-        ...emptyProgressOverrides(),
+        history,
+        roleplayGoalsDone: curr.inProgress?.roleplayGoalsDone ?? [],
+        roleplayPhrases: curr.inProgress?.roleplayPhrases ?? [],
         reviewLines,
         afterReview: "flashcards" as const,
+        goalsDone,
       };
       const save = withInProgress(credited, "review", overrides);
       return { kind: "advance", save, nextPhase: "review", overrides };
