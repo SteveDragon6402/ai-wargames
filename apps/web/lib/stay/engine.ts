@@ -74,21 +74,20 @@ export function newVocabForDay(pack: StayPack, day: number): StayVocabItem[] {
 }
 
 /**
- * Evening cards: today's new words first (capped so earlier due words still fit),
- * then missed bring-backs, then older due words. Oldest-due no longer fills all 12 slots.
+ * Evening cards: every one of today's new words, then missed bring-backs, then older due
+ * words. Misses and earlier due still get room; the session may grow past 12.
  */
 export function vocabForDay(pack: StayPack, day: number, save: StaySave): StayVocabItem[] {
   const todayNew = newVocabForDay(pack, day);
-  const earlierRoom = day <= 1 ? 0 : FLASHCARD_EARLIER_ROOM;
-  const todayTake = todayNew.slice(0, Math.min(todayNew.length, FLASHCARD_SESSION - earlierRoom));
   const picked = new Map<string, StayVocabItem>();
-  for (const item of todayTake) picked.set(item.id, item);
+  for (const item of todayNew) picked.set(item.id, item);
 
   const missItems: StayVocabItem[] = [];
   for (const miss of save.bringBackMisses ?? []) {
     const item = itemForMiss(pack, miss);
     if (item && vocabDue(pack, day, save, item) && !picked.has(item.id)) missItems.push(item);
   }
+  for (const item of missItems) picked.set(item.id, item);
 
   const earlier: StayVocabItem[] = [];
   for (const item of pack.vocab) {
@@ -98,8 +97,10 @@ export function vocabForDay(pack: StayPack, day: number, save: StaySave): StayVo
   }
   earlier.sort((a, b) => a.day - b.day || Number(b.core) - Number(a.core));
 
-  for (const item of [...missItems, ...earlier]) {
-    if (picked.size >= FLASHCARD_SESSION) break;
+  const extraRoom = day <= 1 ? 0 : FLASHCARD_EARLIER_ROOM;
+  const fillTarget = Math.max(FLASHCARD_SESSION, picked.size + extraRoom);
+  for (const item of earlier) {
+    if (picked.size >= fillTarget) break;
     picked.set(item.id, item);
   }
   return [...picked.values()];

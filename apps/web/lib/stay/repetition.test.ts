@@ -10,7 +10,7 @@ import {
   returnCounts,
   stayDayRepetition,
 } from "./repetition";
-import { vocabEmoji } from "./vocab-emoji";
+import { VOCAB_EMOJI_BY_ID, vocabEmoji } from "./vocab-emoji";
 
 test("every topic from days 1–21 returns at least twice more by day 28", () => {
   for (const track of ["espanol", "aufenthalt"] as const) {
@@ -94,4 +94,40 @@ test("vocab pictures are emojis, never empty placeholders", () => {
       assert.ok([...emoji].length >= 1 && !/[<>{}#]/.test(emoji) && emoji !== "svg");
     }
   }
+});
+
+test("each stay vocab item has a hand-picked picture, not a domain default", () => {
+  for (const track of ["espanol", "aufenthalt"] as const) {
+    const pack = stayPack(track);
+    for (const item of pack.vocab) {
+      assert.equal(VOCAB_EMOJI_BY_ID[item.id], vocabEmoji(item), item.id);
+      assert.ok(VOCAB_EMOJI_BY_ID[item.id], `${item.id} (${item.native}) needs its own picture`);
+    }
+  }
+});
+
+test("substring-trap words get the picture that fits the meaning", () => {
+  const es = stayPack("espanol");
+  const de = stayPack("aufenthalt");
+  const byNative = (pack: ReturnType<typeof stayPack>, native: string) => {
+    const item = pack.vocab.find((row) => row.native === native);
+    assert.ok(item, native);
+    return item!;
+  };
+  assert.equal(vocabEmoji(byNative(es, "encantado")), "🤝");
+  assert.equal(vocabEmoji(byNative(es, "Sevilla")), "🕌");
+  assert.equal(vocabEmoji(byNative(es, "tortilla")), "🍳");
+  assert.equal(vocabEmoji(byNative(es, "contento")), "😊");
+  assert.equal(vocabEmoji(byNative(es, "manta")), "🛌");
+  assert.equal(vocabEmoji(byNative(es, "amargo")), "😖");
+  assert.equal(vocabEmoji(byNative(es, "amigo")), "🤝");
+  assert.equal(vocabEmoji(byNative(es, "pastilla")), "💊");
+  assert.equal(vocabEmoji(byNative(es, "Andalucía")), "🌞");
+  assert.equal(vocabEmoji(byNative(es, "grande")), "🐘");
+  assert.equal(vocabEmoji(byNative(es, "vacaciones")), "🏖️");
+  assert.equal(vocabEmoji(byNative(es, "vestirse")), "👕");
+  assert.equal(vocabEmoji(byNative(es, "ensaladilla")), "🥗");
+  assert.equal(vocabEmoji(byNative(es, "gustar")), "💛");
+  assert.equal(vocabEmoji(byNative(es, "cine")), "🎬");
+  assert.equal(vocabEmoji(byNative(de, "Tschüss")), "✌️");
 });

@@ -140,18 +140,26 @@ test("opening vocab is that day's new words only", () => {
   }
 });
 
-test("evening cards keep today's new words even when older due words would fill 12 slots", () => {
+test("evening cards include every today's new word and still keep earlier due words", () => {
   const pack = stayPack("espanol");
   const save = emptyStaySave("espanol", "cafe");
   for (const item of pack.vocab.filter((row) => row.day < 8)) {
     save.vocab[item.id] = { itemId: item.id, box: 0, correct: 0, wrong: 1, lastSeenAt: null };
   }
+  const today = newVocabForDay(pack, 8);
+  const missed = pack.vocab.find((item) => item.native === "hola");
+  assert.ok(missed);
+  save.bringBackMisses = [{ native: missed.native, en: missed.en, fromDay: missed.day }];
   const cards = vocabForDay(pack, 8, save);
-  assert.equal(cards.length, 12);
-  const todayIds = new Set(newVocabForDay(pack, 8).map((item) => item.id));
-  const todayOnCards = cards.filter((item) => todayIds.has(item.id));
-  assert.ok(todayOnCards.length >= 4, "day-8 new words must appear on the evening cards");
-  assert.ok(cards.some((item) => item.day < 8), "earlier due words still get a few slots");
+  const cardIds = new Set(cards.map((item) => item.id));
+  assert.ok(today.length > 8, "days after day 1 introduce more than 8 new words");
+  assert.ok(
+    today.every((item) => cardIds.has(item.id)),
+    "every day-8 new word must appear on the evening cards",
+  );
+  assert.ok(cardIds.has(missed.id), "missed bring-backs still get a slot after today's full set");
+  assert.ok(cards.length > 12, "session grows past 12 so earlier due words still fit");
+  assert.ok(cards.some((item) => item.day < 8 && item.id !== missed.id), "earlier due words still get a few slots");
 });
 
 test("admin jumpStayToDay sets finished-days so play day matches the jumped day", () => {
