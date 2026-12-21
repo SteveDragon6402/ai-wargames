@@ -8,7 +8,9 @@ import {
   type StayHelpRequest,
 } from "./help";
 import { stayPack } from "./packs";
-import type { StayTrackId } from "./types";
+import type { StaySkill, StayTrackId } from "./types";
+import { liveRatings, STAY_SKILLS } from "./world";
+import { looksTargetLanguage } from "./looks";
 
 function isToolError(result: Record<string, unknown> | { error: string; status: number }): result is { error: string; status: number } {
   return (
@@ -23,11 +25,12 @@ async function jsonFromTool(
   system: string,
   user: string,
   tool: Anthropic.Tool,
+  maxTokens = 700,
 ): Promise<Record<string, unknown> | { error: string; status: number }> {
   const client = anthropicClient();
   if ("error" in client) return { error: client.error, status: 503 };
   const response = await createMessage(client, {
-    max_tokens: 700,
+    max_tokens: maxTokens,
     system,
     tools: [tool],
     tool_choice: { type: "tool", name: tool.name },
@@ -142,8 +145,53 @@ Phrases must be natural A1 ${pack.language} for this town. Diagnosis and advice 
   return NextResponse.json(parsed);
 }
 
+function asObjectArray(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((row): row is Record<string, unknown> => Boolean(row && typeof row === "object"));
+}
+
+function stayReviewLines(body: Record<string, unknown>) {
+  const raw = Array.isArray(body.lines) ? body.lines : [];
+  return raw
+    .map((row, index) => {
+      const item = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
+      const role = item.role === "you" || item.who === "you" ? "you" : "them";
+      const text = typeof item.text === "string" ? item.text.slice(0, 400) : "";
+      return { index, role, text };
+    })
+    .filter((line) => line.text.trim())
+    .slice(-60);
+}
+
 export async function handleStayCoach(track: StayTrackId, body: Record<string, unknown>) {
   const pack = stayPack(track);
+  const question = typeof body.question === "string" ? body.question.trim().slice(0, 400) : "";
+  if (question) {
+    const lines = stayReviewLines(body);
+    const quotes = Array.isArray(body.quotes)
+      ? body.quotes.filter((row): row is string => typeof row === "string").slice(0, 4)
+      : [];
+    const scene = typeof body.scene === "string" ? body.scene.slice(0, 40) : "host";
+    const script = lines.map((line) => `[${line.index}] ${line.role === "you" ? "You" : "Them"}: ${line.text}`).join("\n");
+    const result = await jsonFromTool(
+      `You are the A1 ${pack.language} coach after a conversation in ${pack.town} (${scene}).
+Answer the learner's question about the quoted lines. Reply in English, with the ${pack.language} they should say next time.
+Keep it short. Do not invent English L1 grammar lectures.`,
+      `Quoted:\n${quotes.map((q) => `“${q}”`).join("\n") || "(none)"}\n\nScene:\n${script || "(empty)"}\n\nQuestion: ${question}`,
+      {
+        name: "coach_ask",
+        description: "Answer a review-coach question.",
+        input_schema: {
+          type: "object",
+          properties: { say: { type: "string" } },
+          required: ["say"],
+        },
+      },
+      500,
+    );
+    if (isToolError(result)) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ say: String(result.say ?? "").slice(0, 800) });
+  }
   const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 2500) : "";
   const result = await jsonFromTool(
     `You are an A1 ${pack.language} coach after a conversation in ${pack.town}.
@@ -172,6 +220,153 @@ If the transcript is empty, coach a typical ${pack.language} line from this town
 
 export async function handleStayReview(track: StayTrackId, body: Record<string, unknown>) {
   const pack = stayPack(track);
+  const lines = stayReviewLines(body);
+  if (lines.length) {
+    const scene = typeof body.scene === "string" ? body.scene.slice(0, 40) : "host";
+    const readingAssist = Boolean(body.readingAssist);
+    const playerTexts = lines.filter((line) => line.role === "you").map((line) => line.text);
+    const baseline = liveRatings(scene, playerTexts, { readingAssist });
+    const exam = pack.id === "espanol" ? "DELE A1" : "Goethe A1";
+    const script = lines
+      .map((line) => `[${line.index}] ${line.role === "you" ? "You" : "Them"}: ${line.text}`)
+      .join("\n");
+    const result = await jsonFromTool(
+      `You are the ${exam} Teacher & Coach reviewing a conversation in ${pack.town} (${pack.language}), scene ${scene}.
+Call debrief with:
+- glosses: English for every Them line (use the index).
+- yours: for every You line: index, said (Understood/Close/English/Unclear/${pack.language}), note, en, and native (shortest A1 ${pack.language} they should have said).
+- analysis: three to five sentences of plain English prose. Never leave this empty.
+- phrases: three to five reusable ${pack.language} phrases with English.
+- tip: one concrete sentence for next time.
+- ratings: integer 0–4 for skills that came up among ${STAY_SKILLS.join(", ")}. 2 = broken ${pack.language} that still works.
+- errors: up to 3 mistakes (topic, said, correct) where correct is the shortest A1 ${pack.language} line.
+Vous/Sie/usted for the host and shop staff. Tú/du only with young friends.
+Never invent English L1 errors. Never treat the learner as studying English.`,
+      script,
+      {
+        name: "debrief",
+        description: "In-flow stay review.",
+        input_schema: {
+          type: "object",
+          properties: {
+            glosses: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { index: { type: "integer" }, en: { type: "string" } },
+                required: ["index", "en"],
+              },
+            },
+            yours: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  index: { type: "integer" },
+                  said: { type: "string" },
+                  note: { type: "string" },
+                  en: { type: "string" },
+                  native: { type: "string" },
+                },
+                required: ["index", "said", "note", "en"],
+              },
+            },
+            analysis: { type: "string" },
+            phrases: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { native: { type: "string" }, en: { type: "string" } },
+                required: ["native", "en"],
+              },
+            },
+            tip: { type: "string" },
+            ratings: {
+              type: "object",
+              properties: Object.fromEntries(STAY_SKILLS.map((skill) => [skill, { type: "integer", minimum: 0, maximum: 4 }])),
+            },
+            errors: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { topic: { type: "string" }, said: { type: "string" }, correct: { type: "string" } },
+                required: ["said", "correct"],
+              },
+            },
+          },
+          required: ["glosses", "yours", "analysis", "phrases", "tip", "ratings"],
+        },
+      },
+      2400,
+    );
+    const fallbackFixes = playerTexts
+      .filter((text) => !looksTargetLanguage(text, pack.stems))
+      .slice(0, 4)
+      .map((en) => ({ native: pack.id === "espanol" ? "No entiendo." : "Ich verstehe nicht.", en: en.slice(0, 160) }));
+    if (isToolError(result)) {
+      return NextResponse.json({
+        glosses: [],
+        yours: [],
+        analysis: fallbackFixes.length
+          ? fallbackFixes.map((fix) => `You said “${fix.en}”. Next time, say “${fix.native}”.`).join(" ")
+          : "The review didn't come back. The scores above are a first pass.",
+        phrases: fallbackFixes,
+        tip: pack.id === "espanol" ? "Keep one short Spanish line ready." : "Keep one short German line ready.",
+        ratings: baseline,
+        practice: [],
+        englishFixes: fallbackFixes,
+        error: result.error,
+      });
+    }
+    const modelRatings: Partial<Record<StaySkill, number>> = {};
+    const rawRatings = result.ratings && typeof result.ratings === "object" ? (result.ratings as Record<string, unknown>) : {};
+    for (const skill of STAY_SKILLS) {
+      const value = Number(rawRatings[skill]);
+      if (Number.isFinite(value)) modelRatings[skill] = Math.max(0, Math.min(4, Math.round(value)));
+    }
+    const ratings = { ...baseline, ...modelRatings };
+    if (readingAssist && ratings.listening && ratings.listening > 1) ratings.listening = 1;
+    const phrases = asObjectArray(result.phrases)
+      .filter((row) => typeof row.native === "string" && typeof row.en === "string")
+      .slice(0, 6)
+      .map((row) => ({ native: String(row.native).slice(0, 160), en: String(row.en).slice(0, 160) }));
+    const yours = asObjectArray(result.yours)
+      .filter((row) => Number.isInteger(row.index) && typeof row.note === "string")
+      .map((row) => ({
+        index: Number(row.index),
+        said: String(row.said ?? "Understood").slice(0, 24),
+        note: String(row.note).slice(0, 400),
+        en: typeof row.en === "string" ? row.en.slice(0, 300) : "",
+        native: typeof row.native === "string" ? row.native.slice(0, 120) : "",
+      }));
+    const englishFixes = [
+      ...yours
+        .filter((row) => row.native && playerTexts[row.index] && !looksTargetLanguage(lines.find((l) => l.index === row.index)?.text ?? "", pack.stems))
+        .map((row) => ({ native: row.native, en: row.en || String(lines.find((l) => l.index === row.index)?.text ?? "") })),
+      ...fallbackFixes,
+    ].slice(0, 6);
+    const practice = asObjectArray(result.errors)
+      .filter((row) => typeof row.said === "string" && typeof row.correct === "string")
+      .slice(0, 3)
+      .map((row) => ({
+        topic: typeof row.topic === "string" ? row.topic.slice(0, 60) : "",
+        said: String(row.said).slice(0, 200),
+        correct: String(row.correct).slice(0, 200),
+      }));
+    return NextResponse.json({
+      glosses: asObjectArray(result.glosses)
+        .filter((row) => Number.isInteger(row.index) && typeof row.en === "string")
+        .map((row) => ({ index: Number(row.index), en: String(row.en).slice(0, 400) })),
+      yours,
+      analysis: String(result.analysis ?? "").slice(0, 1200) || "You kept the conversation going. Try one short line from below next time.",
+      phrases,
+      tip: String(result.tip ?? "").slice(0, 280),
+      ratings,
+      practice,
+      englishFixes,
+    });
+  }
+
   const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 2500) : "";
   const result = await jsonFromTool(
     `A1 ${pack.language} debrief of THIS transcript from ${pack.town}.

@@ -2,14 +2,77 @@ import type { StayPack, StaySave, StaySkill } from "./types";
 
 export const STAY_SKILLS: StaySkill[] = ["intro", "food", "money", "smalltalk", "manners", "health", "listening"];
 
-export const STAY_SKILL_INFO: Record<StaySkill, { label: string }> = {
-  intro: { label: "Introducing yourself" },
-  food: { label: "Food and kitchen" },
-  money: { label: "Numbers and money" },
-  smalltalk: { label: "Talking with people" },
-  manners: { label: "Politeness" },
-  health: { label: "Health and pharmacy" },
-  listening: { label: "Listening" },
+export const STAY_SKILL_INFO: Record<StaySkill, { label: string; levels: [string, string, string, string, string] }> = {
+  intro: {
+    label: "Introducing yourself",
+    levels: [
+      "No words about themselves.",
+      "A word or two: a name, hola / hallo.",
+      "Name plus one fact (age, country), even with mistakes.",
+      "Name, age, nationality, where they live, in short correct sentences.",
+      "Introduces themselves easily and asks the other person back.",
+    ],
+  },
+  food: {
+    label: "Food and kitchen",
+    levels: [
+      "No food words.",
+      "One or two food words.",
+      "Names the main things they eat or buy.",
+      "Names food, utensils and tastes with the right article.",
+      "Talks about food, likes and dislikes easily.",
+    ],
+  },
+  money: {
+    label: "Numbers and money",
+    levels: [
+      "Does not follow numbers or prices.",
+      "Follows a price with help or repetition.",
+      "Understands and says simple prices and quantities.",
+      "Handles prices, change and quantities reliably.",
+      "Numbers are no obstacle at all.",
+    ],
+  },
+  smalltalk: {
+    label: "Talking with people",
+    levels: [
+      "No exchange beyond hello.",
+      "Answers a simple question with one word.",
+      "Answers and asks one simple question, broken but it works.",
+      "Keeps a short exchange going in both directions.",
+      "Chats freely about everyday topics.",
+    ],
+  },
+  manners: {
+    label: "Politeness",
+    levels: [
+      "No greetings or politeness.",
+      "Hola / hallo or gracias / danke now and then.",
+      "Greets, thanks, uses por favor / bitte; usted/Sie sometimes wrong.",
+      "Right register: usted/Sie with adults and staff, tú/du only after a young person used it.",
+      "Natural politeness, including goodbye and excuse me.",
+    ],
+  },
+  health: {
+    label: "Health and pharmacy",
+    levels: [
+      "Cannot talk about symptoms.",
+      "Names a pain or a shop.",
+      "Explains a simple symptom well enough to be helped.",
+      "Describes the problem and asks for a product.",
+      "Handles the pharmacy visit without help.",
+    ],
+  },
+  listening: {
+    label: "Listening",
+    levels: [
+      "Does not react to what was said.",
+      "Reacts to a word they recognised.",
+      "Responds sensibly to most simple lines.",
+      "Follows everyday speech and answers on topic.",
+      "Follows fast natural speech.",
+    ],
+  },
 };
 
 /** Mean per skill over recent assessments; skills never rated are left out. */

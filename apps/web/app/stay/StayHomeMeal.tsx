@@ -29,7 +29,6 @@ export function StayHomeMeal({
   memory,
   teacher,
   hideText,
-  practiceWords,
   history,
   onHistory,
   onShop,
@@ -43,7 +42,6 @@ export function StayHomeMeal({
   memory: string;
   teacher?: string;
   hideText?: boolean;
-  practiceWords?: { native: string; en: string }[];
   history: StayTurn[];
   onHistory: (next: StayTurn[]) => void;
   onShop?: (event: StayTalkShopEvent) => void;
@@ -57,7 +55,10 @@ export function StayHomeMeal({
   const es = pack.id === "espanol";
   const host = people[0];
   const icon = recipeDishIcon(dish);
-  const words = (practiceWords?.length ? practiceWords : dish.mealWords?.length ? dish.mealWords : es ? ES_MEAL_WORDS : DE_MEAL_WORDS).slice(0, 4);
+  const dinnerWords = [...(es ? ES_MEAL_WORDS : DE_MEAL_WORDS), ...(dish.mealWords ?? [])];
+  const words = dinnerWords
+    .filter((word, index, list) => list.findIndex((row) => row.native === word.native) === index)
+    .slice(0, 4);
   const playerTurns = history.filter((turn) => turn.who === "you").length;
   const finishedPlate = bitesLeft === 0;
   const canLeaveTable = exitUnlocked || (finishedPlate && playerTurns >= minTurnsRequired);

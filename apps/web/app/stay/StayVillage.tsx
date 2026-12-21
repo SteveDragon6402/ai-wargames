@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { hideStayNpcText } from "@/lib/stay/answers";
 import { examKindForDay, unlockPlaces, vocabForDay } from "@/lib/stay/engine";
 import type { StayHelpOverrides } from "@/lib/stay/help";
@@ -19,6 +20,7 @@ import { StayArt } from "./StayArt";
 import { StayConversation, type StayTalkShopEvent } from "./StayConversation";
 import { StayDayPractice } from "./StayDayPractice";
 import { StayHomeMeal } from "./StayHomeMeal";
+import { StaySceneReview } from "./StaySceneReview";
 import { StayLessons } from "./StayLessons";
 import { StayOuting } from "./StayOuting";
 import { StayStreakClose } from "./StayStreakClose";
@@ -70,8 +72,18 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const [friendsFormDone, setFriendsFormDone] = useState(false);
   const [friendIndex, setFriendIndex] = useState(0);
   const [sawFamily, setSawFamily] = useState(false);
-  const [mealSleep, setMealSleep] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewLines, setReviewLines] = useState<StayTurn[]>([]);
+  const [reviewScene, setReviewScene] = useState("host");
+  const [reviewContinue, setReviewContinue] = useState("Continue");
+  const [reviewUnlocks, setReviewUnlocks] = useState<string[]>([]);
+  const afterReview = useRef<() => void>(() => {});
+  const unlockedAtScene = useRef<string[]>([]);
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
 
   const persist = useCallback(
     async (next: StaySave, event: string) => {
@@ -217,6 +229,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     setPlaceId(id);
     setPhase(kind);
     setExitUnlocked(false);
+    unlockedAtScene.current = save?.unlocked ?? [];
     if (kind === "friends") {
       setFriendsFormDone(false);
       setFriendIndex(0);
@@ -234,6 +247,26 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   function topUpFromHelp(cents: number) {
     if (!save) return;
     void persist({ ...save, wallet: save.wallet + cents }, `${track}_help_topup`);
+  }
+
+  function showReview(scene: string, then: () => void, continueLabel = "Continue") {
+    const snapshot = history;
+    if (!snapshot.some((turn) => turn.who === "you")) {
+      then();
+      return;
+    }
+    const before = new Set(unlockedAtScene.current);
+    setReviewUnlocks(
+      (save?.unlocked ?? [])
+        .filter((id) => !before.has(id) && !id.startsWith("invite") && !id.startsWith("event"))
+        .map((id) => placeById(pack, id)?.label)
+        .filter((label): label is string => Boolean(label)),
+    );
+    setReviewLines(snapshot);
+    setReviewScene(scene);
+    setReviewContinue(continueLabel);
+    afterReview.current = then;
+    setReviewOpen(true);
   }
 
   async function closeVillage(fromPractice = false) {
@@ -322,40 +355,43 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           label: phase === "morning" ? "Head out →" : "Finish the outing →",
           primary: true,
           onClick: () => {
-            if (phase === "morning") {
-              const event = pendingEvent(save, pack);
-              if (event === "family") {
+            const proceed = () => {
+              if (phase === "morning") {
+                const event = pendingEvent(save, pack);
+                if (event === "family") {
+                  setHistory([]);
+                  setSawFamily(true);
+                  setPhase("family");
+                  return;
+                }
+                if (event === "sick") {
+                  const topped = topUpWallet(save.wallet, neededForPlace("pharmacy"));
+                  void persist({ ...save, wallet: topped.wallet }, `${track}_cash`);
+                  setHistory([]);
+                  setPhase("sick");
+                  return;
+                }
+                if (tpl.cook) {
+                  const dish = suggestRecipe(pack, save.cooked);
+                  setRecipe(dish);
+                  goPlace(day >= 5 ? pack.marketPlaceId : pack.grocerPlaceId);
+                  return;
+                }
+                goPlace(tpl.errandPlaceId);
+                return;
+              }
+              if (phase === "sick") {
+                goPlace(pack.pharmacyPlaceId, "pharmacy");
+                return;
+              }
+              if ((phase === "grocer" || phase === "market") && recipe) {
+                setPhase("kitchen");
                 setHistory([]);
-                setSawFamily(true);
-                setPhase("family");
                 return;
               }
-              if (event === "sick") {
-                const topped = topUpWallet(save.wallet, neededForPlace("pharmacy"));
-                void persist({ ...save, wallet: topped.wallet }, `${track}_cash`);
-                setHistory([]);
-                setPhase("sick");
-                return;
-              }
-              if (tpl.cook) {
-                const dish = suggestRecipe(pack, save.cooked);
-                setRecipe(dish);
-                goPlace(day >= 5 ? pack.marketPlaceId : pack.grocerPlaceId);
-                return;
-              }
-              goPlace(tpl.errandPlaceId);
-              return;
-            }
-            if (phase === "sick") {
-              goPlace(pack.pharmacyPlaceId, "pharmacy");
-              return;
-            }
-            if ((phase === "grocer" || phase === "market") && recipe) {
-              setPhase("kitchen");
-              setHistory([]);
-              return;
-            }
-            void closeVillage();
+              void closeVillage();
+            };
+            showReview(phase === "morning" ? "host" : phase, proceed);
           },
         },
       ]
@@ -545,7 +581,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           onHistory={onHistory}
           onShop={absorbShop}
           hideText={hideText}
-          onDone={() => void closeVillage()}
+          onDone={() => showReview("outing", () => void closeVillage())}
           formProfile={save.formProfile}
           onFormProfile={(values) => void persist({ ...save, formProfile: values }, `${track}_form`)}
           onHelpOverrides={applyVillageOverrides}
@@ -654,7 +690,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                       id: p.id,
                       label: `Go to ${p.label} →`,
                       primary: p.id === tpl.errandPlaceId,
-                      onClick: () => goPlace(p.id),
+                      onClick: () => showReview("host", () => goPlace(p.id)),
                     }))
                 : phase === "friends"
                   ? friendsCanMove
@@ -680,7 +716,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                                       ? `${p.label} con ${friendName} →`
                                       : `${p.label} mit ${friendName} →`,
                                   primary: false,
-                                  onClick: () => goPlace(p.id, "outing"),
+                                  onClick: () => showReview("friends", () => goPlace(p.id, "outing")),
                                 }));
                             })()
                           : []),
@@ -692,13 +728,15 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                               : "Finish speed friending →",
                           primary: true,
                           onClick: () => {
-                            if (friendIndex + 1 < pack.friendIds.length) {
-                              setFriendIndex((i) => i + 1);
-                              setHistory([]);
-                              setExitUnlocked(false);
-                              return;
-                            }
-                            void closeVillage();
+                            showReview("friends", () => {
+                              if (friendIndex + 1 < pack.friendIds.length) {
+                                setFriendIndex((i) => i + 1);
+                                setHistory([]);
+                                setExitUnlocked(false);
+                                return;
+                              }
+                              void closeVillage();
+                            });
                           },
                         },
                       ]
@@ -833,12 +871,11 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           memory={(save.memories[host.id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
           teacher={teacher}
           hideText={hideStayNpcText(day, "homemeal", save.listeningMode ?? "auto", save.visits.host ?? 0)}
-          practiceWords={vocabForDay(pack, day, save).slice(0, 4).map((item) => ({ native: item.native, en: item.en }))}
           history={history}
           onHistory={onHistory}
           onShop={absorbShop}
           onHelpOverrides={applyVillageOverrides}
-          onDone={() => setMealSleep(true)}
+          onDone={() => showReview("homemeal", () => void finishVillage(), "Sleep")}
         />
       ) : null}
 
@@ -872,6 +909,56 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           }}
         />
       ) : null}
+      {portalReady && reviewOpen
+        ? createPortal(
+            <div className="fixed inset-0 z-[80] overflow-y-auto bg-[#1c140f] p-4" data-stay-review-scroll>
+              <div className="mx-auto max-w-2xl pb-16">
+                <StaySceneReview
+                  key={`${reviewScene}-${reviewLines.length}-${reviewContinue}`}
+                  pack={pack}
+                  lines={reviewLines}
+                  scene={reviewScene}
+                  newUnlocks={reviewUnlocks}
+                  readingAssist={save.listeningMode === "off" || save.readText}
+                  continueLabel={reviewContinue}
+                  onContinue={() => {
+                    setReviewOpen(false);
+                    afterReview.current();
+                  }}
+                  onStudy={({ ratings, practice, phrases }) => {
+                    let next = save;
+                    if (Object.keys(ratings).length) {
+                      next = {
+                        ...next,
+                        assessments: [...next.assessments, { scene: reviewScene, day, ratings }].slice(-80),
+                      };
+                    }
+                    if (practice.length) {
+                      next = {
+                        ...next,
+                        errors: [
+                          ...next.errors,
+                          ...practice.map((row, i) => ({
+                            id: `rev_${Date.now()}_${i}`,
+                            topic: row.topic || "grammar",
+                            said: row.said,
+                            correct: row.correct,
+                            day,
+                          })),
+                        ].slice(-80),
+                      };
+                    }
+                    for (const phrase of phrases) {
+                      if (phrase.native) next = addStayPhrase(next, phrase.native, phrase.en, reviewScene, day);
+                    }
+                    void persist(next, `${track}_review`);
+                  }}
+                />
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
       {practiceOpen ? (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-[#231b12]/70 p-4">
           <div className="mx-auto max-w-xl">
@@ -884,35 +971,6 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                 void closeVillage(true);
               }}
             />
-          </div>
-        </div>
-      ) : null}
-      {mealSleep ? (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#231b12]/85 px-4 text-[#fbf7ee]"
-          role="dialog"
-          aria-label="Sleep"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-[#f5efe2] p-6 text-[#231b12]">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#8b5e34]">{pack.chrome.review}</p>
-            <h2 className="mt-2 font-serif text-3xl">
-              {pack.id === "espanol" ? "Buenas noches en Carmona" : "Gute Nacht in Bacharach"}
-            </h2>
-            <p className="mt-3 text-[15px] text-[#5c4633]">
-              {pack.id === "espanol"
-                ? "La cena se acaba. Duerme; Doña Carmen pondrá el desayuno mañana."
-                : "Das Abendessen ist vorbei. Schlafen Sie; Frau Keller stellt das Frühstück morgen."}
-            </p>
-            <button
-              type="button"
-              className="mt-6 w-full rounded-xl bg-[#231b12] px-6 py-4 text-lg font-bold text-[#fbf7ee]"
-              onClick={() => {
-                setMealSleep(false);
-                void finishVillage();
-              }}
-            >
-              Sleep
-            </button>
           </div>
         </div>
       ) : null}

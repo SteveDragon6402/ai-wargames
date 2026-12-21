@@ -8,6 +8,8 @@ import {
   looksLikeGuestSickLine,
   recipeDishIcon,
   sanitizeStaySickLine,
+  STAY_SKILL_INFO,
+  STAY_SKILLS,
   stayHostSickLine,
   staySkillProfile,
 } from "./world";
@@ -57,6 +59,13 @@ test("evening dish uses the cooked recipe or a local staple", () => {
   assert.equal(de.friendIds.length, 3);
   assert.ok(es.people.find((p) => p.id === "lucia")?.from);
   assert.ok(de.people.find((p) => p.id === "lena")?.from);
+});
+
+test("skill info carries French-style 0–4 level copy", () => {
+  for (const skill of STAY_SKILLS) {
+    assert.equal(STAY_SKILL_INFO[skill].levels.length, 5);
+  }
+  assert.match(STAY_SKILL_INFO.manners.levels[3], /usted\/Sie/);
 });
 
 test("skill profile averages 0–4 ratings", () => {
