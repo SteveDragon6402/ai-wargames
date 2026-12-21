@@ -11,15 +11,23 @@ import {
 import { stayPack } from "./packs";
 import { emptyStaySave, entryFor } from "./save";
 
-test("both stays are 7-day loops with checkpoint day 4 and final day 7", () => {
+test("both stays are 28-day loops with weekly exams on days 7, 14, 21, 28", () => {
   for (const track of ["espanol", "aufenthalt"] as const) {
     const pack = stayPack(track);
-    assert.equal(pack.plan.length, 7);
-    assert.equal(pack.grammar.length, 7);
-    assert.equal(examKindForDay(pack, 4), "checkpoint");
-    assert.equal(examKindForDay(pack, 7), "final");
+    assert.equal(pack.plan.length, 28);
+    assert.equal(pack.grammar.length, 28);
+    assert.ok(pack.vocab.length >= 280);
+    assert.equal(pack.exam.filter((item) => item.kind === "w1").length, 24);
+    assert.equal(pack.exam.filter((item) => item.kind === "w2").length, 24);
+    assert.equal(pack.exam.filter((item) => item.kind === "w3").length, 24);
+    assert.equal(pack.exam.filter((item) => item.kind === "w4").length, 24);
+    assert.equal(pack.placement.length, 12);
+    assert.equal(examKindForDay(pack, 7), "w1");
+    assert.equal(examKindForDay(pack, 14), "w2");
+    assert.equal(examKindForDay(pack, 21), "w3");
+    assert.equal(examKindForDay(pack, 28), "w4");
     assert.equal(examKindForDay(pack, 1), null);
-    assert.equal(templateFor(pack, 1).errandPlaceId, pack.places[0].id);
+    assert.equal(templateFor(pack, 1).errandPlaceId, pack.morningPlaceId);
   }
 });
 

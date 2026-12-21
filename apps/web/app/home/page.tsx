@@ -343,7 +343,7 @@ export default function GameSelectPage() {
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#7a5a3a]">Language games</p>
           <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-5xl">Pick a course</h1>
           <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#5c4934]">
-            Same account — French immersion, beginner Georgian, Leipzig mystery German, or a 7-day Spanish or Rhine German stay.
+            Same account — French immersion, beginner Georgian, Leipzig mystery German, or a 28-day Spanish or Rhine German stay.
           </p>
           {user ? (
             <p className="mt-3 text-[13px] text-[#6e563a]">

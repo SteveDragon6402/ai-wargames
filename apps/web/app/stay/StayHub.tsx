@@ -6,10 +6,12 @@ import type { StayChrome, StayDayEntry, StayTrackId } from "@/lib/stay/types";
 interface TodayPayload {
   pack: { id: StayTrackId; label: string; town: string; language: string };
   day: number;
+  maxDay?: number;
   entry: StayDayEntry;
   next: { href: string; cta: string; detail: string };
   chrome: StayChrome;
   save: { streak?: number };
+  placed?: boolean;
 }
 
 export function StayHub({ track }: { track: StayTrackId }) {
@@ -69,7 +71,7 @@ export function StayHub({ track }: { track: StayTrackId }) {
     <main className="flex min-h-dvh items-center justify-center bg-[#f5efe2] px-4 text-[#231b12] sm:px-6">
       <div className="w-full max-w-md text-center">
         <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#8b5e34]">
-          {data.pack.language} · Day {data.day} of 7
+          {data.pack.language} · Day {data.day} of {data.maxDay ?? 28}
         </p>
         <h1 className="mt-4 text-balance font-serif text-3xl font-bold leading-tight sm:text-5xl">{data.next.detail}</h1>
         {streak > 0 ? (
@@ -77,7 +79,7 @@ export function StayHub({ track }: { track: StayTrackId }) {
             {streak} {streak === 1 ? "day" : "days"} in a row
           </p>
         ) : (
-          <p className="mt-4 text-[15px] text-[#6e563a]">Morning, one lesson, then the town. About half an hour.</p>
+          <p className="mt-4 text-[15px] text-[#6e563a]">Morning lesson, then the town — café or bakery, shop, meals, friends. About half an hour.</p>
         )}
         <button
           type="button"
@@ -88,9 +90,23 @@ export function StayHub({ track }: { track: StayTrackId }) {
         >
           {data.next.cta}
         </button>
-        <a href="/home" className="mt-5 inline-flex min-h-11 items-center text-[14px] font-semibold text-[#6e563a] underline">
-          All games
-        </a>
+        <div className="mt-5 flex flex-wrap justify-center gap-4 text-[14px] font-semibold text-[#6e563a]">
+          <a href={`/${data.pack.id}/village`} className="underline">
+            Town
+          </a>
+          <a href={`/${data.pack.id}/coach`} className="underline">
+            {data.chrome.coach}
+          </a>
+          <a href={`/${data.pack.id}/review`} className="underline">
+            {data.chrome.review}
+          </a>
+          <a href={`/${data.pack.id}/translate`} className="underline">
+            {data.chrome.translate}
+          </a>
+          <a href="/home" className="underline">
+            All games
+          </a>
+        </div>
       </div>
     </main>
   );

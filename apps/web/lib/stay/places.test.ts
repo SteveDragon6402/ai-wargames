@@ -32,6 +32,13 @@ test("each stay maps French village places onto local counterparts", () => {
   }
 });
 
+test("stay places do not reuse French scene photos", () => {
+  const blob = JSON.stringify([stayPack("espanol").places, stayPack("aufenthalt").places, stayPack("espanol").people, stayPack("aufenthalt").people]);
+  assert.equal(blob.includes("/sejour/"), false);
+  assert.equal(blob.includes(".jpg"), false);
+  assert.equal(blob.includes(".png"), false);
+});
+
 test("hosts and towns are distinct from Le Séjour and Die Querschrift", () => {
   const es = stayPack("espanol");
   const de = stayPack("aufenthalt");

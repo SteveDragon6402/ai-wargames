@@ -1,19 +1,81 @@
-/** Shared 7-day Latin-script stay (Le Séjour loop, compressed). */
+/** Shared 28-day Latin-script stay, French-scale, culturally local scenes. */
 
 export const STAY_TRACKS = ["espanol", "aufenthalt"] as const;
 export type StayTrackId = (typeof STAY_TRACKS)[number];
 
-export const STAY_MAX_DAY = 7;
+export const STAY_MAX_DAY = 28;
 
-export type StayExamKind = "checkpoint" | "final";
-export type StayPhase = "hub" | "grammar" | "village_host" | "village_place" | "vocab" | "exam" | "close";
+export type StayExamKind = "w1" | "w2" | "w3" | "w4";
+export type StayPhase =
+  | "hub"
+  | "placement"
+  | "grammar"
+  | "village_host"
+  | "village_place"
+  | "vocab"
+  | "exam"
+  | "close";
+export type StayVillagePhase =
+  | "arrival"
+  | "morning"
+  | "cafe"
+  | "bakery"
+  | "grocer"
+  | "market"
+  | "pharmacy"
+  | "friends"
+  | "restaurant"
+  | "kitchen"
+  | "homemeal"
+  | "meal"
+  | "outing"
+  | "family"
+  | "sick"
+  | "walk";
 export type StayExerciseKind = "mcq" | "gap" | "tiles" | "listen" | "translate";
 export type StayExamSection = "listening" | "reading" | "language" | "writing";
 export type StayListeningMode = "auto" | "on" | "off";
-export type StayNpcRole = "host" | "shop" | "friend";
+export type StayNpcRole = "host" | "shop" | "friend" | "family";
+export type StayAddress = "formal" | "familiar";
+export type StayShopKind = "morning" | "grocer" | "market" | "pharmacy" | "restaurant";
+export type StaySceneKind =
+  | "host"
+  | "kitchen"
+  | "homemeal"
+  | "cafe"
+  | "bakery"
+  | "grocer"
+  | "market"
+  | "pharmacy"
+  | "friends"
+  | "tapas"
+  | "gasthaus"
+  | "formal"
+  | "park"
+  | "cinema"
+  | "sport"
+  | "family"
+  | "sick";
+export type StayPlaceKind =
+  | "cafe"
+  | "bakery"
+  | "grocer"
+  | "friends"
+  | "restaurant"
+  | "market"
+  | "formal"
+  | "park"
+  | "cinema"
+  | "sport"
+  | "pharmacy";
+export type StaySkill = "intro" | "food" | "money" | "smalltalk" | "manners" | "health";
 
 export function isStayTrackId(value: unknown): value is StayTrackId {
   return typeof value === "string" && (STAY_TRACKS as readonly string[]).includes(value);
+}
+
+export function isStayExamKind(value: unknown): value is StayExamKind {
+  return value === "w1" || value === "w2" || value === "w3" || value === "w4";
 }
 
 export interface StayPerson {
@@ -22,9 +84,10 @@ export interface StayPerson {
   role: StayNpcRole;
   placeId: string;
   blurb: string;
-  portrait: string;
   character: string;
   formal: boolean;
+  initials: string;
+  hue: string;
 }
 
 export interface StayPlace {
@@ -32,7 +95,8 @@ export interface StayPlace {
   label: string;
   native: string;
   icon: string;
-  scene: string;
+  kind: StayPlaceKind;
+  sceneKind: StaySceneKind;
   hint: string;
   npcId: string;
   /** French Le Séjour place this stands in for (documentation + tests). */
@@ -65,6 +129,7 @@ export interface StayGrammarExercise {
 export interface StayGrammarLesson {
   id: string;
   day: number;
+  week: number;
   title: string;
   subtitle: string;
   explanation: string[];
@@ -73,6 +138,7 @@ export interface StayGrammarLesson {
   exercises: StayGrammarExercise[];
   useItPrompt: string;
   domains: string[];
+  skills: StaySkill[];
 }
 
 export interface StayExamItem {
@@ -86,6 +152,14 @@ export interface StayExamItem {
   rubric?: string[];
 }
 
+export interface StayPlacementQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  answer: string;
+  startDay: number;
+}
+
 export interface StayDayTemplate {
   day: number;
   grammarLessonId: string;
@@ -94,6 +168,8 @@ export interface StayDayTemplate {
   examKind: StayExamKind | null;
   errandPlaceId: string;
   hostNote: string;
+  cook: boolean;
+  outing?: string;
 }
 
 export interface StayChrome {
@@ -108,9 +184,70 @@ export interface StayChrome {
   checkpointCta: string;
   composer: string;
   hear: string;
+  keep: string;
   notLanguage: string;
   villageNeedSpeech: string;
   allGames: string;
+  phrasebook: string;
+  coach: string;
+  review: string;
+  translate: string;
+  listening: string;
+  placement: string;
+  wallet: string;
+  pay: string;
+}
+
+export interface StayCatalogItem {
+  id: string;
+  native: string;
+  nativePlural: string;
+  en: string;
+  price: number;
+  icon: string;
+  shop: StayShopKind;
+  aisle?: string;
+  symptom?: string;
+  sick?: boolean;
+}
+
+export interface StayCookingStep {
+  say: string;
+  en: string;
+  item: string;
+  itemNative: string;
+  into: string;
+  result: string;
+  resultNative: string;
+  resultIcon: string;
+}
+
+export interface StayRecipe {
+  id: string;
+  name: string;
+  native: string;
+  lines: { itemId: string; qty: number }[];
+  note: string[];
+  utensils: string[];
+  steps: StayCookingStep[];
+  mealWords: { native: string; en: string }[];
+}
+
+export interface StayUtensil {
+  id: string;
+  native: string;
+  en: string;
+  icon: string;
+}
+
+export interface StayEventSpec {
+  id: "family" | "sick";
+  title: string;
+  subtitle: string;
+  characterId: string;
+  sceneKind: StaySceneKind;
+  minDay: number;
+  intro: string;
 }
 
 export interface StayPack {
@@ -126,6 +263,7 @@ export interface StayPack {
   grammarHref: string;
   vocabHref: string;
   examHref: string;
+  placementHref: string;
   muteEnv: string;
   ttsModel: "eleven_v3";
   people: StayPerson[];
@@ -133,11 +271,25 @@ export interface StayPack {
   grammar: StayGrammarLesson[];
   vocab: StayVocabItem[];
   exam: StayExamItem[];
+  placement: StayPlacementQuestion[];
   plan: StayDayTemplate[];
   stems: string[];
   voices: Record<string, string>;
   chrome: StayChrome;
   npcLanguageRule: string;
+  catalog: StayCatalogItem[];
+  recipes: StayRecipe[];
+  utensils: StayUtensil[];
+  events: StayEventSpec[];
+  friendIds: string[];
+  familyId: string;
+  pharmacistId: string;
+  morningPlaceId: string;
+  grocerPlaceId: string;
+  marketPlaceId: string;
+  pharmacyPlaceId: string;
+  friendsPlaceId: string;
+  cashLabel: string;
 }
 
 export interface StayPhrase {
@@ -152,6 +304,7 @@ export interface StayTurn {
   who: "you" | "them";
   text: string;
   speakerId?: string;
+  audio?: string;
 }
 
 export interface StayDayEntry {
@@ -173,23 +326,37 @@ export interface StayVocabProgress {
 export interface StayInProgress {
   day: number;
   phase: StayPhase;
+  villagePhase?: StayVillagePhase;
   placeId: string | null;
   history: StayTurn[];
   updatedAt: string;
 }
 
+export interface StayAssessment {
+  scene: string;
+  day: number;
+  ratings: Partial<Record<StaySkill, number>>;
+}
+
+export interface StayInvite {
+  friendId: string;
+  outing: string;
+}
+
 export interface StaySave {
-  version: 1;
+  version: 2;
   track: StayTrackId;
-  /** Days already finished. On-screen day is usually day + 1, capped at 7. */
+  /** Days already finished. On-screen day is usually day + 1, capped at 28. */
   day: number;
   phrases: StayPhrase[];
   memories: Record<string, StayTurn[]>;
   notebooks: Record<string, string[]>;
   met: string[];
   unlocked: string[];
+  offered: string[];
   visits: Record<string, number>;
   listeningMode: StayListeningMode;
+  listening: boolean;
   days: Record<string, StayDayEntry>;
   vocab: Record<string, StayVocabProgress>;
   streak: number;
@@ -197,6 +364,19 @@ export interface StaySave {
   lastCompletedDate: string | null;
   inProgress: StayInProgress | null;
   playerLines: string[];
+  wallet: number;
+  cooked: string[];
+  assessments: StayAssessment[];
+  gatesPassed: string[];
+  pendingInvite: StayInvite | null;
+  eventsDone: string[];
+  teacherNotes: string[];
+  teacherUnlocked: string[];
+  readText: boolean;
+  address: StayAddress | null;
+  placed: boolean;
+  placementDay: number;
+  basket: { id: string; qty: number }[];
 }
 
 export interface StayExamAttempt {

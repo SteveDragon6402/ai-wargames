@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { hearStay, stopStayHearing } from "@/lib/stay/hear";
 import { looksTargetLanguage } from "@/lib/stay/looks";
-import type { StayPack, StayTurn } from "@/lib/stay/types";
+import type { StayPack, StayPerson, StayTurn } from "@/lib/stay/types";
+import { StayAvatar } from "./StayArt";
+import { StayGesturePad, type StayGestureId } from "./StayGesturePad";
 
 export interface StayTalkAction {
   id: string;
@@ -12,95 +14,154 @@ export interface StayTalkAction {
   onClick: () => void;
 }
 
-interface StayTalkProps {
+export interface StayTalkShopEvent {
+  served?: string[];
+  putBack?: string[];
+  counterSet?: { id: string; qty: number }[] | null;
+  billed?: boolean;
+  invited?: string | null;
+  phrases?: { native: string; en: string }[];
+  notes?: string[];
+  settled?: string[];
+}
+
+interface StayConversationProps {
   pack: StayPack;
-  title: string;
-  portrait: string;
-  character: string;
-  who: string;
+  people: StayPerson[];
   placeId: string;
   day: number;
   hostNote: string;
   memory: string;
+  teacher?: string;
+  role?: string;
+  context?: string;
   history: StayTurn[];
   onHistory: (next: StayTurn[]) => void;
+  onShop?: (event: StayTalkShopEvent) => void;
   speakFirst?: boolean;
   actions?: StayTalkAction[];
   hideText?: boolean;
 }
 
-export function StayTalk({
+export function StayConversation({
   pack,
-  title,
-  portrait,
-  character,
-  who,
+  people,
   placeId,
   day,
   hostNote,
   memory,
+  teacher,
+  role,
+  context,
   history,
   onHistory,
+  onShop,
   speakFirst,
   actions,
   hideText,
-}: StayTalkProps) {
+}: StayConversationProps) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [help, setHelp] = useState<{ hintEn: string; tryNative: string } | null>(null);
-  const opened = useRef(false);
+  const openedFor = useRef("");
+  const lead = people[0];
 
   useEffect(() => {
-    if (!speakFirst || opened.current || history.some((t) => t.who === "them")) return;
-    opened.current = true;
-    void send("", true);
+    const key = `${placeId}:${lead?.id ?? ""}`;
+    if (!speakFirst || history.some((t) => t.who === "them")) return;
+    if (openedFor.current === key) return;
+    const timer = window.setTimeout(() => {
+      if (openedFor.current === key) return;
+      openedFor.current = key;
+      void send("", true);
+    }, 50);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [speakFirst]);
+  }, [speakFirst, placeId, lead?.id]);
 
-  async function send(said: string, opening = false) {
+  async function send(said: string, opening = false, gesture?: StayGestureId) {
     if (busy) return;
-    if (!opening && said && !looksTargetLanguage(said, pack.stems)) {
+    if (!opening && !gesture && !said.trim()) return;
+    if (!opening && said && !looksTargetLanguage(said, pack.stems) && !gesture) {
       setError(pack.chrome.notLanguage);
       return;
     }
     setBusy(true);
     setError("");
-    const nextHistory = opening ? history : [...history, { who: "you" as const, text: said }];
+    const nextHistory = opening || gesture ? history : [...history, { who: "you" as const, text: said }];
     if (!opening) onHistory(nextHistory);
     try {
       const res = await fetch(`/api/stay/${pack.id}/talk`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          who,
+          who: lead.id,
+          speakers: people.map((p) => p.id),
           placeId,
           day,
           hostNote,
           memory,
+          teacher,
+          role,
+          context,
           history: nextHistory,
-          said,
+          said: gesture ? said : said,
           opening,
+          gesture,
         }),
       });
       const data = (await res.json().catch(() => null)) as {
         line?: string;
         audio?: string;
         speakerId?: string;
+        character?: string;
+        turns?: { speakerId: string; line: string; audio: string; character?: string }[];
+        phrases?: { native: string; en: string }[];
+        notes?: string[];
+        served?: string[];
+        putBack?: string[];
+        counterSet?: { id: string; qty: number }[] | null;
+        billed?: boolean;
+        invited?: string | null;
+        settled?: string[];
         error?: string;
       } | null;
       if (!res.ok) {
         setError(data?.error || "No reply.");
         return;
       }
-      const line = data?.line?.trim() || "";
-      if (!line) {
+      const turns = data?.turns?.length
+        ? data.turns
+        : data?.line
+          ? [{ speakerId: data.speakerId ?? lead.id, line: data.line, audio: data.audio || data.line, character: data.character }]
+          : [];
+      if (!turns.length) {
         setError("No reply.");
         return;
       }
-      const them: StayTurn = { who: "them", text: line, speakerId: data?.speakerId };
-      onHistory([...nextHistory, them]);
-      void hearStay(pack.id, character, data?.audio || line, pack.stems, pack.chrome.notLanguage);
+      const them: StayTurn[] = turns.map((turn) => ({
+        who: "them",
+        text: turn.line,
+        speakerId: turn.speakerId,
+        audio: turn.audio,
+      }));
+      onHistory([...nextHistory, ...them]);
+      onShop?.({
+        served: data?.served,
+        putBack: data?.putBack,
+        counterSet: data?.counterSet,
+        billed: data?.billed,
+        invited: data?.invited,
+        phrases: data?.phrases,
+        notes: data?.notes,
+        settled: data?.settled,
+      });
+      for (const turn of turns) {
+        const spoken = looksTargetLanguage(turn.audio || "", pack.stems) ? turn.audio || turn.line : turn.line;
+        const hearError = await hearStay(pack.id, turn.character || lead.character, spoken, pack.stems, pack.chrome.notLanguage);
+        if (hearError) setError(hearError);
+      }
     } catch {
       setError("No connection.");
     } finally {
@@ -119,25 +180,38 @@ export function StayTalk({
     if (data?.hintEn) setHelp({ hintEn: data.hintEn, tryNative: data.tryNative ?? "" });
   }
 
+  function speakerOf(turn: StayTurn) {
+    return people.find((p) => p.id === turn.speakerId) ?? lead;
+  }
+
   return (
     <section className="sj-sheet">
       <div className="flex items-start gap-3">
-        <img src={portrait} alt="" className="h-16 w-16 rounded-full object-cover" />
+        {people.map((person) => (
+          <StayAvatar key={person.id} initials={person.initials} hue={person.hue} name={person.name} />
+        ))}
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8b5e34]">{pack.language}</p>
-          <h2 className="font-serif text-2xl font-bold">{title}</h2>
+          <h2 className="font-serif text-2xl font-bold">{people.map((p) => p.name).join(" · ")}</h2>
         </div>
       </div>
-      <div className="mt-4 space-y-3">
-        {history.map((turn, i) => (
-          <p key={`${turn.who}-${i}`} className={turn.who === "you" ? "sj-you" : "sj-line"}>
-            <span className="text-[11px] font-bold uppercase tracking-wide text-[#8b5e34]">
-              {turn.who === "you" ? "You" : title}
-            </span>
-            <br />
-            {turn.who === "them" && hideText ? "…" : turn.text}
-          </p>
-        ))}
+      <div className="mt-4 max-h-[42vh] space-y-3 overflow-y-auto pb-4">
+        {history.map((turn, i) => {
+          const speaker = speakerOf(turn);
+          return (
+            <p
+              key={`${turn.who}-${i}`}
+              className={turn.who === "you" ? "sj-you" : "sj-line"}
+              data-voice={turn.who === "them" ? speaker.character : undefined}
+            >
+              <span className="text-[11px] font-bold uppercase tracking-wide text-[#8b5e34]">
+                {turn.who === "you" ? "You" : speaker.name}
+              </span>
+              <br />
+              {turn.who === "them" && hideText ? "…" : turn.text}
+            </p>
+          );
+        })}
         {busy ? (
           <p className="sj-wait">
             <span className="sj-dots" aria-hidden>
@@ -170,6 +244,7 @@ export function StayTalk({
           rows={2}
           className="min-h-16 w-full rounded-xl border border-[#3c2d1e]/20 bg-white/70 p-3 text-base"
         />
+        <StayGesturePad disabled={busy} onPick={(id) => void send(draft.trim(), false, id)} />
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={busy} className="min-h-11 rounded-xl bg-[#231b12] px-4 font-bold text-[#fbf7ee]">
             Say
@@ -179,7 +254,13 @@ export function StayTalk({
             className="min-h-11 rounded-xl border border-[#3c2d1e]/25 px-4 font-semibold"
             onClick={() => {
               const last = [...history].reverse().find((t) => t.who === "them");
-              if (last) void hearStay(pack.id, character, last.text, pack.stems, pack.chrome.notLanguage);
+              if (last) {
+                const speaker = speakerOf(last);
+                const spoken = looksTargetLanguage(last.audio || "", pack.stems) ? last.audio || last.text : last.text;
+                void hearStay(pack.id, speaker.character, spoken, pack.stems, pack.chrome.notLanguage).then((hearError) => {
+                  if (hearError) setError(hearError);
+                });
+              }
             }}
           >
             {pack.chrome.hear}

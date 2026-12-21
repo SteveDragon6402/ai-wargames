@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
 import { latinAnswerIsAlmost, latinAnswersMatch, promptWithoutGiveaway, shuffleTiles } from "@/lib/stay/answers";
 import { stayPack } from "@/lib/stay/packs";
+import { persistStayLocal } from "@/lib/stay/save";
 import type { StayGrammarExercise, StayGrammarLesson, StayTrackId } from "@/lib/stay/types";
 
 type Verdict = { correct: boolean; almost: boolean; explanation: string };
@@ -74,6 +75,7 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
       body: JSON.stringify({ day, lessonId: lesson.id, answers: answersRef.current }),
     });
     const data = await res.json().catch(() => null);
+    if (data?.save) persistStayLocal(track, data.save);
     setResult({ passed: Boolean(data?.passed), scorePercent: data?.scorePercent ?? 0 });
     setStep(data?.passed ? "done" : "retry");
   }

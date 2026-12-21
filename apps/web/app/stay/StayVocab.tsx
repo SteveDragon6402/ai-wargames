@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
 import { scoreStayVocabRecall } from "@/lib/stay/answers";
 import { stayPack } from "@/lib/stay/packs";
+import { persistStayLocal } from "@/lib/stay/save";
+import { examKindForDay } from "@/lib/stay/engine";
 import type { StayTrackId, StayVocabItem } from "@/lib/stay/types";
 
 export function StayVocab({ track }: { track: StayTrackId }) {
@@ -69,6 +71,7 @@ export function StayVocab({ track }: { track: StayTrackId }) {
       body: JSON.stringify({ answers: answersRef.current, completeSession: true, day }),
     });
     const data = await res.json().catch(() => null);
+    if (data?.save) persistStayLocal(track, data.save);
     setDone({ streak: data?.streak ?? 0, examReady: Boolean(data?.examReady) });
     setStage("done");
   }
@@ -160,8 +163,8 @@ export function StayVocab({ track }: { track: StayTrackId }) {
           <div className="mt-8 text-center">
             <h2 className="font-serif text-3xl font-bold">Cards done</h2>
             {done.examReady ? (
-              <a href={`${pack.examHref}?kind=${day === 4 ? "checkpoint" : "final"}`} className="mt-6 inline-block min-h-12 rounded-xl bg-[#231b12] px-6 py-3 font-bold text-[#fbf7ee]">
-                {day === 4 ? pack.chrome.checkpointCta : pack.chrome.examCta}
+              <a href={`${pack.examHref}?kind=${examKindForDay(pack, day) ?? "w1"}`} className="mt-6 inline-block min-h-12 rounded-xl bg-[#231b12] px-6 py-3 font-bold text-[#fbf7ee]">
+                {pack.chrome.examCta}
               </a>
             ) : (
               <a href={pack.href} className="mt-6 inline-block min-h-12 rounded-xl bg-[#231b12] px-6 py-3 font-bold text-[#fbf7ee]">

@@ -83,6 +83,15 @@ export const GERMAN_STEMS = [
   "heute",
   "morgen",
   "bitte",
+  "broetchen",
+  "brötchen",
+  "stammtisch",
+  "weinstube",
+  "abendbrot",
+  "apotheke",
+  "husten",
+  "riesling",
+  "schoppen",
 ];
 
 export function looksGerman(text: string): boolean {

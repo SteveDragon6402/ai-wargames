@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
 import { stayPack } from "@/lib/stay/packs";
-import type { StayExamItem, StayTrackId } from "@/lib/stay/types";
+import { persistStayLocal } from "@/lib/stay/save";
+import { isStayExamKind, type StayExamItem, type StayExamKind, type StayTrackId } from "@/lib/stay/types";
 
 export function StayExam({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
   const [items, setItems] = useState<StayExamItem[]>([]);
-  const [kind, setKind] = useState<"checkpoint" | "final">("checkpoint");
+  const [kind, setKind] = useState<StayExamKind>("w1");
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -33,7 +34,7 @@ export function StayExam({ track }: { track: StayTrackId }) {
       })
       .then((data) => {
         if (data?.items) setItems(data.items);
-        if (data?.kind === "final" || data?.kind === "checkpoint") setKind(data.kind);
+        if (isStayExamKind(data?.kind)) setKind(data.kind);
       })
       .finally(() => setLoading(false));
   }, [track]);
@@ -92,11 +93,12 @@ export function StayExam({ track }: { track: StayTrackId }) {
             setLocked(data?.error || "This exam is not open.");
             return;
           }
+          if (data?.save) persistStayLocal(track, data.save);
           if (data?.attempt) setAttempt(data.attempt);
         }}
       >
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8b5e34]">
-          {kind === "checkpoint" ? "Checkpoint" : "Week exam"} · {pack.language}
+          Week {kind.slice(1)} paper · {pack.language}
         </p>
         <h1 className="font-serif text-3xl font-bold">One paper for the days you just lived.</h1>
         {items.map((item, idx) => (

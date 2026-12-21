@@ -87,6 +87,16 @@ export const SPANISH_STEMS = [
   "ahora",
   "hoy",
   "manana",
+  "quisiera",
+  "tapas",
+  "racion",
+  "jamon",
+  "gazpacho",
+  "siesta",
+  "merienda",
+  "farmacia",
+  "duele",
+  "intercambio",
 ];
 
 export function looksSpanish(text: string): boolean {

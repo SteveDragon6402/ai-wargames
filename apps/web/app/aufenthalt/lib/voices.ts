@@ -26,6 +26,8 @@ export const AUFENTHALT_CHARACTER_VOICES: Record<string, string> = {
   max: AUFENTHALT_VOICE_CATALOG.liam.voiceId,
   heinz: AUFENTHALT_VOICE_CATALOG.chris.voiceId,
   greta: AUFENTHALT_VOICE_CATALOG.will.voiceId,
+  anke: AUFENTHALT_VOICE_CATALOG.aria.voiceId,
+  jakob: AUFENTHALT_VOICE_CATALOG.callum.voiceId,
 };
 
 export function aufenthaltVoiceIdFor(character: string): string {

@@ -1,13 +1,18 @@
 import { isTargetUtterance } from "./looks";
 import type {
+  StayAddress,
+  StayAssessment,
   StayDayEntry,
   StayInProgress,
+  StayInvite,
   StayListeningMode,
   StayPhase,
   StayPhrase,
   StaySave,
+  StaySkill,
   StayTrackId,
   StayTurn,
+  StayVillagePhase,
   StayVocabProgress,
 } from "./types";
 import { STAY_MAX_DAY } from "./types";
@@ -17,6 +22,7 @@ export const AUFENTHALT_SAVE_KEY = "aufenthalt:v1";
 
 const PHASES: StayPhase[] = [
   "hub",
+  "placement",
   "grammar",
   "village_host",
   "village_place",
@@ -25,12 +31,41 @@ const PHASES: StayPhase[] = [
   "close",
 ];
 
+const VILLAGE_PHASES: StayVillagePhase[] = [
+  "arrival",
+  "morning",
+  "cafe",
+  "bakery",
+  "grocer",
+  "market",
+  "pharmacy",
+  "friends",
+  "restaurant",
+  "kitchen",
+  "homemeal",
+  "meal",
+  "outing",
+  "family",
+  "sick",
+  "walk",
+];
+
+const SKILLS: StaySkill[] = ["intro", "food", "money", "smalltalk", "manners", "health"];
+
 function isPhase(value: unknown): value is StayPhase {
   return typeof value === "string" && (PHASES as string[]).includes(value);
 }
 
+function isVillagePhase(value: unknown): value is StayVillagePhase {
+  return typeof value === "string" && (VILLAGE_PHASES as string[]).includes(value);
+}
+
 function isListening(value: unknown): value is StayListeningMode {
   return value === "auto" || value === "on" || value === "off";
+}
+
+function isAddress(value: unknown): value is StayAddress {
+  return value === "formal" || value === "familiar";
 }
 
 export function saveKeyFor(track: StayTrackId): string {
@@ -39,7 +74,7 @@ export function saveKeyFor(track: StayTrackId): string {
 
 export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave {
   return {
-    version: 1,
+    version: 2,
     track,
     day: 0,
     phrases: [],
@@ -47,8 +82,10 @@ export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave 
     notebooks: {},
     met: [],
     unlocked: [firstPlace],
+    offered: [firstPlace],
     visits: {},
     listeningMode: "auto",
+    listening: false,
     days: {},
     vocab: {},
     streak: 0,
@@ -56,6 +93,19 @@ export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave 
     lastCompletedDate: null,
     inProgress: null,
     playerLines: [],
+    wallet: 0,
+    cooked: [],
+    assessments: [],
+    gatesPassed: [],
+    pendingInvite: null,
+    eventsDone: [],
+    teacherNotes: [],
+    teacherUnlocked: [],
+    readText: false,
+    address: null,
+    placed: false,
+    placementDay: 1,
+    basket: [],
   };
 }
 
@@ -68,12 +118,14 @@ function parseTurn(raw: unknown): StayTurn | null {
     who: item.who,
     text: item.text.trim().slice(0, 400),
     speakerId: typeof item.speakerId === "string" ? item.speakerId.slice(0, 32) : undefined,
+    audio: typeof item.audio === "string" ? item.audio.slice(0, 500) : undefined,
   };
 }
 
 function parsePhrase(raw: unknown): StayPhrase | null {
   if (!raw || typeof raw !== "object") return null;
-  const item = raw as Partial<StayPhrase>;
+  const item = raw as Partial<StayPhrase> & { fr?: unknown };
+  if ("fr" in item && !("native" in item)) return null;
   const native = typeof item.native === "string" ? item.native.trim() : "";
   if (!native) return null;
   return {
@@ -124,34 +176,71 @@ function parseInProgress(raw: unknown): StayInProgress | null {
   return {
     day: item.day as number,
     phase: item.phase,
+    villagePhase: isVillagePhase(item.villagePhase) ? item.villagePhase : undefined,
     placeId: typeof item.placeId === "string" && item.placeId ? item.placeId.slice(0, 32) : null,
     history,
     updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
   };
 }
 
+function parseAssessment(raw: unknown): StayAssessment | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<StayAssessment>;
+  if (typeof item.scene !== "string" || !Number.isInteger(item.day)) return null;
+  const ratings: Partial<Record<StaySkill, number>> = {};
+  if (item.ratings && typeof item.ratings === "object") {
+    for (const skill of SKILLS) {
+      const value = (item.ratings as Record<string, unknown>)[skill];
+      if (typeof value === "number" && Number.isInteger(value)) ratings[skill] = Math.max(0, Math.min(3, value));
+    }
+  }
+  return { scene: item.scene.slice(0, 32), day: item.day as number, ratings };
+}
+
+function parseInvite(raw: unknown): StayInvite | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<StayInvite>;
+  if (typeof item.friendId !== "string" || typeof item.outing !== "string") return null;
+  return { friendId: item.friendId.slice(0, 32), outing: item.outing.slice(0, 32) };
+}
+
+function parseBasket(raw: unknown): { id: string; qty: number }[] {
+  if (!Array.isArray(raw)) return [];
+  const out: { id: string; qty: number }[] = [];
+  for (const row of raw.slice(0, 24)) {
+    if (!row || typeof row !== "object") continue;
+    const id = typeof (row as { id?: unknown }).id === "string" ? (row as { id: string }).id.slice(0, 32) : "";
+    const qty = Number((row as { qty?: unknown }).qty);
+    if (!id || !Number.isFinite(qty) || qty < 1) continue;
+    out.push({ id, qty: Math.min(12, Math.round(qty)) });
+  }
+  return out;
+}
+
 /** Reject French/Georgia/Deutsch saves so games cannot cross-load. */
 export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
-  if (value.version !== 1) return null;
+  if (value.version !== 1 && value.version !== 2) return null;
   if (value.track !== track) return null;
   if (!Number.isInteger(value.day) || (value.day as number) < 0) return null;
   if (typeof value.visits === "number") return null;
-  if (Array.isArray(value.flags)) return null; // deutsch mystery flags
-  if (value.cooked != null) return null; // french sejour
+  if (Array.isArray(value.flags)) return null;
+  if (typeof value.address === "string" && value.address !== "formal" && value.address !== "familiar") {
+    return null;
+  }
   if (Array.isArray(value.phrases) && value.phrases[0] && typeof value.phrases[0] === "object") {
     const first = value.phrases[0] as Record<string, unknown>;
     if ("ka" in first || "fr" in first) return null;
   }
 
   const phrases = Array.isArray(value.phrases)
-    ? value.phrases.map(parsePhrase).filter((p): p is StayPhrase => Boolean(p)).slice(0, 120)
+    ? value.phrases.map(parsePhrase).filter((p): p is StayPhrase => Boolean(p)).slice(0, 200)
     : [];
 
   const memories: Record<string, StayTurn[]> = {};
   if (value.memories && typeof value.memories === "object") {
-    for (const [id, turns] of Object.entries(value.memories as Record<string, unknown>).slice(0, 30)) {
+    for (const [id, turns] of Object.entries(value.memories as Record<string, unknown>).slice(0, 40)) {
       if (!Array.isArray(turns)) continue;
       memories[id.slice(0, 32)] = turns.map(parseTurn).filter((t): t is StayTurn => Boolean(t)).slice(-40);
     }
@@ -159,7 +248,7 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
 
   const notebooks: Record<string, string[]> = {};
   if (value.notebooks && typeof value.notebooks === "object") {
-    for (const [id, notes] of Object.entries(value.notebooks as Record<string, unknown>).slice(0, 30)) {
+    for (const [id, notes] of Object.entries(value.notebooks as Record<string, unknown>).slice(0, 40)) {
       if (!Array.isArray(notes)) continue;
       notebooks[id.slice(0, 32)] = notes.filter((n): n is string => typeof n === "string").map((n) => n.slice(0, 200)).slice(0, 24);
     }
@@ -175,7 +264,7 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
 
   const vocab: Record<string, StayVocabProgress> = {};
   if (value.vocab && typeof value.vocab === "object") {
-    for (const [key, rec] of Object.entries(value.vocab as Record<string, unknown>).slice(0, 200)) {
+    for (const [key, rec] of Object.entries(value.vocab as Record<string, unknown>).slice(0, 400)) {
       const parsed = parseVocab(rec);
       if (parsed) vocab[key.slice(0, 64)] = parsed;
     }
@@ -189,20 +278,37 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
   }
 
   const unlocked = Array.isArray(value.unlocked)
-    ? value.unlocked.filter((id): id is string => typeof id === "string").slice(0, 20)
+    ? value.unlocked.filter((id): id is string => typeof id === "string").slice(0, 24)
+    : [];
+  const offered = Array.isArray(value.offered)
+    ? value.offered.filter((id): id is string => typeof id === "string").slice(0, 24)
+    : [...unlocked];
+
+  const assessments = Array.isArray(value.assessments)
+    ? value.assessments.map(parseAssessment).filter((a): a is StayAssessment => Boolean(a)).slice(-80)
     : [];
 
+  const walletRaw = value.wallet;
+  const wallet =
+    typeof walletRaw === "number" && Number.isFinite(walletRaw)
+      ? Math.max(0, Math.round(walletRaw))
+      : Array.isArray(walletRaw)
+        ? walletRaw.reduce((sum: number, coin) => sum + (typeof coin === "number" ? coin : 0), 0)
+        : 0;
+
   return {
-    version: 1,
+    version: 2,
     track,
     day: Math.max(0, Math.min(STAY_MAX_DAY, value.day as number)),
     phrases,
     memories,
     notebooks,
-    met: Array.isArray(value.met) ? value.met.filter((id): id is string => typeof id === "string").slice(0, 24) : [],
+    met: Array.isArray(value.met) ? value.met.filter((id): id is string => typeof id === "string").slice(0, 32) : [],
     unlocked,
+    offered,
     visits,
     listeningMode: isListening(value.listeningMode) ? value.listeningMode : "auto",
+    listening: Boolean(value.listening),
     days,
     vocab,
     streak: Number.isInteger(value.streak) ? Math.max(0, value.streak as number) : 0,
@@ -212,6 +318,29 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
     playerLines: Array.isArray(value.playerLines)
       ? value.playerLines.filter((line): line is string => typeof line === "string").map((line) => line.slice(0, 200)).slice(-40)
       : [],
+    wallet,
+    cooked: Array.isArray(value.cooked) ? value.cooked.filter((id): id is string => typeof id === "string").slice(0, 24) : [],
+    assessments,
+    gatesPassed: Array.isArray(value.gatesPassed)
+      ? value.gatesPassed.filter((id): id is string => typeof id === "string").slice(0, 24)
+      : [],
+    pendingInvite: parseInvite(value.pendingInvite),
+    eventsDone: Array.isArray(value.eventsDone)
+      ? value.eventsDone.filter((id): id is string => typeof id === "string").slice(0, 12)
+      : [],
+    teacherNotes: Array.isArray(value.teacherNotes)
+      ? value.teacherNotes.filter((n): n is string => typeof n === "string").map((n) => n.slice(0, 240)).slice(-40)
+      : [],
+    teacherUnlocked: Array.isArray(value.teacherUnlocked)
+      ? value.teacherUnlocked.filter((id): id is string => typeof id === "string").slice(0, 24)
+      : [],
+    readText: Boolean(value.readText),
+    address: isAddress(value.address) ? value.address : null,
+    placed: Boolean(value.placed),
+    placementDay: Number.isInteger(value.placementDay)
+      ? Math.max(1, Math.min(STAY_MAX_DAY, value.placementDay as number))
+      : 1,
+    basket: parseBasket(value.basket),
   };
 }
 
@@ -235,7 +364,6 @@ export function setEntry(save: StaySave, day: number, entry: StayDayEntry): Stay
   return { ...save, days: { ...save.days, [String(day)]: entry } };
 }
 
-/** Prefer the richer of local vs server without mixing tracks. */
 export function preferStaySave(a: StaySave | null, b: StaySave | null): StaySave | null {
   if (!a) return b;
   if (!b) return a;
@@ -245,7 +373,9 @@ export function preferStaySave(a: StaySave | null, b: StaySave | null): StaySave
     Object.keys(s.days).length * 40 +
     s.phrases.length +
     (s.inProgress ? 20 : 0) +
-    Object.keys(s.vocab).length;
+    Object.keys(s.vocab).length +
+    s.assessments.length +
+    (s.placed ? 5 : 0);
   return score(b) > score(a) ? b : a;
 }
 
@@ -256,4 +386,35 @@ export function recordPlayerLine(save: StaySave, line: string, stems: readonly s
 
 export function spokeToday(save: StaySave, stems: readonly string[]): boolean {
   return save.playerLines.some((line) => isTargetUtterance(line, stems));
+}
+
+export function addStayPhrase(save: StaySave, native: string, en: string, source: string, day: number): StaySave {
+  const trimmed = native.trim();
+  if (!trimmed) return save;
+  if (save.phrases.some((p) => p.native.toLowerCase() === trimmed.toLowerCase())) return save;
+  return {
+    ...save,
+    phrases: [
+      ...save.phrases,
+      { id: `${Date.now().toString(36)}-${save.phrases.length}`, native: trimmed.slice(0, 180), en: en.slice(0, 180), source, day },
+    ].slice(-200),
+  };
+}
+
+export function persistStayLocal(track: StayTrackId, save: StaySave) {
+  try {
+    localStorage.setItem(saveKeyFor(track), JSON.stringify(save));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadStayLocal(track: StayTrackId): StaySave | null {
+  try {
+    const raw = localStorage.getItem(saveKeyFor(track));
+    if (!raw) return null;
+    return parseStaySave(JSON.parse(raw), track);
+  } catch {
+    return null;
+  }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { todayIsoInTz } from "@/lib/db";
+import { isStayExamKind } from "./types";
 import { latinAnswersMatch, scoreStayGrammarAnswers, STAY_GRAMMAR_PASS_PERCENT } from "./answers";
 import {
   applyVocabAnswers,
@@ -28,12 +29,14 @@ export async function stayToday(track: StayTrackId, userId: string, timezone: st
   return NextResponse.json({
     pack: { id: pack.id, label: pack.label, town: pack.town, language: pack.language },
     day,
+    maxDay: 28,
     save,
     lesson,
     plan: tpl,
     entry: entryFor(save, day),
-    next,
+    next: save.placed ? next : { href: pack.placementHref, cta: pack.chrome.placement, detail: "Sit the placement before day one." },
     chrome: pack.chrome,
+    placed: save.placed,
   });
 }
 
@@ -49,7 +52,14 @@ export async function stayCompleteGrammar(
   const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
   const scored = scoreStayGrammarAnswers(lesson.exercises, answers, STAY_GRAMMAR_PASS_PERCENT);
   let next = save;
-  if (scored.passed) next = markGrammarDone(save, day);
+  if (scored.passed) {
+    const note = `Day ${day} grammar ${lesson.id}: ${scored.scorePercent}% in ${pack.town}.`;
+    next = markGrammarDone(save, day, note);
+    next = {
+      ...next,
+      teacherUnlocked: [...new Set([...next.teacherUnlocked, ...templateFor(pack, day).unlockedPlaces])],
+    };
+  }
   await persistStaySave(track, next, `${track}_grammar`, { day, passed: scored.passed }, userId);
   return NextResponse.json({
     ok: true,
@@ -121,7 +131,7 @@ export async function stayExamGet(track: StayTrackId, userId: string, kindRaw: s
   const save = await loadStaySave(track, userId);
   const day = playDay(save);
   const expected = examKindForDay(pack, day);
-  const kind = (kindRaw === "checkpoint" || kindRaw === "final" ? kindRaw : expected) as StayExamKind | null;
+  const kind = (isStayExamKind(kindRaw) ? kindRaw : expected) as StayExamKind | null;
   const entry = entryFor(save, day);
   if (!kind || kind !== expected) {
     return NextResponse.json({ error: "This exam is not open." }, { status: 403 });
@@ -130,7 +140,7 @@ export async function stayExamGet(track: StayTrackId, userId: string, kindRaw: s
     return NextResponse.json({ error: "Finish the day's lesson, outing, and cards first." }, { status: 403 });
   }
   const items = pack.exam.filter((item) => item.kind === kind);
-  return NextResponse.json({ kind, week: kind === "checkpoint" ? 1 : 1, day, items });
+  return NextResponse.json({ kind, week: kind ? Number(kind.slice(1)) : null, day, items });
 }
 
 export async function stayExamPost(
@@ -143,7 +153,7 @@ export async function stayExamPost(
   const save = await loadStaySave(track, userId);
   const day = body.day ?? playDay(save);
   const expected = examKindForDay(pack, day);
-  const kind = body.kind === "checkpoint" || body.kind === "final" ? body.kind : expected;
+  const kind = isStayExamKind(body.kind) ? body.kind : expected;
   if (!kind || kind !== expected) {
     return NextResponse.json({ error: "This exam is not open." }, { status: 403 });
   }
@@ -168,6 +178,54 @@ export async function stayExamPost(
   return NextResponse.json({
     ok: true,
     attempt: { kind, day, scorePercent, passed, at: new Date().toISOString() },
+    save: next,
+    next: nextHref(pack, next),
+  });
+}
+
+export async function stayPlacementGet(track: StayTrackId, userId: string) {
+  const pack = stayPack(track);
+  const save = await loadStaySave(track, userId);
+  return NextResponse.json({
+    questions: pack.placement,
+    placed: save.placed,
+    placementDay: save.placementDay,
+    town: pack.town,
+    chrome: pack.chrome,
+  });
+}
+
+export async function stayPlacementPost(
+  track: StayTrackId,
+  userId: string,
+  body: { answers?: Record<string, string>; startAnyway?: boolean },
+) {
+  const pack = stayPack(track);
+  const save = await loadStaySave(track, userId);
+  const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
+  let correct = 0;
+  let startDay = 1;
+  for (const question of pack.placement) {
+    if (latinAnswersMatch(answers[question.id] ?? "", question.answer)) {
+      correct += 1;
+      startDay = Math.max(startDay, question.startDay);
+    }
+  }
+  if (body.startAnyway || correct < 4) startDay = 1;
+  else if (correct < 8) startDay = Math.min(startDay, 8);
+  const next = {
+    ...save,
+    placed: true,
+    placementDay: startDay,
+    day: Math.max(save.day, startDay - 1),
+    teacherNotes: [...save.teacherNotes, `Placement ${correct}/${pack.placement.length}; start day ${startDay}.`].slice(-40),
+  };
+  await persistStaySave(track, next, `${track}_placement`, { startDay, correct }, userId);
+  return NextResponse.json({
+    ok: true,
+    startDay,
+    correct,
+    total: pack.placement.length,
     save: next,
     next: nextHref(pack, next),
   });

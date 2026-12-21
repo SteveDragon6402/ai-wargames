@@ -1,0 +1,306 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { formatEuro } from "@/lib/stay/money";
+import type { StayCatalogItem, StayPack, StayPerson, StayRecipe, StaySceneKind, StayTurn, StayUtensil } from "@/lib/stay/types";
+import { StayArt } from "./StayArt";
+import { StayConversation, type StayTalkAction, type StayTalkShopEvent } from "./StayConversation";
+import { StayWallet } from "./StayWallet";
+
+function ItemChip({ item, onClick }: { item: StayCatalogItem; onClick?: () => void }) {
+  return (
+    <button type="button" className="stay-item" onClick={onClick}>
+      <span className="mr-1">{item.icon}</span>
+      {item.native}
+      <span className="ml-2 text-xs font-normal text-[#8b5e34]">{formatEuro(item.price)}</span>
+    </button>
+  );
+}
+
+export function StayCounterShop({
+  pack,
+  sceneKind,
+  label,
+  items,
+  people,
+  placeId,
+  day,
+  hostNote,
+  memory,
+  teacher,
+  role,
+  history,
+  onHistory,
+  onShop,
+  hideText,
+  wallet,
+  cashNote,
+  onPay,
+  actions,
+}: {
+  pack: StayPack;
+  sceneKind: StaySceneKind;
+  label: string;
+  items: StayCatalogItem[];
+  people: StayPerson[];
+  placeId: string;
+  day: number;
+  hostNote: string;
+  memory: string;
+  teacher?: string;
+  role: string;
+  history: StayTurn[];
+  onHistory: (next: StayTurn[]) => void;
+  onShop: (event: StayTalkShopEvent) => void;
+  hideText?: boolean;
+  wallet: number;
+  cashNote?: string;
+  onPay: (cents: number) => boolean;
+  actions?: StayTalkAction[];
+}) {
+  const [counter, setCounter] = useState<{ id: string; qty: number }[]>([]);
+  const byId = useMemo(() => Object.fromEntries(items.map((item) => [item.id, item])), [items]);
+  const total = counter.reduce((sum, row) => sum + (byId[row.id]?.price ?? 0) * row.qty, 0);
+
+  function applyShop(event: StayTalkShopEvent) {
+    if (event.counterSet) setCounter(event.counterSet.filter((row) => byId[row.id]));
+    if (event.served?.length) {
+      setCounter((curr) => {
+        const next = [...curr];
+        for (const id of event.served ?? []) {
+          const found = next.find((row) => row.id === id);
+          if (found) found.qty += 1;
+          else if (byId[id]) next.push({ id, qty: 1 });
+        }
+        return next;
+      });
+    }
+    if (event.putBack?.length) {
+      setCounter((curr) => curr.filter((row) => !event.putBack?.includes(row.id)));
+    }
+    onShop(event);
+  }
+
+  return (
+    <>
+      <StayArt pack={pack} sceneKind={sceneKind} label={label} />
+      <StayWallet pack={pack} cents={wallet} note={cashNote} />
+      <div className="mb-3 flex flex-wrap gap-2">
+        {items.map((item) => (
+          <ItemChip key={item.id} item={item} onClick={() => applyShop({ served: [item.id] })} />
+        ))}
+      </div>
+      <div className="stay-counter mb-3">
+        {counter.length ? (
+          counter.map((row) => (
+            <span key={row.id} className="rounded-lg bg-[#fbf7ee] px-2 py-1 text-sm font-semibold text-[#231b12]">
+              {byId[row.id]?.icon} {row.qty}× {byId[row.id]?.native}
+            </span>
+          ))
+        ) : (
+          <span className="text-sm text-[#ead7b8]">Counter empty</span>
+        )}
+      </div>
+      {total > 0 ? (
+        <button
+          type="button"
+          className="mb-3 min-h-11 rounded-xl bg-[#7a2e22] px-4 font-bold text-[#fbf7ee]"
+          onClick={() => {
+            if (onPay(total)) setCounter([]);
+          }}
+        >
+          {pack.chrome.pay} · {formatEuro(total)}
+        </button>
+      ) : null}
+      <StayConversation
+        pack={pack}
+        people={people}
+        placeId={placeId}
+        day={day}
+        hostNote={hostNote}
+        memory={memory}
+        teacher={teacher}
+        role={role}
+        context={`COUNTER: ${counter.map((row) => `${row.qty}x ${row.id}`).join(", ") || "empty"}. WALLET: ${wallet} cents.`}
+        history={history}
+        onHistory={onHistory}
+        onShop={applyShop}
+        speakFirst
+        hideText={hideText}
+        actions={actions}
+      />
+    </>
+  );
+}
+
+export function StayGrocer({
+  pack,
+  items,
+  ...rest
+}: {
+  pack: StayPack;
+  sceneKind: StaySceneKind;
+  label: string;
+  items: StayCatalogItem[];
+  people: StayPerson[];
+  placeId: string;
+  day: number;
+  hostNote: string;
+  memory: string;
+  teacher?: string;
+  history: StayTurn[];
+  onHistory: (next: StayTurn[]) => void;
+  onShop: (event: StayTalkShopEvent) => void;
+  hideText?: boolean;
+  wallet: number;
+  cashNote?: string;
+  onPay: (cents: number) => boolean;
+  onBasket: (items: { id: string; qty: number }[]) => void;
+  actions?: StayTalkAction[];
+}) {
+  const [basket, setBasket] = useState<{ id: string; qty: number }[]>([]);
+  const byId = useMemo(() => Object.fromEntries(items.map((item) => [item.id, item])), [items]);
+  const total = basket.reduce((sum, row) => sum + (byId[row.id]?.price ?? 0) * row.qty, 0);
+
+  function add(id: string) {
+    const next = basket.map((row) => ({ ...row }));
+    const found = next.find((row) => row.id === id);
+    if (found) found.qty += 1;
+    else next.push({ id, qty: 1 });
+    setBasket(next);
+    rest.onBasket(next);
+  }
+
+  return (
+    <>
+      <StayArt pack={pack} sceneKind={rest.sceneKind} label={rest.label} />
+      <StayWallet pack={pack} cents={rest.wallet} note={rest.cashNote} />
+      <p className="mb-2 text-sm font-semibold text-[#fbf7ee]">Shelves — point, then talk at the counter</p>
+      <div className="stay-shelf mb-3">
+        {items.map((item) => (
+          <ItemChip key={item.id} item={item} onClick={() => add(item.id)} />
+        ))}
+      </div>
+      <div className="stay-counter mb-3">
+        {basket.length ? (
+          basket.map((row) => (
+            <span key={row.id} className="rounded-lg bg-[#fbf7ee] px-2 py-1 text-sm font-semibold text-[#231b12]">
+              {byId[row.id]?.icon} {row.qty}× {byId[row.id]?.native}
+            </span>
+          ))
+        ) : (
+          <span className="text-sm text-[#ead7b8]">Basket empty</span>
+        )}
+      </div>
+      {total > 0 ? (
+        <button
+          type="button"
+          className="mb-3 min-h-11 rounded-xl bg-[#7a2e22] px-4 font-bold text-[#fbf7ee]"
+          onClick={() => {
+            if (rest.onPay(total)) setBasket([]);
+          }}
+        >
+          {pack.chrome.pay} · {formatEuro(total)}
+        </button>
+      ) : null}
+      <StayConversation
+        pack={pack}
+        people={rest.people}
+        placeId={rest.placeId}
+        day={rest.day}
+        hostNote={rest.hostNote}
+        memory={rest.memory}
+        teacher={rest.teacher}
+        role="shop"
+        context={`BASKET: ${basket.map((row) => `${row.qty}x ${row.id}`).join(", ") || "empty"}. WALLET: ${rest.wallet} cents. Talk before anything is wrapped.`}
+        history={rest.history}
+        onHistory={rest.onHistory}
+        onShop={rest.onShop}
+        speakFirst
+        hideText={rest.hideText}
+        actions={rest.actions}
+      />
+    </>
+  );
+}
+
+export function StayMarket(props: Parameters<typeof StayGrocer>[0]) {
+  return <StayGrocer {...props} />;
+}
+
+export function StayKitchen({
+  pack,
+  recipe,
+  onDone,
+}: {
+  pack: StayPack;
+  recipe: StayRecipe;
+  onDone: () => void;
+}) {
+  const [step, setStep] = useState(0);
+  const utensils = pack.utensils.filter((u) => recipe.utensils.includes(u.id));
+  const current = recipe.steps[step];
+  const done = step >= recipe.steps.length;
+
+  function drop(itemId: string, utensil: StayUtensil) {
+    if (!current) return;
+    if (itemId === current.item && utensil.id === current.into) setStep((n) => n + 1);
+  }
+
+  const tray = done
+    ? []
+    : [
+        { id: current.item, native: current.itemNative, icon: current.resultIcon },
+        ...recipe.lines
+          .filter((line) => line.itemId !== current.item)
+          .map((line) => {
+            const item = pack.catalog.find((c) => c.id === line.itemId);
+            return { id: line.itemId, native: item?.native ?? line.itemId, icon: item?.icon ?? "•" };
+          }),
+      ];
+
+  return (
+    <>
+      <StayArt pack={pack} sceneKind="kitchen" label={recipe.native} />
+      <section className="sj-sheet">
+        <h2 className="font-serif text-2xl font-bold">{recipe.native}</h2>
+        <p className="mt-2 text-sm text-[#5c4934]">{done ? recipe.mealWords.map((w) => w.native).join(" · ") : current.say}</p>
+        {!done ? <p className="mt-1 text-xs text-[#8b5e34]">{current.en}</p> : null}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {tray.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              draggable
+              onDragStart={(e) => e.dataTransfer.setData("text/plain", item.id)}
+              className="stay-item"
+            >
+              {item.icon} {item.native}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {utensils.map((utensil) => (
+            <div
+              key={utensil.id}
+              className={`stay-utensil ${current && utensil.id === current.into ? "is-hot" : ""}`}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                drop(e.dataTransfer.getData("text/plain"), utensil);
+              }}
+            >
+              <p className="text-2xl">{utensil.icon}</p>
+              <p className="text-sm font-semibold">{utensil.native}</p>
+            </div>
+          ))}
+        </div>
+        {done ? (
+          <button type="button" className="mt-4 min-h-11 w-full rounded-xl bg-[#231b12] font-bold text-[#fbf7ee]" onClick={onDone}>
+            {pack.id === "espanol" ? "A la mesa →" : "Zu Tisch →"}
+          </button>
+        ) : null}
+      </section>
+    </>
+  );
+}

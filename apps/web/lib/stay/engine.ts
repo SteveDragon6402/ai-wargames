@@ -61,10 +61,13 @@ export function applyVocabAnswers(
   return { ...save, vocab };
 }
 
-export function markGrammarDone(save: StaySave, day: number): StaySave {
+export function markGrammarDone(save: StaySave, day: number, note?: string): StaySave {
   const now = new Date().toISOString();
   const entry = { ...entryFor(save, day), grammarDoneAt: entryFor(save, day).grammarDoneAt ?? now };
-  return setEntry(save, day, entry);
+  const teacherNotes = note
+    ? [...save.teacherNotes, note.slice(0, 240)].slice(-40)
+    : save.teacherNotes;
+  return { ...setEntry(save, day, entry), teacherNotes };
 }
 
 export function markVillageDone(save: StaySave, day: number, pack: StayPack, playerLines: string[]): StaySave | { error: string; status: 409 } {
@@ -141,10 +144,11 @@ export function nextHref(pack: StayPack, save: StaySave): { href: string; cta: s
     return { href: pack.vocabHref, cta: pack.chrome.vocabCta, detail: "Evening cards before the day closes." };
   }
   if (examKind && !entry.examDoneAt) {
+    const week = examKind.slice(1);
     return {
       href: `${pack.examHref}?kind=${examKind}`,
-      cta: examKind === "checkpoint" ? pack.chrome.checkpointCta : pack.chrome.examCta,
-      detail: examKind === "checkpoint" ? "Mid-week checkpoint." : "One paper for the week you just lived.",
+      cta: pack.chrome.examCta,
+      detail: `Week ${week} paper for the days you just lived.`,
     };
   }
   if (save.day >= STAY_MAX_DAY) {

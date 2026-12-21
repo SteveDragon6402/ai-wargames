@@ -1,100 +1,207 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { stayPack } from "@/lib/stay/packs";
-import { emptyStaySave, parseStaySave, preferStaySave, saveKeyFor } from "@/lib/stay/save";
+import { hideStayNpcText } from "@/lib/stay/answers";
 import { unlockPlaces } from "@/lib/stay/engine";
-import type { StaySave, StayTrackId, StayTurn } from "@/lib/stay/types";
-import { StayTalk } from "./StayTalk";
+import { neededForPlace, topUpWallet } from "@/lib/stay/money";
+import { stayPack } from "@/lib/stay/packs";
+import {
+  addStayPhrase,
+  emptyStaySave,
+  loadStayLocal,
+  persistStayLocal,
+  preferStaySave,
+} from "@/lib/stay/save";
+import type { StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillagePhase } from "@/lib/stay/types";
+import { applyGates, catalogFor, pendingEvent, personById, placeById, recipeTotal, recordAssessment, suggestRecipe } from "@/lib/stay/world";
+import { StayArt } from "./StayArt";
+import { StayConversation, type StayTalkShopEvent } from "./StayConversation";
+import { StayKitchen, StayCounterShop, StayGrocer, StayMarket } from "./StayShopScenes";
+import { StayPhrasebook } from "./StayPhrasebook";
+import { StaySelectionMenu } from "./StaySelectionMenu";
+
+type Phase = StayVillagePhase;
+
+function sceneForKind(pack: StayPack, kind: Phase, errandId: string): StayVillagePhase {
+  const place = placeById(pack, errandId);
+  if (!place) return kind;
+  if (place.kind === "cafe") return "cafe";
+  if (place.kind === "bakery") return "bakery";
+  if (place.kind === "grocer") return "grocer";
+  if (place.kind === "market") return "market";
+  if (place.kind === "pharmacy") return "pharmacy";
+  if (place.kind === "friends") return "friends";
+  if (place.kind === "restaurant" || place.kind === "formal") return "restaurant";
+  if (place.kind === "park" || place.kind === "cinema" || place.kind === "sport") return "outing";
+  return kind;
+}
 
 export function StayVillage({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
   const [save, setSave] = useState<StaySave | null>(null);
   const [day, setDay] = useState(1);
-  const [phase, setPhase] = useState<"host" | "place">("host");
+  const [phase, setPhase] = useState<Phase>("morning");
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [history, setHistory] = useState<StayTurn[]>([]);
+  const [recipe, setRecipe] = useState<StayRecipe | null>(null);
+  const [cashNote, setCashNote] = useState("");
   const [error, setError] = useState("");
   const [finishing, setFinishing] = useState(false);
+  const [handout, setHandout] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
+  const [listenConfirm, setListenConfirm] = useState(false);
 
   const persist = useCallback(
     async (next: StaySave, event: string) => {
-      setSave(next);
-      try {
-        localStorage.setItem(saveKeyFor(track), JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
+      const gated = applyGates(next, pack);
+      setSave(gated);
+      persistStayLocal(track, gated);
       await fetch("/api/save", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ game: track, save: next, event }),
+        body: JSON.stringify({ game: track, save: gated, event }),
       }).catch(() => {});
     },
-    [track],
+    [pack, track],
   );
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      let local: StaySave | null = null;
-      try {
-        local = parseStaySave(JSON.parse(localStorage.getItem(saveKeyFor(track)) || "null"), track);
-      } catch {
-        local = null;
-      }
+      const local = loadStayLocal(track);
       const res = await fetch(`/api/save?game=${track}`);
       const data = res.ok ? await res.json() : null;
+      const { parseStaySave } = await import("@/lib/stay/save");
       const cloud = parseStaySave(data?.save ?? data, track);
       const merged = preferStaySave(local, cloud) ?? emptyStaySave(track, pack.places[0].id);
       const todayRes = await fetch(`/api/stay/${track}/today`);
       const today = todayRes.ok ? await todayRes.json() : null;
       if (cancelled) return;
-      const play = today?.day ?? Math.min(7, merged.day + 1);
+      if (today && today.placed === false) {
+        window.location.replace(pack.placementHref);
+        return;
+      }
+      const play = today?.day ?? Math.min(28, merged.day + 1);
       setDay(play);
       const pending = merged.inProgress;
-      if (pending && pending.day === play && (pending.phase === "village_place" || pending.phase === "village_host")) {
-        setPhase(pending.phase === "village_place" ? "place" : "host");
+      if (pending && pending.day === play && pending.villagePhase) {
+        setPhase(pending.villagePhase);
         setPlaceId(pending.placeId);
         setHistory(pending.history);
+      } else if (!merged.address) {
+        setPhase("arrival");
+      } else {
+        setPhase("morning");
       }
-      setSave(merged);
+      setSave(applyGates(merged, pack));
     }
     void load();
     return () => {
       cancelled = true;
     };
-  }, [pack.places, track]);
+  }, [pack, track]);
 
+  const tpl = pack.plan.find((row) => row.day === day) ?? pack.plan[0];
   const host = pack.people.find((p) => p.id === pack.hostId)!;
-  const place = pack.places.find((p) => p.id === (placeId ?? pack.plan.find((d) => d.day === day)?.errandPlaceId));
-  const npc = place ? pack.people.find((p) => p.id === place.npcId) ?? host : host;
+  const place = placeById(pack, placeId ?? tpl.errandPlaceId);
+  const lesson = pack.grammar.find((g) => g.id === tpl.grammarLessonId);
   const unlocked = useMemo(() => {
     const fromPlan = unlockPlaces(pack, day);
-    const fromSave = save?.unlocked ?? [];
-    return [...new Set([...fromPlan, ...fromSave])];
+    return [...new Set([...fromPlan, ...(save?.unlocked ?? []), ...(save?.teacherUnlocked ?? [])])];
   }, [day, pack, save]);
 
-  function onHistory(next: StayTurn[]) {
-    setHistory(next);
+  const hideText = hideStayNpcText(day, phase === "morning" ? "host" : place?.id ?? phase, save?.listeningMode ?? "auto", save?.visits[place?.id ?? ""] ?? 0);
+
+  function absorbShop(event: StayTalkShopEvent) {
     if (!save) return;
-    const playerLines = next.filter((t) => t.who === "you").map((t) => t.text);
-    const snapshot: StaySave = {
-      ...save,
-      playerLines: [...save.playerLines, ...playerLines].slice(-40),
-      inProgress: {
-        day,
-        phase: phase === "place" ? "village_place" : "village_host",
-        placeId: placeId,
-        history: next,
-        updatedAt: new Date().toISOString(),
+    let next = save;
+    for (const phrase of event.phrases ?? []) next = addStayPhrase(next, phrase.native, phrase.en, place?.id ?? phase, day);
+    if (event.notes?.length) next = { ...next, teacherNotes: [...next.teacherNotes, ...event.notes].slice(-40) };
+    if (event.invited) {
+      const friend = pack.friendIds[0];
+      next = { ...next, pendingInvite: { friendId: friend, outing: event.invited }, unlocked: [...new Set([...next.unlocked, event.invited])] };
+    }
+    const lines = history.filter((t) => t.who === "you").map((t) => t.text);
+    next = recordAssessment(next, pack, place?.id ?? "host", day, lines);
+    void persist(next, `${track}_talk`);
+  }
+
+  function onHistory(nextHist: StayTurn[]) {
+    setHistory(nextHist);
+    if (!save) return;
+    const playerLines = nextHist.filter((t) => t.who === "you").map((t) => t.text);
+    void persist(
+      {
+        ...save,
+        playerLines: [...save.playerLines, ...playerLines].slice(-40),
+        memories: placeId ? { ...save.memories, [place?.npcId ?? host.id]: nextHist.slice(-40) } : save.memories,
+        inProgress: {
+          day,
+          phase: "village_place",
+          villagePhase: phase,
+          placeId,
+          history: nextHist,
+          updatedAt: new Date().toISOString(),
+        },
       },
-    };
-    void persist(snapshot, `${track}_talk`);
+      `${track}_talk`,
+    );
+  }
+
+  function goPlace(id: string, nextPhase?: Phase) {
+    const target = placeById(pack, id);
+    const kind = nextPhase ?? sceneForKind(pack, "walk", id);
+    const dish = tpl.cook ? suggestRecipe(pack, save?.cooked ?? []) : recipe;
+    if (dish && (target?.kind === "grocer" || target?.kind === "market")) setRecipe(dish);
+    const need = neededForPlace(target?.kind ?? "cafe", dish ? recipeTotal(pack, dish.id) : 0);
+    const topped = topUpWallet(save?.wallet ?? 0, need);
+    if (topped.added) setCashNote(`+${Math.round(topped.added / 100)} € from the host`);
+    if (save) {
+      void persist(
+        {
+          ...save,
+          wallet: topped.wallet,
+          memories: { ...save.memories, [host.id]: history.slice(-40) },
+          inProgress: {
+            day,
+            phase: "village_place",
+            villagePhase: kind,
+            placeId: id,
+            history: [],
+            updatedAt: new Date().toISOString(),
+          },
+        },
+        `${track}_cash`,
+      );
+    }
+    setHistory([]);
+    setPlaceId(id);
+    setPhase(kind);
+  }
+
+  async function finishVillage() {
+    if (!save) return;
+    setFinishing(true);
+    setError("");
+    const lines = history.filter((t) => t.who === "you").map((t) => t.text);
+    const res = await fetch(`/api/stay/${track}/complete`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ day, playerLines: [...save.playerLines, ...lines] }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      setError(data?.error || pack.chrome.villageNeedSpeech);
+      setFinishing(false);
+      return;
+    }
+    if (data?.save) persistStayLocal(track, data.save);
+    window.location.href = pack.vocabHref;
   }
 
   const playerTurns = history.filter((t) => t.who === "you").length;
-  const hostNote = pack.plan.find((d) => d.day === day)?.hostNote ?? "";
+  const hostNote = tpl.hostNote;
+  const teacher = (save?.teacherNotes ?? []).slice(-6).join("\n");
 
   if (!save) {
     return (
@@ -104,112 +211,391 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     );
   }
 
+  const talkPeople = () => {
+    if (phase === "morning" || phase === "homemeal") return [host];
+    if (phase === "friends") return pack.people.filter((p) => pack.friendIds.includes(p.id));
+    if (phase === "family") return [host, personById(pack, pack.familyId)!].filter(Boolean);
+    if (phase === "sick") return [host];
+    if (place) {
+      const npc = personById(pack, place.npcId) ?? host;
+      return [npc];
+    }
+    return [host];
+  };
+
+  const doneAction = playerTurns >= 2
+    ? [
+        {
+          id: "done",
+          label: phase === "morning" ? "Head out →" : "Finish the outing →",
+          primary: true,
+          onClick: () => {
+            if (phase === "morning") {
+              const event = pendingEvent(save, pack);
+              if (event === "family") {
+                setHistory([]);
+                setPhase("family");
+                return;
+              }
+              if (event === "sick") {
+                const topped = topUpWallet(save.wallet, neededForPlace("pharmacy"));
+                void persist({ ...save, wallet: topped.wallet }, `${track}_cash`);
+                setHistory([]);
+                setPhase("sick");
+                return;
+              }
+              if (tpl.cook) {
+                const dish = suggestRecipe(pack, save.cooked);
+                setRecipe(dish);
+                goPlace(day >= 5 ? pack.marketPlaceId : pack.grocerPlaceId);
+                return;
+              }
+              goPlace(tpl.errandPlaceId);
+              return;
+            }
+            if (phase === "sick") {
+              goPlace(pack.pharmacyPlaceId, "pharmacy");
+              return;
+            }
+            if ((phase === "grocer" || phase === "market") && recipe) {
+              setPhase("kitchen");
+              setHistory([]);
+              return;
+            }
+            if (phase === "friends" && save.pendingInvite) {
+              goPlace(save.pendingInvite.outing, "outing");
+              return;
+            }
+            void finishVillage();
+          },
+        },
+      ]
+    : [];
+
+  function pay(cents: number) {
+    if (!save) return false;
+    if (save.wallet < cents) {
+      setError(pack.id === "espanol" ? "No hay bastante dinero." : "Nicht genug Geld.");
+      return false;
+    }
+    void persist({ ...save, wallet: save.wallet - cents, basket: [] }, `${track}_pay`);
+    setCashNote("");
+    return true;
+  }
+
   return (
     <main className="sj-wrap">
+      <StaySelectionMenu
+        pack={pack}
+        onKeep={(native) => {
+          const next = addStayPhrase(save, native, "", phase, day);
+          void persist(next, `${track}_phrase`);
+        }}
+      />
       <p className="mb-3 text-sm font-semibold text-[#fbf7ee]">
         <a href={pack.href} className="underline">
           Hub
         </a>
         {" · "}
-        Day {day} of 7 · {pack.town}
+        Day {day} of 28 · {pack.town}
+        {" · "}
+        <button type="button" className="underline" onClick={() => setBookOpen(true)}>
+          {pack.chrome.phrasebook}
+        </button>
+        {" · "}
+        <a href={`/${track}/coach`} className="underline">
+          {pack.chrome.coach}
+        </a>
+        {" · "}
+        <a href={`/${track}/review`} className="underline">
+          {pack.chrome.review}
+        </a>
+        {" · "}
+        <a href={`/${track}/translate`} className="underline">
+          {pack.chrome.translate}
+        </a>
       </p>
-      {phase === "host" ? (
+      <div className="stay-listen mb-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="min-h-10 rounded-lg border border-[#fbf7ee]/40 px-3 text-sm font-semibold text-[#fbf7ee]"
+          onClick={() => {
+            if (hideStayNpcText(day, "host", save.listeningMode)) {
+              setListenConfirm(true);
+              return;
+            }
+            void persist({ ...save, listeningMode: "on", listening: true }, `${track}_listen`);
+          }}
+        >
+          {pack.chrome.listening}
+          {save.listeningMode === "on" ? " · on" : save.listeningMode === "off" ? " · off" : " · auto"}
+        </button>
+        {lesson ? (
+          <button type="button" className="min-h-10 rounded-lg border border-[#fbf7ee]/40 px-3 text-sm font-semibold text-[#fbf7ee]" onClick={() => setHandout(true)}>
+            Handout
+          </button>
+        ) : null}
+      </div>
+      {listenConfirm ? (
+        <div className="sj-sheet mb-3">
+          <p>Turn listening mode off? NPC text will show again.</p>
+          <button
+            type="button"
+            className="mt-2 min-h-11 rounded-xl bg-[#231b12] px-4 font-bold text-[#fbf7ee]"
+            onClick={() => {
+              setListenConfirm(false);
+              void persist({ ...save, listeningMode: "off", listening: false, readText: true }, `${track}_listen`);
+            }}
+          >
+            Show text
+          </button>
+        </div>
+      ) : null}
+      {handout && lesson ? (
+        <section className="sj-sheet mb-3">
+          <h2 className="font-serif text-2xl font-bold">{lesson.title}</h2>
+          {lesson.keyPoints.map((point) => (
+            <p key={point.native} className="mt-2 text-sm">
+              <span data-voice={host.character}>{point.native}</span>
+              <span className="block text-[#8b5e34]">{point.en}</span>
+            </p>
+          ))}
+          <button type="button" className="mt-3 underline" onClick={() => setHandout(false)}>
+            Close
+          </button>
+        </section>
+      ) : null}
+
+      {phase === "arrival" ? (
         <>
-          <img src="/sejour/v2/scenes/dining.jpg" alt="" className="sj-photo" />
-          <StayTalk
+          <StayArt pack={pack} sceneKind="host" label={host.name} />
+          <section className="sj-sheet">
+            <h2 className="font-serif text-2xl font-bold">How should they address you?</h2>
+            <p className="mt-2 text-sm text-[#5c4934]">
+              {pack.id === "espanol" ? "Doña Carmen uses usted until you settle in." : "Frau Keller uses Sie until you settle in."}
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                className="min-h-11 rounded-xl bg-[#231b12] font-bold text-[#fbf7ee]"
+                onClick={() => {
+                  void persist({ ...save, address: "formal" }, `${track}_address`);
+                  setPhase("morning");
+                }}
+              >
+                {pack.id === "espanol" ? "Usted, por favor" : "Sie, bitte"}
+              </button>
+              <button
+                type="button"
+                className="min-h-11 rounded-xl border border-[#3c2d1e]/25 font-bold"
+                onClick={() => {
+                  void persist({ ...save, address: "familiar" }, `${track}_address`);
+                  setPhase("morning");
+                }}
+              >
+                {pack.id === "espanol" ? "Tú, por favor" : "Du, bitte"}
+              </button>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {phase === "morning" || phase === "family" || phase === "sick" || phase === "outing" || phase === "friends" ? (
+        <>
+          <StayArt
             pack={pack}
-            title={host.name}
-            portrait={host.portrait}
-            character={host.character}
-            who={host.id}
-            placeId="host"
+            sceneKind={
+              phase === "morning"
+                ? "host"
+                : phase === "family"
+                  ? "family"
+                  : phase === "sick"
+                    ? "sick"
+                    : phase === "friends"
+                      ? "friends"
+                      : (place?.sceneKind ?? "park")
+            }
+            label={
+              phase === "morning"
+                ? host.name
+                : phase === "friends"
+                  ? place?.label ?? pack.friendsPlaceId
+                  : place?.label ?? host.name
+            }
+          />
+          <StayConversation
+            pack={pack}
+            people={talkPeople()}
+            placeId={phase === "morning" ? "host" : place?.id ?? "host"}
             day={day}
             hostNote={hostNote}
-            memory={(save.memories[host.id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+            memory={(save.memories[talkPeople()[0].id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+            teacher={teacher}
+            role={phase === "friends" ? "friends" : "host"}
             history={history}
             onHistory={onHistory}
+            onShop={absorbShop}
             speakFirst
+            hideText={hideText}
             actions={
-              playerTurns >= 2
+              phase === "morning" && playerTurns >= 2
                 ? unlocked
-                    .map((id) => pack.places.find((p) => p.id === id))
-                    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+                    .map((id) => placeById(pack, id))
+                    .filter((p): p is NonNullable<typeof p> => Boolean(p) && !p!.id.startsWith("invite") && !p!.id.startsWith("event"))
                     .map((p) => ({
                       id: p.id,
                       label: `Go to ${p.label} →`,
-                      primary: p.id === pack.plan.find((d) => d.day === day)?.errandPlaceId,
-                      onClick: () => {
-                        setSave((cur) =>
-                          cur
-                            ? {
-                                ...cur,
-                                memories: { ...cur.memories, [host.id]: history.slice(-40) },
-                              }
-                            : cur,
-                        );
-                        setHistory([]);
-                        setPlaceId(p.id);
-                        setPhase("place");
-                      },
+                      primary: p.id === tpl.errandPlaceId,
+                      onClick: () => goPlace(p.id),
                     }))
-                : []
+                : doneAction
             }
           />
         </>
-      ) : (
+      ) : null}
+
+      {phase === "restaurant" ? (
+        <StayCounterShop
+          pack={pack}
+          sceneKind={place?.sceneKind ?? (pack.id === "espanol" ? "tapas" : "gasthaus")}
+          label={place?.label ?? "Meal"}
+          items={catalogFor(pack, "restaurant")}
+          people={talkPeople()}
+          placeId={place?.id ?? "host"}
+          day={day}
+          hostNote={hostNote}
+          memory={(save.memories[place?.npcId ?? host.id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+          teacher={teacher}
+          role="waiter"
+          history={history}
+          onHistory={onHistory}
+          onShop={absorbShop}
+          hideText={hideText}
+          wallet={save.wallet}
+          cashNote={cashNote}
+          onPay={pay}
+          actions={doneAction}
+        />
+      ) : null}
+
+      {phase === "cafe" || phase === "bakery" || phase === "pharmacy" ? (
+        <StayCounterShop
+          pack={pack}
+          sceneKind={phase === "cafe" ? "cafe" : phase === "bakery" ? "bakery" : "pharmacy"}
+          label={place?.label ?? phase}
+          items={catalogFor(pack, phase === "pharmacy" ? "pharmacy" : "morning")}
+          people={talkPeople()}
+          placeId={place?.id ?? pack.morningPlaceId}
+          day={day}
+          hostNote={hostNote}
+          memory={(save.memories[place?.npcId ?? ""] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+          teacher={teacher}
+          role={phase === "pharmacy" ? "pharmacist" : "baker"}
+          history={history}
+          onHistory={onHistory}
+          onShop={absorbShop}
+          hideText={hideText}
+          wallet={save.wallet}
+          cashNote={cashNote}
+          onPay={pay}
+          actions={doneAction}
+        />
+      ) : null}
+
+      {phase === "grocer" ? (
+        <StayGrocer
+          pack={pack}
+          sceneKind="grocer"
+          label={place?.label ?? "Shop"}
+          items={catalogFor(pack, "grocer")}
+          people={talkPeople()}
+          placeId={place?.id ?? pack.grocerPlaceId}
+          day={day}
+          hostNote={hostNote}
+          memory={(save.memories[place?.npcId ?? ""] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+          teacher={teacher}
+          history={history}
+          onHistory={onHistory}
+          onShop={absorbShop}
+          hideText={hideText}
+          wallet={save.wallet}
+          cashNote={cashNote}
+          onPay={pay}
+          onBasket={(basket) => void persist({ ...save, basket }, `${track}_basket`)}
+          actions={doneAction}
+        />
+      ) : null}
+
+      {phase === "market" ? (
+        <StayMarket
+          pack={pack}
+          sceneKind="market"
+          label={place?.label ?? "Market"}
+          items={catalogFor(pack, "market")}
+          people={talkPeople()}
+          placeId={place?.id ?? pack.marketPlaceId}
+          day={day}
+          hostNote={hostNote}
+          memory={(save.memories[place?.npcId ?? ""] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+          teacher={teacher}
+          history={history}
+          onHistory={onHistory}
+          onShop={absorbShop}
+          hideText={hideText}
+          wallet={save.wallet}
+          cashNote={cashNote}
+          onPay={pay}
+          onBasket={(basket) => void persist({ ...save, basket }, `${track}_basket`)}
+          actions={doneAction}
+        />
+      ) : null}
+
+      {phase === "kitchen" && recipe ? (
+        <StayKitchen
+          pack={pack}
+          recipe={recipe}
+          onDone={() => {
+            void persist({ ...save, cooked: [...new Set([...save.cooked, recipe.id])] }, `${track}_cook`);
+            setPhase("homemeal");
+            setHistory([]);
+          }}
+        />
+      ) : null}
+
+      {phase === "homemeal" && recipe ? (
         <>
-          <img src={place?.scene ?? "/sejour/places/cafe.jpg"} alt="" className="sj-photo" />
-          <StayTalk
+          <StayArt pack={pack} sceneKind="homemeal" label={recipe.native} />
+          <StayConversation
             pack={pack}
-            title={npc.name}
-            portrait={npc.portrait}
-            character={npc.character}
-            who={npc.id}
-            placeId={place?.id ?? "cafe"}
+            people={[host]}
+            placeId="host"
             day={day}
-            hostNote={hostNote}
-            memory={(save.memories[npc.id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+            hostNote={`You cooked ${recipe.native}. Talk about: ${recipe.mealWords.map((w) => w.native).join(", ")}.`}
+            memory={(save.memories[host.id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+            teacher={teacher}
+            role="host"
             history={history}
             onHistory={onHistory}
+            onShop={absorbShop}
             speakFirst
+            hideText={false}
             actions={
               playerTurns >= 2
                 ? [
                     {
-                      id: "done",
-                      label: "Finish the outing →",
+                      id: "after-meal",
+                      label: "Out to town →",
                       primary: true,
-                      onClick: async () => {
-                        setFinishing(true);
-                        setError("");
-                        const lines = history.filter((t) => t.who === "you").map((t) => t.text);
-                        const res = await fetch(`/api/stay/${track}/complete`, {
-                          method: "POST",
-                          headers: { "content-type": "application/json" },
-                          body: JSON.stringify({ day, playerLines: lines }),
-                        });
-                        const data = await res.json().catch(() => null);
-                        if (!res.ok) {
-                          setError(data?.error || pack.chrome.villageNeedSpeech);
-                          setFinishing(false);
-                          return;
-                        }
-                        if (data?.save) {
-                          try {
-                            localStorage.setItem(saveKeyFor(track), JSON.stringify(data.save));
-                          } catch {
-                            /* ignore */
-                          }
-                        }
-                        window.location.href = pack.vocabHref;
-                      },
+                      onClick: () => goPlace(tpl.errandPlaceId),
                     },
                   ]
                 : []
             }
           />
         </>
-      )}
+      ) : null}
+
+      {bookOpen ? <StayPhrasebook pack={pack} save={save} onClose={() => setBookOpen(false)} /> : null}
       {error ? <p className="sj-error mt-3">{error}</p> : null}
       {finishing ? <p className="mt-3 text-[#fbf7ee]">Closing the outing…</p> : null}
     </main>

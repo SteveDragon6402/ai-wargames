@@ -76,3 +76,12 @@ export function isTargetUtterance(text: string, stems: readonly string[]): boole
   if (line.length < 2) return false;
   return looksTargetLanguage(line, stems);
 }
+
+/** TTS text: ignore language codes / voice tags the model sometimes puts in `audio`. */
+export function staySpokenAudio(line: string, audio: string | undefined, stems: readonly string[]): string {
+  const candidate = (audio ?? "").trim();
+  if (!candidate) return line;
+  if (candidate.length <= 12 && candidate.length < Math.max(8, Math.floor(line.length * 0.4))) return line;
+  if (!looksTargetLanguage(candidate, stems)) return line;
+  return candidate;
+}

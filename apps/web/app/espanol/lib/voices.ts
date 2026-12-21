@@ -8,7 +8,7 @@ export const ESPANOL_LANGUAGE_CODE = "es" as const;
 
 export const ESPANOL_VOICE_CATALOG = {
   alice: { voiceId: "Xb7hH8MSUJpSbSDYk0k2", name: "Alice" },
-  laura: { voiceId: "FGY2WhTYpPnrIDTdsGX5", name: "Laura" },
+  charlotte: { voiceId: "XB0fDUnXU5powFXDhCwa", name: "Charlotte" },
   daniel: { voiceId: "onwK4e9ZLuTAKqWW03F9", name: "Daniel" },
   charlie: { voiceId: "IKne3meq5aSn9XLyUdCD", name: "Charlie" },
   sarah: { voiceId: "EXAVITQu4vr4xnSDxMaL", name: "Sarah" },
@@ -19,13 +19,15 @@ export const ESPANOL_VOICE_CATALOG = {
 
 export const ESPANOL_CHARACTER_VOICES: Record<string, string> = {
   carmen: ESPANOL_VOICE_CATALOG.alice.voiceId,
-  pepa: ESPANOL_VOICE_CATALOG.laura.voiceId,
+  pepa: ESPANOL_VOICE_CATALOG.charlotte.voiceId,
   tomas: ESPANOL_VOICE_CATALOG.daniel.voiceId,
   diego: ESPANOL_VOICE_CATALOG.charlie.voiceId,
   lucia: ESPANOL_VOICE_CATALOG.sarah.voiceId,
   rafa: ESPANOL_VOICE_CATALOG.brian.voiceId,
   pilar: ESPANOL_VOICE_CATALOG.lily.voiceId,
   elena: ESPANOL_VOICE_CATALOG.jessica.voiceId,
+  ines: ESPANOL_VOICE_CATALOG.jessica.voiceId,
+  jorge: ESPANOL_VOICE_CATALOG.charlie.voiceId,
 };
 
 export function espanolVoiceIdFor(character: string): string {

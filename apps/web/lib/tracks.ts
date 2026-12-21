@@ -41,17 +41,17 @@ export const TRACK_META: Record<
     id: "espanol",
     label: "La Estancia",
     language: "Spanish",
-    tagline: "Seven days in Carmona with Doña Carmen — café, plaza, and a week of A1 Spanish.",
+    tagline: "Four weeks in Carmona with Doña Carmen — café, tapas, and the intercambio.",
     href: "/espanol",
-    days: 7,
+    days: 28,
   },
   aufenthalt: {
     id: "aufenthalt",
     label: "Der Aufenthalt",
     language: "German",
-    tagline: "Seven days in Bacharach with Frau Keller — bakery, Rhine village, A1 stay. Separate from Die Querschrift.",
+    tagline: "Four weeks in Bacharach with Frau Keller — Bäckerei, Stammtisch, Weinstube. Separate from Die Querschrift.",
     href: "/aufenthalt",
-    days: 7,
+    days: 28,
   },
 };
 
