@@ -1,11 +1,12 @@
+import { stayItemSrc } from "@/lib/stay/art";
 import type { StayRecipe, StayUtensil } from "@/lib/stay/types";
 
 export const ESPANOL_UTENSILS: StayUtensil[] = [
-  { id: "sarten", native: "la sartén", en: "the frying pan", icon: "🍳" },
-  { id: "cazuela", native: "la cazuela", en: "the pot", icon: "🍲" },
-  { id: "bol", native: "el bol", en: "the bowl", icon: "🥣" },
-  { id: "plato", native: "el plato", en: "the plate", icon: "🍽️" },
-  { id: "tabla", native: "la tabla", en: "the board", icon: "🪵" },
+  { id: "sarten", native: "la sartén", en: "the frying pan", icon: "🍳", image: stayItemSrc("espanol", "sarten") },
+  { id: "cazuela", native: "la cazuela", en: "the pot", icon: "🍲", image: stayItemSrc("espanol", "cazuela") },
+  { id: "bol", native: "el bol", en: "the bowl", icon: "🥣", image: stayItemSrc("espanol", "bol") },
+  { id: "plato", native: "el plato", en: "the plate", icon: "🍽️", image: stayItemSrc("espanol", "plato") },
+  { id: "tabla", native: "la tabla", en: "the board", icon: "🪵", image: stayItemSrc("espanol", "tabla") },
 ];
 
 export const ESPANOL_RECIPES: StayRecipe[] = [

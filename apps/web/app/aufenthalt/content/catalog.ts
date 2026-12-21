@@ -1,12 +1,13 @@
+import { stayItemSrc } from "@/lib/stay/art";
 import type { StayCatalogItem } from "@/lib/stay/types";
 
 export const AUFENTHALT_CATALOG: StayCatalogItem[] = [
-  { id: "broetchen", native: "ein Brötchen", nativePlural: "Brötchen", en: "a bread roll", price: 90, icon: "🥖", shop: "morning" },
-  { id: "laugen", native: "eine Laugenstange", nativePlural: "Laugenstangen", en: "a pretzel stick", price: 140, icon: "🥨", shop: "morning" },
-  { id: "kaffee", native: "ein Kaffee", nativePlural: "Kaffees", en: "a coffee", price: 220, icon: "☕", shop: "morning" },
-  { id: "belegtes", native: "ein belegtes Brötchen", nativePlural: "belegte Brötchen", en: "a filled roll", price: 280, icon: "🥪", shop: "morning" },
-  { id: "apfelkuchen", native: "ein Stück Apfelkuchen", nativePlural: "Stücke Apfelkuchen", en: "apple cake", price: 320, icon: "🥧", shop: "morning" },
-  { id: "milchkaffee", native: "ein Milchkaffee", nativePlural: "Milchkaffees", en: "a milky coffee", price: 260, icon: "🥛", shop: "morning" },
+  { id: "broetchen", native: "ein Brötchen", nativePlural: "Brötchen", en: "a bread roll", price: 90, icon: "🥖", image: stayItemSrc("aufenthalt", "broetchen"), shop: "morning" },
+  { id: "laugen", native: "eine Laugenstange", nativePlural: "Laugenstangen", en: "a pretzel stick", price: 140, icon: "🥨", image: stayItemSrc("aufenthalt", "laugen"), shop: "morning" },
+  { id: "kaffee", native: "ein Kaffee", nativePlural: "Kaffees", en: "a coffee", price: 220, icon: "☕", image: stayItemSrc("aufenthalt", "kaffee"), shop: "morning" },
+  { id: "belegtes", native: "ein belegtes Brötchen", nativePlural: "belegte Brötchen", en: "a filled roll", price: 280, icon: "🥪", image: stayItemSrc("aufenthalt", "belegtes"), shop: "morning" },
+  { id: "apfelkuchen", native: "ein Stück Apfelkuchen", nativePlural: "Stücke Apfelkuchen", en: "apple cake", price: 320, icon: "🥧", image: stayItemSrc("aufenthalt", "apfelkuchen"), shop: "morning" },
+  { id: "milchkaffee", native: "ein Milchkaffee", nativePlural: "Milchkaffees", en: "a milky coffee", price: 260, icon: "🥛", image: stayItemSrc("aufenthalt", "milchkaffee"), shop: "morning" },
   { id: "brot", native: "ein Brot", nativePlural: "Brote", en: "a loaf", price: 240, icon: "🍞", shop: "grocer", aisle: "Backwaren" },
   { id: "butter", native: "Butter", nativePlural: "Butter", en: "butter", price: 210, icon: "🧈", shop: "grocer", aisle: "Kühlregal" },
   { id: "wurst", native: "Wurst", nativePlural: "Wurst", en: "sausage", price: 320, icon: "🌭", shop: "grocer", aisle: "Theke" },

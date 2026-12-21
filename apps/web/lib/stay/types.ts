@@ -91,6 +91,8 @@ export interface StayPerson {
   formal: boolean;
   initials: string;
   hue: string;
+  portrait?: string;
+  sickPortrait?: string;
 }
 
 export interface StayPlace {
@@ -212,6 +214,7 @@ export interface StayCatalogItem {
   en: string;
   price: number;
   icon: string;
+  image?: string;
   shop: StayShopKind;
   aisle?: string;
   symptom?: string;
@@ -245,6 +248,7 @@ export interface StayUtensil {
   native: string;
   en: string;
   icon: string;
+  image?: string;
 }
 
 export interface StayEventSpec {

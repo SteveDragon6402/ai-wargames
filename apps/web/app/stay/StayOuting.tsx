@@ -5,7 +5,7 @@ import { shuffleTiles } from "@/lib/stay/answers";
 import type { StayHelpOverrides, StayHelpRequest } from "@/lib/stay/help";
 import { hearStay, stopStayHearing } from "@/lib/stay/hear";
 import type { StayCinemaClip, StayPack, StayPerson, StayTurn } from "@/lib/stay/types";
-import { StayArt, SceneSvg } from "./StayArt";
+import { StayArt, StayScenePhoto } from "./StayArt";
 import { StayConversation, type StayTalkAction, type StayTalkShopEvent } from "./StayConversation";
 import { StaySignUpForm } from "./StaySignUpForm";
 
@@ -293,7 +293,7 @@ export function StayOuting({
             </span>
           </div>
           <div className="stay-shot-stage relative aspect-video w-full overflow-hidden bg-stone-950">
-            <SceneSvg locale={pack.languageCode} kind={line.sceneKind} town={pack.town} />
+            <StayScenePhoto pack={pack} sceneKind={line.sceneKind} className="h-full w-full object-cover" />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
             <div className="absolute left-4 top-3 rounded-full bg-black/70 px-3 py-1 text-xs text-amber-200">
               {line.emoji} {line.shot}

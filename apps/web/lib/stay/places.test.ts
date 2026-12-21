@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import { staySceneSrc, staySickPortraitSrc } from "./art";
 import { stayPack } from "./packs";
 import { emptyStaySave, parseStaySave } from "./save";
+import type { StaySceneKind } from "./types";
+
+function publicFile(src: string) {
+  return join(process.cwd(), "public", src.replace(/^\//, ""));
+}
 
 const FRENCH_PLACES = [
   "boulangerie",
@@ -36,8 +44,8 @@ test("each stay maps French village places onto local counterparts", () => {
 test("stay places do not reuse French scene photos", () => {
   const blob = JSON.stringify([stayPack("espanol").places, stayPack("aufenthalt").places, stayPack("espanol").people, stayPack("aufenthalt").people]);
   assert.equal(blob.includes("/sejour/"), false);
-  assert.equal(blob.includes(".jpg"), false);
-  assert.equal(blob.includes(".png"), false);
+  assert.ok(blob.includes("/espanol/v2/people/"));
+  assert.ok(blob.includes("/aufenthalt/v2/people/"));
 });
 
 test("stay lastPay round-trips on the save", () => {
@@ -46,6 +54,29 @@ test("stay lastPay round-trips on the save", () => {
   const parsed = parseStaySave(save, "espanol");
   assert.equal(parsed?.lastPay?.cents, 600);
   assert.deepEqual(parsed?.lastPay?.labels, ["1× tomates"]);
+});
+
+test("stay generated art is local to each track, not French photos", () => {
+  for (const track of ["espanol", "aufenthalt"] as const) {
+    const pack = stayPack(track);
+    for (const person of pack.people) {
+      assert.ok(person.portrait?.startsWith(`/${track}/v2/people/`), `${person.id} missing local portrait`);
+      assert.equal(person.portrait?.includes("/sejour/"), false);
+    }
+    const morning = pack.catalog.filter((item) => item.shop === "morning");
+    assert.ok(morning.length >= 5, `${track} morning catalog too small`);
+    for (const item of morning) {
+      assert.ok(item.image?.startsWith(`/${track}/v2/items/`), `${item.id} missing local morning item image`);
+    }
+    for (const item of pack.catalog) {
+      if (!item.image) continue;
+      assert.ok(item.image.startsWith(`/${track}/v2/items/`), `${item.id} item image must be local`);
+      assert.equal(item.image.includes("/sejour/"), false);
+    }
+    for (const utensil of pack.utensils) {
+      assert.ok(utensil.image?.startsWith(`/${track}/v2/items/`), `${utensil.id} missing local utensil image`);
+    }
+  }
 });
 
 test("stay cinema clips use Spanish or German Extra media, not French photos", () => {
@@ -62,6 +93,36 @@ test("stay cinema clips use Spanish or German Extra media, not French photos", (
     }
   }
   assert.notEqual(stayPack("espanol").clips[0].youtubeId, stayPack("aufenthalt").clips[0].youtubeId);
+});
+
+test("StayArt renders photos, not SVG drawings", () => {
+  const src = readFileSync(join(process.cwd(), "app/stay/StayArt.tsx"), "utf8");
+  assert.ok(src.includes("stay-art-photo"));
+  assert.ok(src.includes("staySceneSrc"));
+  assert.equal(src.includes("<svg"), false);
+});
+
+test("stay scene, portrait, and item files exist on disk", () => {
+  const extras: StaySceneKind[] = ["host", "street", "kitchen", "homemeal", "family", "sick"];
+  for (const track of ["espanol", "aufenthalt"] as const) {
+    const pack = stayPack(track);
+    const kinds = new Set<StaySceneKind>([...pack.places.map((place) => place.sceneKind), ...extras]);
+    for (const kind of kinds) {
+      const src = staySceneSrc(track, kind);
+      assert.ok(existsSync(publicFile(src)), `missing ${src}`);
+    }
+    for (const person of pack.people) {
+      assert.ok(person.portrait && existsSync(publicFile(person.portrait)), `missing ${person.portrait}`);
+    }
+    const sick = staySickPortraitSrc(track, pack.hostId);
+    assert.ok(existsSync(publicFile(sick)), `missing ${sick}`);
+    for (const item of pack.catalog) {
+      if (item.image) assert.ok(existsSync(publicFile(item.image)), `missing ${item.image}`);
+    }
+    for (const utensil of pack.utensils) {
+      assert.ok(utensil.image && existsSync(publicFile(utensil.image)), `missing ${utensil.image}`);
+    }
+  }
 });
 
 test("hosts and towns are distinct from Le Séjour and Die Querschrift", () => {

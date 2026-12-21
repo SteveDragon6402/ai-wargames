@@ -27,7 +27,12 @@ function catalogHelp(items: StayCatalogItem[]) {
 function ItemChip({ item, onClick }: { item: StayCatalogItem; onClick?: () => void }) {
   return (
     <button type="button" className="stay-item" onClick={onClick}>
-      <span className="mr-1">{item.icon}</span>
+      {item.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.image} alt="" className="mr-1" />
+      ) : (
+        <span className="mr-1">{item.icon}</span>
+      )}
       {item.native}
       <span className="ml-2 text-xs font-normal text-[#8b5e34]">{formatEuro(item.price)}</span>
     </button>
@@ -385,12 +390,12 @@ export function StayKitchen({
   const tray = done
     ? []
     : [
-        { id: current.item, native: current.itemNative, icon: current.resultIcon },
+        { id: current.item, native: current.itemNative, icon: current.resultIcon, image: pack.catalog.find((c) => c.id === current.item)?.image },
         ...recipe.lines
           .filter((line) => line.itemId !== current.item)
           .map((line) => {
             const item = pack.catalog.find((c) => c.id === line.itemId);
-            return { id: line.itemId, native: item?.native ?? line.itemId, icon: item?.icon ?? "•" };
+            return { id: line.itemId, native: item?.native ?? line.itemId, icon: item?.icon ?? "•", image: item?.image };
           }),
       ];
 
@@ -411,7 +416,13 @@ export function StayKitchen({
               onClick={() => setHolding(item.id)}
               className={`stay-item ${holding === item.id ? "ring-2 ring-[#7a2e22]" : ""}`}
             >
-              {item.icon} {item.native}
+              {item.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.image} alt="" className="mr-1 inline-block" />
+              ) : (
+                <span className="mr-1">{item.icon}</span>
+              )}{" "}
+              {item.native}
             </button>
           ))}
         </div>
@@ -429,7 +440,12 @@ export function StayKitchen({
                 drop(e.dataTransfer.getData("text/plain"), utensil);
               }}
             >
-              <p className="text-2xl">{utensil.icon}</p>
+              {utensil.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={utensil.image} alt="" className="mx-auto" />
+              ) : (
+                <p className="text-2xl">{utensil.icon}</p>
+              )}
               <p className="text-sm font-semibold">{utensil.native}</p>
             </div>
           ))}

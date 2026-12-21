@@ -238,7 +238,13 @@ export function StayConversation({
     <section className="sj-sheet stay-talk">
       <div className="stay-talk-header flex items-start gap-3">
         {people.map((person) => (
-          <StayAvatar key={person.id} initials={person.initials} hue={person.hue} name={person.name} />
+          <StayAvatar
+            key={person.id}
+            initials={person.initials}
+            hue={person.hue}
+            name={person.name}
+            portrait={role === "sick" ? person.sickPortrait ?? person.portrait : person.portrait}
+          />
         ))}
         <div>
           <p className="stay-talk-kicker">{pack.language}</p>

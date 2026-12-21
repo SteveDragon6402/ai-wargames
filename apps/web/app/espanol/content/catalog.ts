@@ -1,12 +1,13 @@
+import { stayItemSrc } from "@/lib/stay/art";
 import type { StayCatalogItem } from "@/lib/stay/types";
 
 export const ESPANOL_CATALOG: StayCatalogItem[] = [
-  { id: "cafe_solo", native: "un café solo", nativePlural: "cafés solos", en: "an espresso", price: 130, icon: "☕", shop: "morning" },
-  { id: "cafe_con_leche", native: "un café con leche", nativePlural: "cafés con leche", en: "a milky coffee", price: 160, icon: "🥛", shop: "morning" },
-  { id: "tostada", native: "una tostada con tomate", nativePlural: "tostadas con tomate", en: "toast with tomato", price: 220, icon: "🍞", shop: "morning" },
-  { id: "churros", native: "unos churros", nativePlural: "churros", en: "churros", price: 280, icon: "🥖", shop: "morning" },
-  { id: "zumo", native: "un zumo de naranja", nativePlural: "zumos de naranja", en: "orange juice", price: 250, icon: "🍊", shop: "morning" },
-  { id: "magdalena", native: "una magdalena", nativePlural: "magdalenas", en: "a sponge bun", price: 140, icon: "🧁", shop: "morning" },
+  { id: "cafe_solo", native: "un café solo", nativePlural: "cafés solos", en: "an espresso", price: 130, icon: "☕", image: stayItemSrc("espanol", "cafe_solo"), shop: "morning" },
+  { id: "cafe_con_leche", native: "un café con leche", nativePlural: "cafés con leche", en: "a milky coffee", price: 160, icon: "🥛", image: stayItemSrc("espanol", "cafe_con_leche"), shop: "morning" },
+  { id: "tostada", native: "una tostada con tomate", nativePlural: "tostadas con tomate", en: "toast with tomato", price: 220, icon: "🍞", image: stayItemSrc("espanol", "tostada"), shop: "morning" },
+  { id: "churros", native: "unos churros", nativePlural: "churros", en: "churros", price: 280, icon: "🥖", image: stayItemSrc("espanol", "churros"), shop: "morning" },
+  { id: "zumo", native: "un zumo de naranja", nativePlural: "zumos de naranja", en: "orange juice", price: 250, icon: "🍊", image: stayItemSrc("espanol", "zumo"), shop: "morning" },
+  { id: "magdalena", native: "una magdalena", nativePlural: "magdalenas", en: "a sponge bun", price: 140, icon: "🧁", image: stayItemSrc("espanol", "magdalena"), shop: "morning" },
   { id: "aceite", native: "un aceite de oliva", nativePlural: "aceites de oliva", en: "olive oil", price: 420, icon: "🫒", shop: "grocer", aisle: "despensa" },
   { id: "tomates", native: "tomates", nativePlural: "tomates", en: "tomatoes", price: 180, icon: "🍅", shop: "grocer", aisle: "fruta" },
   { id: "jamon", native: "un poco de jamón", nativePlural: "jamón", en: "cured ham", price: 390, icon: "🥓", shop: "grocer", aisle: "embutido" },

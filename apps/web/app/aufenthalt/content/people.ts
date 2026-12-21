@@ -1,3 +1,4 @@
+import { stayPortraitSrc, staySickPortraitSrc } from "@/lib/stay/art";
 import type { StayPerson } from "@/lib/stay/types";
 
 export const AUFENTHALT_PEOPLE: StayPerson[] = [
@@ -11,6 +12,8 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "FK",
     hue: "#5a4a3a",
+    portrait: stayPortraitSrc("aufenthalt", "keller"),
+    sickPortrait: staySickPortraitSrc("aufenthalt", "keller"),
   },
   {
     id: "otto",
@@ -22,6 +25,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "OT",
     hue: "#b07a3a",
+    portrait: stayPortraitSrc("aufenthalt", "otto"),
   },
   {
     id: "helga",
@@ -33,6 +37,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "HE",
     hue: "#4a6b3a",
+    portrait: stayPortraitSrc("aufenthalt", "helga"),
   },
   {
     id: "nico",
@@ -44,6 +49,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "NI",
     hue: "#3a5a7a",
+    portrait: stayPortraitSrc("aufenthalt", "nico"),
   },
   {
     id: "greta",
@@ -55,6 +61,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "GR",
     hue: "#6a3a4a",
+    portrait: stayPortraitSrc("aufenthalt", "greta"),
   },
   {
     id: "lena",
@@ -67,6 +74,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "LE",
     hue: "#8a4a6a",
+    portrait: stayPortraitSrc("aufenthalt", "lena"),
   },
   {
     id: "max",
@@ -79,6 +87,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "MA",
     hue: "#2d5a4a",
+    portrait: stayPortraitSrc("aufenthalt", "max"),
   },
   {
     id: "heinz",
@@ -91,6 +100,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "HZ",
     hue: "#5a4a2a",
+    portrait: stayPortraitSrc("aufenthalt", "heinz"),
   },
   {
     id: "anke",
@@ -102,6 +112,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "AN",
     hue: "#8a2a2a",
+    portrait: stayPortraitSrc("aufenthalt", "anke"),
   },
   {
     id: "jakob",
@@ -113,6 +124,7 @@ export const AUFENTHALT_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "JA",
     hue: "#3a4a6a",
+    portrait: stayPortraitSrc("aufenthalt", "jakob"),
   },
 ];
 

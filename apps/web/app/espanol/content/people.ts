@@ -1,3 +1,4 @@
+import { stayPortraitSrc, staySickPortraitSrc } from "@/lib/stay/art";
 import type { StayPerson } from "@/lib/stay/types";
 
 export const ESPANOL_PEOPLE: StayPerson[] = [
@@ -11,6 +12,8 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "DC",
     hue: "#9a3b2f",
+    portrait: stayPortraitSrc("espanol", "carmen"),
+    sickPortrait: staySickPortraitSrc("espanol", "carmen"),
   },
   {
     id: "pepa",
@@ -22,6 +25,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "PE",
     hue: "#c4783a",
+    portrait: stayPortraitSrc("espanol", "pepa"),
   },
   {
     id: "tomas",
@@ -33,6 +37,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "TO",
     hue: "#5b6b3a",
+    portrait: stayPortraitSrc("espanol", "tomas"),
   },
   {
     id: "diego",
@@ -44,6 +49,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "DI",
     hue: "#2f6f8a",
+    portrait: stayPortraitSrc("espanol", "diego"),
   },
   {
     id: "elena",
@@ -55,6 +61,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "EL",
     hue: "#6b3a5b",
+    portrait: stayPortraitSrc("espanol", "elena"),
   },
   {
     id: "lucia",
@@ -67,6 +74,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "LU",
     hue: "#b85c7a",
+    portrait: stayPortraitSrc("espanol", "lucia"),
   },
   {
     id: "rafa",
@@ -79,6 +87,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "RA",
     hue: "#2d6a4f",
+    portrait: stayPortraitSrc("espanol", "rafa"),
   },
   {
     id: "pilar",
@@ -91,6 +100,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "PI",
     hue: "#7a5c2e",
+    portrait: stayPortraitSrc("espanol", "pilar"),
   },
   {
     id: "ines",
@@ -102,6 +112,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: true,
     initials: "IN",
     hue: "#1f7a4d",
+    portrait: stayPortraitSrc("espanol", "ines"),
   },
   {
     id: "jorge",
@@ -113,6 +124,7 @@ export const ESPANOL_PEOPLE: StayPerson[] = [
     formal: false,
     initials: "JO",
     hue: "#8a4b2f",
+    portrait: stayPortraitSrc("espanol", "jorge"),
   },
 ];
 

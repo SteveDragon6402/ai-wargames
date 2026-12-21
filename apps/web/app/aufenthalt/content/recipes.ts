@@ -1,11 +1,12 @@
+import { stayItemSrc } from "@/lib/stay/art";
 import type { StayRecipe, StayUtensil } from "@/lib/stay/types";
 
 export const AUFENTHALT_UTENSILS: StayUtensil[] = [
-  { id: "pfanne", native: "die Pfanne", en: "the pan", icon: "🍳" },
-  { id: "topf", native: "der Topf", en: "the pot", icon: "🍲" },
-  { id: "schuessel", native: "die Schüssel", en: "the bowl", icon: "🥣" },
-  { id: "teller", native: "der Teller", en: "the plate", icon: "🍽️" },
-  { id: "brett", native: "das Brett", en: "the board", icon: "🪵" },
+  { id: "pfanne", native: "die Pfanne", en: "the pan", icon: "🍳", image: stayItemSrc("aufenthalt", "pfanne") },
+  { id: "topf", native: "der Topf", en: "the pot", icon: "🍲", image: stayItemSrc("aufenthalt", "topf") },
+  { id: "schuessel", native: "die Schüssel", en: "the bowl", icon: "🥣", image: stayItemSrc("aufenthalt", "schuessel") },
+  { id: "teller", native: "der Teller", en: "the plate", icon: "🍽️", image: stayItemSrc("aufenthalt", "teller") },
+  { id: "brett", native: "das Brett", en: "the board", icon: "🪵", image: stayItemSrc("aufenthalt", "brett") },
 ];
 
 export const AUFENTHALT_RECIPES: StayRecipe[] = [
