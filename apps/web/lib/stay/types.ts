@@ -68,7 +68,7 @@ export type StayPlaceKind =
   | "cinema"
   | "sport"
   | "pharmacy";
-export type StaySkill = "intro" | "food" | "money" | "smalltalk" | "manners" | "health";
+export type StaySkill = "intro" | "food" | "money" | "smalltalk" | "manners" | "health" | "listening";
 
 export function isStayTrackId(value: unknown): value is StayTrackId {
   return typeof value === "string" && (STAY_TRACKS as readonly string[]).includes(value);
@@ -196,6 +196,10 @@ export interface StayChrome {
   placement: string;
   wallet: string;
   pay: string;
+  more: string;
+  lessons: string;
+  startOver: string;
+  leave: string;
 }
 
 export interface StayCatalogItem {
@@ -283,6 +287,19 @@ export interface StayLastPay {
   labels: string[];
   placeId: string;
   at: string;
+}
+
+export interface StayError {
+  id: string;
+  topic: string;
+  said: string;
+  correct: string;
+  day: number;
+}
+
+export interface StayGap {
+  id: string;
+  note: string;
 }
 
 export interface StayPack {
@@ -414,6 +431,9 @@ export interface StaySave {
   placementDay: number;
   basket: { id: string; qty: number }[];
   lastPay: StayLastPay | null;
+  lessonsSkipped: string[];
+  gaps: StayGap[];
+  errors: StayError[];
 }
 
 export interface StayExamAttempt {

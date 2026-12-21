@@ -8,7 +8,7 @@ export function StaySkills({ save }: { save: StaySave }) {
   return (
     <div className="stay-skills mb-3 rounded-xl bg-[#fbf7ee] p-3 text-[#231b12]">
       <p className="text-[12px] font-semibold uppercase tracking-wide text-[#8b5e34]">
-        Your A1 skills (0–3 · 2 = functional)
+        Your A1 skills (0–4 scale · 2 = functional)
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {STAY_SKILLS.map((skill) => {

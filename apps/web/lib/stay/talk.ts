@@ -5,7 +5,7 @@ import { staySpokenAudio } from "./looks";
 import { spellStayMoney } from "./money";
 import { stayPack } from "./packs";
 import type { StayPack, StayPerson, StayPlace, StayTrackId } from "./types";
-import { catalogFor, itemById, personById, placeById } from "./world";
+import { catalogFor, itemById, personById, placeById, sanitizeStaySickLine, stayHostSickLine } from "./world";
 import { STAY_MAX_DAY } from "./types";
 
 const SPEAK: Anthropic.Tool = {
@@ -120,6 +120,10 @@ function npcSystem(pack: StayPack, person: StayPerson, place: StayPlace | undefi
     ? `Shop tools: serve, put_back, set_counter, bill. Only catalog ids. Speak prices in words. If they gesture (nod, shake, fingers), treat it as talk.`
     : "";
   const friends = role === "friends" ? "You may invite to cinema, sport, or park with invite if unlocked." : "";
+  const sick =
+    role === "sick"
+      ? `You ARE ${person.name} (${person.id}), the host, in bed at home. You are unwell. You are NOT the guest. You are NOT the pharmacist (${pack.pharmacistId}). Never greet the pharmacist by name. Never ask them for cough syrup as if you were shopping. Speak as the sick host: ask the guest, in ${pack.language}, to fetch medicine from the pharmacy. Short A1. One line. Example: «${stayHostSickLine(pack)}»`
+      : "";
   return `You are ${person.name}. ${person.blurb}
 Day ${day} of ${STAY_MAX_DAY} in ${pack.town}. ${hostNote}
 ${placeLine}
@@ -127,6 +131,7 @@ ${pack.npcLanguageRule}
 ${register}
 ${shop}
 ${friends}
+${sick}
 Messy learner spelling is fine. Do not switch into English unless the host-gloss rule applies.
 Call add_phrase for one keeper line if they used something useful. Call speak last.`;
 }
@@ -199,8 +204,14 @@ ${context ? `\nScene context:\n${context}` : ""}
 ${shopList ? `\nCatalog ids:\n${shopList}` : ""}
 ${gesture ? `\nGuest gesture: ${gesture}` : ""}`;
 
+  const openCue =
+    role === "sick"
+      ? `Speak first as the sick host in bed. Do not address ${pack.pharmacistId}. Guest is at your bedside.`
+      : pack.id === "espanol"
+        ? "Estás esperando. Habla primero."
+        : "Sie warten. Sprechen Sie zuerst.";
   const userContent = opening
-    ? `${history}\nThey are waiting. Speak first.`
+    ? `${history}\n${openCue}`
     : `${history}\nGuest: ${said || (gesture ? `(${gesture})` : "(silence)")}`;
 
   const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: userContent.trim() }];
@@ -238,14 +249,18 @@ ${gesture ? `\nGuest gesture: ${gesture}` : ""}`;
       const reply = (content: string) => toolResults.push({ type: "tool_result", tool_use_id: call.id, content });
       if (call.name === "speak") {
         const rawLine = typeof input.line === "string" ? input.line.trim().slice(0, 600) : "";
-        const line = spellStayMoney(rawLine, pack.languageCode);
+        const line = sanitizeStaySickLine(pack, role, spellStayMoney(rawLine, pack.languageCode));
         const audio = staySpokenAudio(
           line,
           typeof input.audio === "string" ? spellStayMoney(input.audio.trim().slice(0, 700), pack.languageCode) : line,
           pack.stems,
         );
         const speakerId =
-          typeof input.speaker === "string" && validSpeakers.has(input.speaker) ? input.speaker : person.id;
+          role === "sick"
+            ? person.id
+            : typeof input.speaker === "string" && validSpeakers.has(input.speaker)
+              ? input.speaker
+              : person.id;
         if (line) {
           spokenTurns.push({ speakerId, line, audio });
           spoke = true;
@@ -299,7 +314,7 @@ ${gesture ? `\nGuest gesture: ${gesture}` : ""}`;
 
     if (spoke && spokenTurns.length) break;
     if (!calls.length && assistantText) {
-      const line = spellStayMoney(assistantText.slice(0, 600), pack.languageCode);
+      const line = sanitizeStaySickLine(pack, role, spellStayMoney(assistantText.slice(0, 600), pack.languageCode));
       spokenTurns.push({ speakerId: person.id, line, audio: line });
       break;
     }
@@ -310,9 +325,11 @@ ${gesture ? `\nGuest gesture: ${gesture}` : ""}`;
 
   if (!spokenTurns.length) {
     const fallback =
-      pack.id === "espanol"
-        ? "Perdón, ¿puede repetir, por favor?"
-        : "Entschuldigung, können Sie das bitte wiederholen?";
+      role === "sick"
+        ? stayHostSickLine(pack)
+        : pack.id === "espanol"
+          ? "Perdón, ¿puede repetir, por favor?"
+          : "Entschuldigung, können Sie das bitte wiederholen?";
     spokenTurns.push({ speakerId: person.id, line: fallback, audio: fallback });
   }
 

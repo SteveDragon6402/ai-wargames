@@ -35,12 +35,42 @@ export function StayReview({ track }: { track: StayTrackId }) {
         setGap(String(data?.gap ?? ""));
         const list = Array.isArray(data?.phrases) ? data.phrases : [];
         setPhrases(list.filter((p: { native?: string }) => p?.native));
-        if (save && list.length) {
+        if (save) {
           let next = save;
           for (const phrase of list) {
             if (phrase?.native) next = addStayPhrase(next, String(phrase.native), String(phrase.en ?? ""), "review", save.day + 1);
           }
+          const reviewErrors = Array.isArray(data?.errors) ? data.errors : [];
+          if (reviewErrors.length) {
+            next = {
+              ...next,
+              errors: [
+                ...next.errors,
+                ...reviewErrors.map((err: { topic?: string; said?: string; correct?: string }, i: number) => ({
+                  id: `rev_${Date.now()}_${i}`,
+                  topic: String(err.topic ?? "grammar").slice(0, 48),
+                  said: String(err.said ?? "").slice(0, 160),
+                  correct: String(err.correct ?? "").slice(0, 160),
+                  day: save.day + 1,
+                })),
+              ].slice(-80),
+            };
+          }
+          if (data?.gapLessonId || data?.gap) {
+            next = {
+              ...next,
+              gaps: [
+                ...next.gaps.filter((g) => g.id !== String(data.gapLessonId ?? "review")),
+                { id: String(data.gapLessonId ?? "review"), note: String(data.gap ?? "") },
+              ].slice(-24),
+            };
+          }
           persistStayLocal(track, next);
+          void fetch("/api/save", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ game: track, save: next, event: `${track}_review` }),
+          }).catch(() => {});
         }
       })
       .catch(() => {

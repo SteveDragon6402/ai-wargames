@@ -68,3 +68,19 @@ test("in-progress village history round-trips", () => {
   assert.equal(parsed!.inProgress!.phase, "village_place");
   assert.equal(parsed!.inProgress!.history.length, 2);
 });
+
+test("stay save round-trips 0–4 skills, skipped lessons and errors", () => {
+  const raw = {
+    ...emptyStaySave("espanol", "cafe"),
+    assessments: [{ scene: "host", day: 1, ratings: { intro: 4, listening: 3 } }],
+    lessonsSkipped: ["es_d1_saludos_ser"],
+    errors: [{ id: "e1", topic: "ser", said: "yo es Ana", correct: "yo soy Ana", day: 1 }],
+    gaps: [{ id: "es_d2_estar", note: "estar vs ser" }],
+  };
+  const parsed = parseStaySave(raw, "espanol");
+  assert.ok(parsed);
+  assert.equal(parsed!.assessments[0].ratings.intro, 4);
+  assert.equal(parsed!.lessonsSkipped[0], "es_d1_saludos_ser");
+  assert.equal(parsed!.errors[0].correct, "yo soy Ana");
+  assert.equal(parsed!.gaps[0].id, "es_d2_estar");
+});

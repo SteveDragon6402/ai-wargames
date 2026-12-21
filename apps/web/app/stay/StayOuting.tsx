@@ -6,6 +6,7 @@ import { hearStay, stopStayHearing } from "@/lib/stay/hear";
 import type { StayCinemaClip, StayPack, StayPerson, StayTurn } from "@/lib/stay/types";
 import { StayArt, SceneSvg } from "./StayArt";
 import { StayConversation, type StayTalkAction, type StayTalkShopEvent } from "./StayConversation";
+import { StaySignUpForm } from "./StaySignUpForm";
 
 export function StayOuting({
   pack,
@@ -35,8 +36,6 @@ export function StayOuting({
   onDone: () => void;
 }) {
   const [stage, setStage] = useState<"form" | "play" | "after">(kind === "sport" ? "form" : "play");
-  const [form, setForm] = useState({ nom: "", prenom: "", dispo: "", post: "" });
-  const [formError, setFormError] = useState("");
   const [clip, setClip] = useState<StayCinemaClip>(pack.clips[0]);
   const [frameIdx, setFrameIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -104,40 +103,7 @@ export function StayOuting({
     return (
       <>
         <StayArt pack={pack} sceneKind="sport" label={es ? "Ficha de fútbol" : "Anmeldung Fußball"} />
-        <section className="sj-sheet">
-          <h2 className="font-serif text-2xl font-bold">{es ? "Boletín del club" : "Vereinsbogen"}</h2>
-          <p className="mt-1 text-sm text-[#5c4934]">{es ? "Ayuntamiento de Carmona · Campo municipal" : "Gemeinde Bacharach · Sportplatz"}</p>
-          <label className="mt-3 block text-sm font-semibold">
-            {es ? "Apellidos" : "Nachname"}
-            <input className="mt-1 w-full rounded-lg border px-3 py-2" value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
-          </label>
-          <label className="mt-3 block text-sm font-semibold">
-            {es ? "Nombre" : "Vorname"}
-            <input className="mt-1 w-full rounded-lg border px-3 py-2" value={form.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} />
-          </label>
-          <label className="mt-3 block text-sm font-semibold">
-            {es ? "Disponibilidad" : "Verfügbarkeit"}
-            <input className="mt-1 w-full rounded-lg border px-3 py-2" value={form.dispo} onChange={(e) => setForm({ ...form, dispo: e.target.value })} />
-          </label>
-          <label className="mt-3 block text-sm font-semibold">
-            {es ? "Posición" : "Position"}
-            <input className="mt-1 w-full rounded-lg border px-3 py-2" value={form.post} onChange={(e) => setForm({ ...form, post: e.target.value })} />
-          </label>
-          {formError ? <p className="sj-error mt-2">{formError}</p> : null}
-          <button
-            type="button"
-            className="mt-4 min-h-11 w-full rounded-xl bg-[#231b12] font-bold text-[#fbf7ee]"
-            onClick={() => {
-              if (!form.nom.trim() || !form.prenom.trim()) {
-                setFormError(es ? "Faltan nombre y apellidos." : "Name fehlt.");
-                return;
-              }
-              setStage("play");
-            }}
-          >
-            {es ? "Al campo →" : "Zum Platz →"}
-          </button>
-        </section>
+        <StaySignUpForm pack={pack} onSubmit={() => setStage("play")} />
       </>
     );
   }

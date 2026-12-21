@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hideStayNpcText } from "@/lib/stay/answers";
-import { unlockPlaces } from "@/lib/stay/engine";
+import { examKindForDay, unlockPlaces } from "@/lib/stay/engine";
 import { neededForPlace, topUpWallet } from "@/lib/stay/money";
 import { stayPack } from "@/lib/stay/packs";
 import {
@@ -12,11 +12,13 @@ import {
   persistStayLocal,
   preferStaySave,
 } from "@/lib/stay/save";
-import type { StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillagePhase } from "@/lib/stay/types";
+import type { StayExamKind, StayGrammarLesson, StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillagePhase } from "@/lib/stay/types";
 import { applyGates, catalogFor, pendingEvent, personById, placeById, recipeTotal, recordAssessment, suggestRecipe } from "@/lib/stay/world";
 import { StayArt } from "./StayArt";
 import { StayConversation, type StayTalkShopEvent } from "./StayConversation";
+import { StayLessons } from "./StayLessons";
 import { StayOuting } from "./StayOuting";
+import { StayStreakClose } from "./StayStreakClose";
 import { StayKitchen, StayCounterShop, StayGrocer, StayMarket } from "./StayShopScenes";
 import { StayPhrasebook } from "./StayPhrasebook";
 import { StaySelectionMenu } from "./StaySelectionMenu";
@@ -53,6 +55,13 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const [handout, setHandout] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const [listenConfirm, setListenConfirm] = useState(false);
+  const [lessonsOpen, setLessonsOpen] = useState(false);
+  const [practiceNote, setPracticeNote] = useState("");
+  const [streakClose, setStreakClose] = useState<{
+    streak: number;
+    previous: number;
+    examKind: StayExamKind | null;
+  } | null>(null);
 
   const persist = useCallback(
     async (next: StaySave, event: string) => {
@@ -205,11 +214,21 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       return;
     }
     if (data?.save) persistStayLocal(track, data.save);
-    window.location.href = pack.vocabHref;
+    const nextSave = data?.save ?? save;
+    setStreakClose({
+      streak: nextSave.streak ?? save.streak,
+      previous: save.streak,
+      examKind: examKindForDay(pack, day),
+    });
+    setFinishing(false);
   }
 
   const playerTurns = history.filter((t) => t.who === "you").length;
-  const hostNote = tpl.hostNote;
+  const sickEvent = pack.events.find((event) => event.id === "sick");
+  const hostNote =
+    phase === "sick"
+      ? sickEvent?.intro ?? (pack.id === "espanol" ? "Doña Carmen está en cama. Pide que vayas a la farmacia." : "Frau Keller liegt im Bett. Sie bittet Sie, zur Apotheke zu gehen.")
+      : practiceNote || tpl.hostNote;
   const teacher = (save?.teacherNotes ?? []).slice(-6).join("\n");
   const familyEvent = pack.events.find((event) => event.id === "family");
   const inviteFriendId = save?.pendingInvite?.friendId ?? pack.friendIds[0];
@@ -316,52 +335,77 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           void persist(next, `${track}_phrase`);
         }}
       />
-      <p className="mb-3 text-sm font-semibold text-[#fbf7ee]">
-        <a href={pack.href} className="underline">
-          Hub
-        </a>
-        {" · "}
-        Day {day} of 28 · {pack.town}
-        {" · "}
-        <button type="button" className="underline" onClick={() => setBookOpen(true)}>
-          {pack.chrome.phrasebook}
-        </button>
-        {" · "}
-        <a href={`/${track}/coach`} className="underline">
-          {pack.chrome.coach}
-        </a>
-        {" · "}
-        <a href={`/${track}/review`} className="underline">
-          {pack.chrome.review}
-        </a>
-        {" · "}
-        <a href={`/${track}/translate`} className="underline">
-          {pack.chrome.translate}
-        </a>
-      </p>
+      <header className="mb-3 flex items-center justify-between gap-3 text-[#fbf7ee]">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em]">
+          {phase === "arrival" ? "Evening" : `Day ${day} of 28`}
+        </p>
+        <div className="flex items-center gap-3 sm:gap-4">
+          <button
+            type="button"
+            aria-pressed={hideText}
+            title="Host words stay hidden. More of the town hides its words as the weeks go on. Turning this off limits listening progress."
+            className="min-h-11 px-1 text-sm font-semibold underline"
+            onClick={() => {
+              if (hideStayNpcText(day, "host", save.listeningMode) && save.listeningMode !== "off") {
+                setListenConfirm(true);
+                return;
+              }
+              const nextMode = save.listeningMode === "off" ? "on" : "off";
+              void persist(
+                { ...save, listeningMode: nextMode, listening: nextMode !== "off", readText: nextMode === "off" },
+                `${track}_listen`,
+              );
+            }}
+          >
+            {hideText ? "Listening" : "Reading"}
+          </button>
+          <details className="relative">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold underline">{pack.chrome.more}</summary>
+            <div className="absolute right-0 z-30 mt-2 flex w-[min(14rem,calc(100vw-1.5rem))] flex-col gap-1 rounded-xl bg-[#fbf7ee] p-2 text-[#231b12] shadow-lg">
+              <p className="px-2 py-1 text-sm text-[#6e563a]">{pack.town} · {pack.chrome.wallet}</p>
+              <button type="button" className="min-h-11 rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => setLessonsOpen(true)}>
+                {pack.chrome.lessons}
+              </button>
+              <button type="button" className="min-h-11 rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => setBookOpen(true)}>
+                {pack.chrome.phrasebook} ({save.phrases.length})
+              </button>
+              <a href={`/${track}/coach`} className="flex min-h-11 items-center rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">
+                {pack.chrome.coach}
+              </a>
+              <a href={`/${track}/review`} className="flex min-h-11 items-center rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">
+                {pack.chrome.review}
+              </a>
+              <a href={`/${track}/translate`} className="flex min-h-11 items-center rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">
+                {pack.chrome.translate}
+              </a>
+              {lesson ? (
+                <button type="button" className="min-h-11 rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5" onClick={() => setHandout(true)}>
+                  Handout
+                </button>
+              ) : null}
+              <a href={pack.href} className="flex min-h-11 items-center rounded-lg px-2 py-2 text-sm font-semibold hover:bg-black/5">
+                {pack.chrome.leave}
+              </a>
+              <button
+                type="button"
+                className="rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-black/5"
+                onClick={() => {
+                  if (window.confirm("Start the stay over? Your progress and phrasebook will be reset.")) {
+                    const fresh = emptyStaySave(track, pack.places[0].id);
+                    persistStayLocal(track, fresh);
+                    void persist(fresh, `${track}_reset`);
+                    window.location.reload();
+                  }
+                }}
+              >
+                {pack.chrome.startOver}
+              </button>
+            </div>
+          </details>
+        </div>
+      </header>
       <StayWallet pack={pack} cents={save.wallet} note={cashNote} lastPay={save.lastPay} />
       <StaySkills save={save} />
-      <div className="stay-listen mb-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="min-h-10 rounded-lg border border-[#fbf7ee]/40 px-3 text-sm font-semibold text-[#fbf7ee]"
-          onClick={() => {
-            if (hideStayNpcText(day, "host", save.listeningMode)) {
-              setListenConfirm(true);
-              return;
-            }
-            void persist({ ...save, listeningMode: "on", listening: true }, `${track}_listen`);
-          }}
-        >
-          {pack.chrome.listening}
-          {save.listeningMode === "on" ? " · on" : save.listeningMode === "off" ? " · off" : " · auto"}
-        </button>
-        {lesson ? (
-          <button type="button" className="min-h-10 rounded-lg border border-[#fbf7ee]/40 px-3 text-sm font-semibold text-[#fbf7ee]" onClick={() => setHandout(true)}>
-            Handout
-          </button>
-        ) : null}
-      </div>
       {listenConfirm ? (
         <div className="sj-sheet mb-3">
           <p>Turn listening mode off? NPC text will show again.</p>
@@ -374,6 +418,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             }}
           >
             Show text
+          </button>
+          <button type="button" className="mt-2 ml-2 min-h-11 rounded-xl border border-[#3c2d1e]/25 px-4 font-semibold" onClick={() => setListenConfirm(false)}>
+            Keep listening
           </button>
         </div>
       ) : null}
@@ -477,7 +524,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             hostNote={hostNote}
             memory={(save.memories[talkPeople()[0].id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
             teacher={teacher}
-            role={phase === "friends" ? "friends" : "host"}
+            role={phase === "friends" ? "friends" : phase === "sick" ? "sick" : "host"}
+            context={phase === "morning" && practiceNote ? practiceNote : undefined}
             history={history}
             onHistory={onHistory}
             onShop={absorbShop}
@@ -665,6 +713,43 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       ) : null}
 
       {bookOpen ? <StayPhrasebook pack={pack} save={save} onClose={() => setBookOpen(false)} /> : null}
+      {lessonsOpen ? (
+        <StayLessons
+          pack={pack}
+          save={save}
+          onClose={() => setLessonsOpen(false)}
+          onPracticeLesson={(row: StayGrammarLesson) => {
+            setPracticeNote(row.useItPrompt);
+            setHistory([]);
+            setPhase("morning");
+          }}
+          onToggleSkip={async (row: StayGrammarLesson) => {
+            const res = await fetch(`/api/stay/${track}/grammar`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ day: row.day, lessonId: row.id, skip: true }),
+            });
+            const data = await res.json().catch(() => null);
+            if (data?.save) {
+              persistStayLocal(track, data.save);
+              setSave(data.save);
+            } else {
+              const skipped = save.lessonsSkipped.includes(row.id)
+                ? save.lessonsSkipped.filter((id) => id !== row.id)
+                : [...save.lessonsSkipped, row.id];
+              void persist({ ...save, lessonsSkipped: skipped }, `${track}_skip_lesson`);
+            }
+          }}
+        />
+      ) : null}
+      {streakClose ? (
+        <StayStreakClose
+          pack={pack}
+          streak={streakClose.streak}
+          previousStreak={streakClose.previous}
+          examKind={streakClose.examKind}
+        />
+      ) : null}
       {error ? <p className="sj-error mt-3">{error}</p> : null}
       {finishing ? <p className="mt-3 text-[#fbf7ee]">Closing the outing…</p> : null}
     </main>

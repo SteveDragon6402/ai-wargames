@@ -46,6 +46,10 @@ const SHARED_CHROME = {
   placement: "Placement",
   wallet: "Wallet",
   pay: "Pay",
+  more: "More",
+  lessons: "Lessons",
+  startOver: "Start over",
+  leave: "Leave",
 } satisfies Partial<StayChrome>;
 
 const ESPANOL_PACK: StayPack = {

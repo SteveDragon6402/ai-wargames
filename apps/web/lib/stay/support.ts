@@ -91,6 +91,7 @@ export async function handleStayReview(track: StayTrackId, body: Record<string, 
   const result = await jsonFromTool(
     `A1 ${pack.language} debrief of THIS transcript from ${pack.town}.
 summaryEn may be English. phrases[].native must be ${pack.language} lines to keep from the outing (or typical town lines if empty). gap is the ${pack.language} they still need, in ${pack.language} plus a short English gloss if useful.
+errors[] are ${pack.language} learner mistakes from this outing (topic, said, correct). gapLessonId is a grammar lesson id they should retry if you can tell.
 Never invent English L1 errors. Never treat the learner as speaking English.`,
     transcript || "(empty)",
     {
@@ -109,6 +110,19 @@ Never invent English L1 errors. Never treat the learner as speaking English.`,
             },
           },
           gap: { type: "string" },
+          gapLessonId: { type: "string" },
+          errors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                topic: { type: "string" },
+                said: { type: "string" },
+                correct: { type: "string" },
+              },
+              required: ["said", "correct"],
+            },
+          },
         },
         required: ["summaryEn", "phrases"],
       },

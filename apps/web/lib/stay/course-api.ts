@@ -43,12 +43,25 @@ export async function stayToday(track: StayTrackId, userId: string, timezone: st
 export async function stayCompleteGrammar(
   track: StayTrackId,
   userId: string,
-  body: { day?: number; lessonId?: string; answers?: Record<string, string> },
+  body: { day?: number; lessonId?: string; answers?: Record<string, string>; skip?: boolean },
 ) {
   const pack = stayPack(track);
   const save = await loadStaySave(track, userId);
   const day = body.day ?? playDay(save);
-  const lesson = grammarForDay(pack, day);
+  const lesson = pack.grammar.find((row) => row.id === body.lessonId) ?? grammarForDay(pack, day);
+  if (body.skip) {
+    const already = save.lessonsSkipped.includes(lesson.id);
+    const skipped = already
+      ? save.lessonsSkipped.filter((id) => id !== lesson.id)
+      : [...save.lessonsSkipped, lesson.id].slice(0, 40);
+    let next = save;
+    if (!already && lesson.day === playDay(save)) {
+      next = markGrammarDone(save, lesson.day, `Day ${lesson.day} skipped ${lesson.id} (already knew) in ${pack.town}.`);
+    }
+    next = { ...next, lessonsSkipped: skipped };
+    await persistStaySave(track, next, `${track}_grammar_skip`, { day: lesson.day, skip: true }, userId);
+    return NextResponse.json({ ok: true, passed: true, skipped: !already, save: next, next: nextHref(pack, next) });
+  }
   const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
   const scored = scoreStayGrammarAnswers(lesson.exercises, answers, STAY_GRAMMAR_PASS_PERCENT);
   let next = save;

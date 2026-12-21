@@ -634,14 +634,31 @@ export async function listUsersWithSummaries(): Promise<
     errorCount: number;
     noteCount: number;
     interactionCount: number;
+    stay?: {
+      espanol?: { day: number; notes: number; errors: number; vocab: number };
+      aufenthalt?: { day: number; notes: number; errors: number; vocab: number };
+    };
   }[]
 > {
+  const { parseStaySave } = await import("@/lib/stay/save");
   const db = await readDatabase();
   const users = Object.values(db.users || {}).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
   const out = [];
   for (const user of users) {
     const bundle = await getUserBundle(user.id, user.timezone);
     const vocabCoveredCount = Object.values(bundle.vocab).filter((v) => v.box >= 2 || v.usedInConvo).length;
+    const staySummary = (track: "espanol" | "aufenthalt") => {
+      const parsed = parseStaySave(bundle.saves[track]?.save, track);
+      if (!parsed) return undefined;
+      return {
+        day: Math.max(1, parsed.day + 1),
+        notes: parsed.teacherNotes.length,
+        errors: parsed.errors.length,
+        vocab: Object.values(parsed.vocab).filter((v) => v.box >= 1).length,
+      };
+    };
+    const espanol = staySummary("espanol");
+    const aufenthalt = staySummary("aufenthalt");
     out.push({
       user,
       course: bundle.course,
@@ -649,6 +666,7 @@ export async function listUsersWithSummaries(): Promise<
       errorCount: bundle.errors.length,
       noteCount: bundle.teacherNotes.length,
       interactionCount: bundle.interactions.length,
+      stay: espanol || aufenthalt ? { espanol, aufenthalt } : undefined,
     });
   }
   return out;

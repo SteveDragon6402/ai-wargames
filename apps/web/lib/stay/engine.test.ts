@@ -56,6 +56,17 @@ test("weekly papers are distinct and scaled by week", () => {
   assert.match(de.exam.find((i) => i.id === "de_w4_l1")?.stimulusNative ?? "", /Hals/);
 });
 
+test("each stay has 28 grammar lessons for the overlay", () => {
+  for (const track of ["espanol", "aufenthalt"] as const) {
+    const pack = stayPack(track);
+    assert.equal(pack.grammar.length, 28);
+    assert.equal(new Set(pack.grammar.map((l) => l.day)).size, 28);
+    assert.ok(pack.grammar.every((l) => l.examples.length >= 1 && l.useItPrompt));
+  }
+  assert.match(stayPack("espanol").people.find((p) => p.id === "carmen")?.name ?? "", /Carmen/);
+  assert.match(stayPack("aufenthalt").people.find((p) => p.id === "keller")?.name ?? "", /Keller/);
+});
+
 test("Spanish café is the boulangerie counterpart; German uses the bakery", () => {
   const es = stayPack("espanol").places.find((p) => p.frenchEquivalent === "boulangerie");
   const de = stayPack("aufenthalt").places.find((p) => p.frenchEquivalent === "boulangerie");

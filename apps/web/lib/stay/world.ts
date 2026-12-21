@@ -1,6 +1,6 @@
 import type { StayPack, StaySave, StaySkill } from "./types";
 
-export const STAY_SKILLS: StaySkill[] = ["intro", "food", "money", "smalltalk", "manners", "health"];
+export const STAY_SKILLS: StaySkill[] = ["intro", "food", "money", "smalltalk", "manners", "health", "listening"];
 
 export const STAY_SKILL_INFO: Record<StaySkill, { label: string }> = {
   intro: { label: "Introducing yourself" },
@@ -9,6 +9,7 @@ export const STAY_SKILL_INFO: Record<StaySkill, { label: string }> = {
   smalltalk: { label: "Talking with people" },
   manners: { label: "Politeness" },
   health: { label: "Health and pharmacy" },
+  listening: { label: "Listening" },
 };
 
 /** Mean per skill over recent assessments; skills never rated are left out. */
@@ -112,24 +113,48 @@ export function applyGates(save: StaySave, pack: StayPack): StaySave {
   return { ...save, unlocked: [...unlocked], gatesPassed };
 }
 
-export function liveRatings(scene: string, lines: string[]): Partial<Record<StaySkill, number>> {
+/** French-scale 0–4. 2 = functional. */
+function skillScore(hit: boolean, lines: number): number | undefined {
+  if (!hit) return undefined;
+  if (lines >= 6) return 4;
+  if (lines >= 4) return 3;
+  return 2;
+}
+
+export function liveRatings(
+  scene: string,
+  lines: string[],
+  opts?: { readingAssist?: boolean },
+): Partial<Record<StaySkill, number>> {
   const blob = lines.join(" ").toLowerCase();
   const hit = (words: string[]) => words.some((w) => blob.includes(w));
+  const n = lines.length;
   const ratings: Partial<Record<StaySkill, number>> = {};
-  if (hit(["hola", "buenos", "me llamo", "soy", "hallo", "guten", "heiße", "heisse", "ich bin"])) ratings.intro = 2;
-  if (hit(["quisiera", "café", "tostada", "tapa", "jamón", "jamon", "möchte", "brötchen", "broetchen", "pils", "käse", "kaese"])) {
-    ratings.food = 2;
-  }
-  if (hit(["euro", "cuánto", "cuanto", "cuenta", "kostet", "rechnung", "bitte", "por favor"])) ratings.money = 2;
-  if (hit(["gusta", "mag", "cine", "kino", "fútbol", "fussball", "fußball", "parque", "park"])) ratings.smalltalk = 2;
-  if (hit(["usted", "perdón", "perdon", "sie", "entschuldigung", "danke", "gracias"])) ratings.manners = 2;
-  if (hit(["duele", "tos", "fiebre", "husten", "fieber", "apotheke", "farmacia", "jarabe", "hustensaft"])) ratings.health = 2;
-  if (scene === "host" && !ratings.intro && lines.length >= 2) ratings.intro = 1;
+  const intro = skillScore(hit(["hola", "buenos", "me llamo", "soy", "hallo", "guten", "heiße", "heisse", "ich bin"]), n);
+  if (intro) ratings.intro = intro;
+  const food = skillScore(
+    hit(["quisiera", "café", "tostada", "tapa", "jamón", "jamon", "möchte", "brötchen", "broetchen", "pils", "käse", "kaese"]),
+    n,
+  );
+  if (food) ratings.food = food;
+  const money = skillScore(hit(["euro", "cuánto", "cuanto", "cuenta", "kostet", "rechnung", "bitte", "por favor"]), n);
+  if (money) ratings.money = money;
+  const talk = skillScore(hit(["gusta", "mag", "cine", "kino", "fútbol", "fussball", "fußball", "parque", "park"]), n);
+  if (talk) ratings.smalltalk = talk;
+  const manners = skillScore(hit(["usted", "perdón", "perdon", "sie", "entschuldigung", "danke", "gracias"]), n);
+  if (manners) ratings.manners = manners;
+  const health = skillScore(
+    hit(["duele", "tos", "fiebre", "husten", "fieber", "apotheke", "farmacia", "jarabe", "hustensaft"]),
+    n,
+  );
+  if (health) ratings.health = health;
+  if (scene === "host" && !ratings.intro && n >= 2) ratings.intro = 1;
+  if (n >= 2) ratings.listening = opts?.readingAssist ? 1 : n >= 5 ? 3 : 2;
   return ratings;
 }
 
 export function recordAssessment(save: StaySave, pack: StayPack, scene: string, day: number, lines: string[]): StaySave {
-  const ratings = liveRatings(scene, lines);
+  const ratings = liveRatings(scene, lines, { readingAssist: save.readText });
   if (Object.keys(ratings).length === 0) return applyGates(save, pack);
   return applyGates(
     {
@@ -138,6 +163,26 @@ export function recordAssessment(save: StaySave, pack: StayPack, scene: string, 
     },
     pack,
   );
+}
+
+const GUEST_SICK_RE =
+  /\b(anke|inés|ines)\b|hustensaft für mich|jarabe para mí|haben sie hustensaft|tiene (usted )?jarabe|ich bin krank und brauche|estoy enferma y necesito|estoy enfermo y necesito/i;
+
+export function stayHostSickLine(pack: StayPack): string {
+  return pack.id === "espanol"
+    ? "Ay, hija… no me encuentro bien. ¿Puedes ir a la farmacia por un jarabe para la tos?"
+    : "Ach Kind… mir geht es nicht gut. Könnten Sie zur Apotheke gehen und Hustensaft holen?";
+}
+
+/** True when the NPC line is the guest talking to the pharmacist, not the host in bed. */
+export function looksLikeGuestSickLine(text: string): boolean {
+  return GUEST_SICK_RE.test(text);
+}
+
+export function sanitizeStaySickLine(pack: StayPack, role: string, line: string): string {
+  if (role !== "sick") return line;
+  if (!line.trim() || looksLikeGuestSickLine(line)) return stayHostSickLine(pack);
+  return line;
 }
 
 export function personById(pack: StayPack, id: string) {

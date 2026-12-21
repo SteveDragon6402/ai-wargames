@@ -225,10 +225,33 @@ export function StayConversation({
       </div>
       {error ? <p className="sj-error">{error}</p> : null}
       {help ? (
-        <p className="mt-3 rounded-xl border border-[#3c2d1e]/15 bg-[#fbf7ee] p-3 text-sm text-[#5c4934]">
-          {help.hintEn}
-          {help.tryNative ? <span className="mt-1 block italic">{help.tryNative}</span> : null}
-        </p>
+        <div className="mt-3 rounded-xl border border-[#3c2d1e]/15 bg-[#fbf7ee] p-3 text-sm text-[#5c4934]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#8b5e34]">Help</p>
+          <p className="mt-1">{help.hintEn}</p>
+          {help.tryNative ? (
+            <p className="mt-2">
+              <span className="italic">{help.tryNative}</span>
+              <button
+                type="button"
+                className="ml-2 font-semibold underline"
+                onClick={() => setDraft(help.tryNative)}
+              >
+                Use this phrase
+              </button>
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="mt-2 text-xs font-semibold underline"
+            onClick={() => {
+              onHistory([]);
+              setHelp(null);
+              setError("");
+            }}
+          >
+            Restart this talk
+          </button>
+        </div>
       ) : null}
       <form
         className="stay-composer mt-4 flex flex-col gap-2"

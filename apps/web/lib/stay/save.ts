@@ -3,6 +3,8 @@ import type {
   StayAddress,
   StayAssessment,
   StayDayEntry,
+  StayError,
+  StayGap,
   StayInProgress,
   StayInvite,
   StayLastPay,
@@ -51,7 +53,7 @@ const VILLAGE_PHASES: StayVillagePhase[] = [
   "walk",
 ];
 
-const SKILLS: StaySkill[] = ["intro", "food", "money", "smalltalk", "manners", "health"];
+const SKILLS: StaySkill[] = ["intro", "food", "money", "smalltalk", "manners", "health", "listening"];
 
 function isPhase(value: unknown): value is StayPhase {
   return typeof value === "string" && (PHASES as string[]).includes(value);
@@ -108,6 +110,9 @@ export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave 
     placementDay: 1,
     basket: [],
     lastPay: null,
+    lessonsSkipped: [],
+    gaps: [],
+    errors: [],
   };
 }
 
@@ -207,10 +212,30 @@ function parseAssessment(raw: unknown): StayAssessment | null {
   if (item.ratings && typeof item.ratings === "object") {
     for (const skill of SKILLS) {
       const value = (item.ratings as Record<string, unknown>)[skill];
-      if (typeof value === "number" && Number.isInteger(value)) ratings[skill] = Math.max(0, Math.min(3, value));
+      if (typeof value === "number" && Number.isInteger(value)) ratings[skill] = Math.max(0, Math.min(4, value));
     }
   }
   return { scene: item.scene.slice(0, 32), day: item.day as number, ratings };
+}
+
+function parseGap(raw: unknown): StayGap | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<StayGap>;
+  if (typeof item.id !== "string" || typeof item.note !== "string") return null;
+  return { id: item.id.slice(0, 64), note: item.note.slice(0, 240) };
+}
+
+function parseError(raw: unknown): StayError | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<StayError>;
+  if (typeof item.said !== "string" || typeof item.correct !== "string") return null;
+  return {
+    id: typeof item.id === "string" ? item.id.slice(0, 64) : `err_${Date.now()}`,
+    topic: typeof item.topic === "string" ? item.topic.slice(0, 48) : "grammar",
+    said: item.said.slice(0, 160),
+    correct: item.correct.slice(0, 160),
+    day: Number.isInteger(item.day) ? (item.day as number) : 0,
+  };
 }
 
 function parseInvite(raw: unknown): StayInvite | null {
@@ -358,6 +383,15 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
       : 1,
     basket: parseBasket(value.basket),
     lastPay: parseLastPay(value.lastPay),
+    lessonsSkipped: Array.isArray(value.lessonsSkipped)
+      ? value.lessonsSkipped.filter((id): id is string => typeof id === "string").slice(0, 40)
+      : [],
+    gaps: Array.isArray(value.gaps)
+      ? value.gaps.map(parseGap).filter((g): g is StayGap => Boolean(g)).slice(-24)
+      : [],
+    errors: Array.isArray(value.errors)
+      ? value.errors.map(parseError).filter((e): e is StayError => Boolean(e)).slice(-80)
+      : [],
   };
 }
 

@@ -12,6 +12,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ track:
     day?: number;
     lessonId?: string;
     answers?: Record<string, string>;
+    skip?: boolean;
   };
   return stayCompleteGrammar(track, user.id, body);
 }
