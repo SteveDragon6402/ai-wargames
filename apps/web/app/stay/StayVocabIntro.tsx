@@ -5,7 +5,7 @@ import { hearStay } from "@/lib/stay/hear";
 import { stayPack } from "@/lib/stay/packs";
 import { persistStayLocal } from "@/lib/stay/save";
 import type { StayTrackId, StayVocabItem } from "@/lib/stay/types";
-import { vocabEmoji } from "@/lib/stay/vocab-emoji";
+import { vocabPictureSrc } from "@/lib/stay/vocab-picture";
 
 export function StayVocabIntro({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
@@ -70,7 +70,7 @@ export function StayVocabIntro({ track }: { track: StayTrackId }) {
     );
   }
 
-  const picture = vocabEmoji(item);
+  const picture = vocabPictureSrc(item);
 
   return (
     <main className="min-h-dvh bg-[#f5efe2] px-4 py-8 text-[#231b12]">
@@ -92,9 +92,8 @@ export function StayVocabIntro({ track }: { track: StayTrackId }) {
         </p>
 
         <div className="mt-6 rounded-3xl border border-[#3c2d1e]/15 bg-[#fbf7ee] px-5 py-8 text-center shadow-[0_12px_40px_rgb(43_29_20/0.08)]">
-          <p className="text-[88px] leading-none" aria-hidden="true">
-            {picture}
-          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={picture} alt="" className="mx-auto h-44 w-44 rounded-2xl object-cover shadow-[0_8px_24px_rgb(43_29_20/0.12)]" />
           <p className="mt-6 font-serif text-4xl font-bold tracking-tight">{item.native}</p>
           {item.article ? <p className="mt-2 text-lg text-[#6e563a]">{item.article}</p> : null}
           <p className="mt-3 text-xl text-[#6e563a]">{item.en}</p>

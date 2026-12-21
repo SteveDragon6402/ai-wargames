@@ -7,6 +7,7 @@ import { stayPack } from "@/lib/stay/packs";
 import { persistStayLocal } from "@/lib/stay/save";
 import { examKindForDay } from "@/lib/stay/engine";
 import type { StayTrackId, StayVocabItem } from "@/lib/stay/types";
+import { vocabPictureSrc } from "@/lib/stay/vocab-picture";
 
 export function StayVocab({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
@@ -92,7 +93,9 @@ export function StayVocab({ track }: { track: StayTrackId }) {
               className="min-h-40 w-full rounded-2xl border border-[#3c2d1e]/20 bg-[#fbf7ee] p-6 text-center"
               onClick={() => setFlipped((v) => !v)}
             >
-              <p className="font-serif text-3xl">{flipped ? card.en : card.native}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={vocabPictureSrc(card)} alt="" className="mx-auto h-32 w-32 rounded-xl object-cover" />
+              <p className="mt-4 font-serif text-3xl">{flipped ? card.en : card.native}</p>
               {flipped && card.article ? <p className="mt-2 text-sm text-[#6e563a]">{card.article}</p> : null}
             </button>
             <button

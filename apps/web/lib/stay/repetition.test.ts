@@ -10,7 +10,9 @@ import {
   returnCounts,
   stayDayRepetition,
 } from "./repetition";
-import { VOCAB_EMOJI_BY_ID, vocabEmoji } from "./vocab-emoji";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { VOCAB_PICTURE_SLUG_BY_ID, vocabPictureSlug, vocabPictureSrc } from "./vocab-picture";
 
 test("every topic from days 1–21 returns at least twice more by day 28", () => {
   for (const track of ["espanol", "aufenthalt"] as const) {
@@ -84,75 +86,29 @@ test("week 4 exam mixes earlier weeks instead of serving only kind w4", () => {
   }
 });
 
-test("vocab pictures are emojis, never empty placeholders", () => {
+test("every stay vocab item has a painted jpeg picture on disk", () => {
+  const publicDir = join(process.cwd(), "public");
+  const slugs = new Set<string>();
   for (const track of ["espanol", "aufenthalt"] as const) {
     const pack = stayPack(track);
     for (const item of pack.vocab) {
-      const emoji = vocabEmoji(item);
-      assert.ok(emoji.length >= 1);
-      assert.notEqual(emoji, "");
-      assert.ok([...emoji].length >= 1 && !/[<>{}#]/.test(emoji) && emoji !== "svg");
+      const slug = vocabPictureSlug(item);
+      slugs.add(slug);
+      assert.equal(VOCAB_PICTURE_SLUG_BY_ID[item.id], slug, item.id);
+      const src = vocabPictureSrc(item);
+      assert.ok(src.startsWith("/stay/vocab/") && src.endsWith(".jpg"), src);
+      assert.ok(!/[<>{}#]/.test(src) && !src.includes("svg"));
+      const file = join(publicDir, src.slice(1));
+      assert.ok(existsSync(file), `missing ${file} for ${item.id} (${item.native})`);
+      assert.ok(statSync(file).size > 8000, `${file} is too small to be a painting`);
+      const header = readFileSync(file).subarray(0, 3);
+      assert.deepEqual([...header], [0xff, 0xd8, 0xff], `${file} is not a jpeg`);
     }
   }
+  assert.ok(slugs.size >= 300, `expected hundreds of unique pictures, got ${slugs.size}`);
 });
 
-test("each stay vocab item has a hand-picked picture, not a domain default", () => {
-  for (const track of ["espanol", "aufenthalt"] as const) {
-    const pack = stayPack(track);
-    for (const item of pack.vocab) {
-      assert.equal(VOCAB_EMOJI_BY_ID[item.id], vocabEmoji(item), item.id);
-      assert.ok(VOCAB_EMOJI_BY_ID[item.id], `${item.id} (${item.native}) needs its own picture`);
-    }
-  }
-});
-
-/** Coloured squares, circles, diamonds and other geometric stand-ins. Arrows and meaning-bearing symbols stay allowed. */
-const GEOMETRIC_SHAPE_EMOJI = new Set([
-  "🟥",
-  "🟧",
-  "🟨",
-  "🟩",
-  "🟦",
-  "🟪",
-  "🟫",
-  "⬛",
-  "⬜",
-  "🔴",
-  "🟠",
-  "🟡",
-  "🟢",
-  "🔵",
-  "🟣",
-  "🟤",
-  "⚫",
-  "⚪",
-  "🔶",
-  "🔷",
-  "🔸",
-  "🔹",
-  "💠",
-  "🔺",
-  "🔻",
-  "◾",
-  "◽",
-  "▪",
-  "▫",
-  "◼",
-  "◻",
-  "🔳",
-  "🔲",
-  "⭕",
-]);
-
-test("vocab pictures are not geometric-shape stand-ins", () => {
-  for (const [id, emoji] of Object.entries(VOCAB_EMOJI_BY_ID)) {
-    const chars = [...emoji];
-    const isShape = GEOMETRIC_SHAPE_EMOJI.has(emoji) || chars.some((ch) => GEOMETRIC_SHAPE_EMOJI.has(ch));
-    assert.equal(isShape, false, `${id} uses geometric shape ${emoji}`);
-  }
-});
-
-test("substring-trap words get the picture that fits the meaning", () => {
+test("sample words map to meaning-fitting picture slugs, not substring traps", () => {
   const es = stayPack("espanol");
   const de = stayPack("aufenthalt");
   const byNative = (pack: ReturnType<typeof stayPack>, native: string) => {
@@ -160,24 +116,24 @@ test("substring-trap words get the picture that fits the meaning", () => {
     assert.ok(item, native);
     return item!;
   };
-  assert.equal(vocabEmoji(byNative(es, "encantado")), "🤝");
-  assert.equal(vocabEmoji(byNative(es, "Sevilla")), "🕌");
-  assert.equal(vocabEmoji(byNative(es, "tortilla")), "🍳");
-  assert.equal(vocabEmoji(byNative(es, "contento")), "😊");
-  assert.equal(vocabEmoji(byNative(es, "manta")), "🛌");
-  assert.equal(vocabEmoji(byNative(es, "amargo")), "😖");
-  assert.equal(vocabEmoji(byNative(es, "amigo")), "🤝");
-  assert.equal(vocabEmoji(byNative(es, "pastilla")), "💊");
-  assert.equal(vocabEmoji(byNative(es, "Andalucía")), "🌞");
-  assert.equal(vocabEmoji(byNative(es, "grande")), "🐘");
-  assert.equal(vocabEmoji(byNative(es, "vacaciones")), "🏖️");
-  assert.equal(vocabEmoji(byNative(es, "vestirse")), "👕");
-  assert.equal(vocabEmoji(byNative(es, "ensaladilla")), "🥗");
-  assert.equal(vocabEmoji(byNative(es, "gustar")), "💛");
-  assert.equal(vocabEmoji(byNative(es, "cine")), "🎬");
-  assert.equal(vocabEmoji(byNative(de, "Tschüss")), "✌️");
-  assert.equal(vocabEmoji(byNative(es, "lo")), "☝️");
-  assert.equal(vocabEmoji(byNative(es, "la")), "👇");
-  assert.equal(vocabEmoji(byNative(es, "los")), "🙌");
-  assert.equal(vocabEmoji(byNative(es, "las")), "👐");
+  assert.equal(vocabPictureSlug(byNative(es, "encantado")), "nice-to-meet-you");
+  assert.equal(vocabPictureSlug(byNative(es, "Sevilla")), "seville");
+  assert.equal(vocabPictureSlug(byNative(es, "tortilla")), "omelette");
+  assert.equal(vocabPictureSlug(byNative(es, "contento")), "glad");
+  assert.equal(vocabPictureSlug(byNative(es, "manta")), "blanket");
+  assert.equal(vocabPictureSlug(byNative(es, "amargo")), "bitter");
+  assert.equal(vocabPictureSlug(byNative(es, "amigo")), "friend");
+  assert.equal(vocabPictureSlug(byNative(es, "pastilla")), "tablet");
+  assert.equal(vocabPictureSlug(byNative(es, "Andalucía")), "andalusia");
+  assert.equal(vocabPictureSlug(byNative(es, "grande")), "big");
+  assert.equal(vocabPictureSlug(byNative(es, "vacaciones")), "holiday");
+  assert.equal(vocabPictureSlug(byNative(es, "vestirse")), "to-get-dressed");
+  assert.equal(vocabPictureSlug(byNative(es, "ensaladilla")), "potato-salad");
+  assert.equal(vocabPictureSlug(byNative(es, "gustar")), "to-be-pleasing");
+  assert.equal(vocabPictureSlug(byNative(es, "cine")), "cinema");
+  assert.equal(vocabPictureSlug(byNative(de, "Tschüss")), "bye");
+  assert.equal(vocabPictureSlug(byNative(es, "lo")), "it-m");
+  assert.equal(vocabPictureSlug(byNative(es, "la")), "it-f");
+  assert.equal(vocabPictureSlug(byNative(es, "los")), "them-m");
+  assert.equal(vocabPictureSlug(byNative(es, "las")), "them-f");
 });
