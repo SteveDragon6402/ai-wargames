@@ -7,6 +7,10 @@ import type { StayTrackId } from "@/lib/stay/types";
 
 export function StayReview({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
+  const fallbackSummary =
+    track === "espanol"
+      ? "A short outing in Carmona — keep the Spanish lines from Café Central and the host."
+      : "A short outing in Bacharach — keep the German lines from the bakery and the host.";
   const [summary, setSummary] = useState("");
   const [gap, setGap] = useState("");
   const [phrases, setPhrases] = useState<{ native: string; en: string }[]>([]);
@@ -27,7 +31,7 @@ export function StayReview({ track }: { track: StayTrackId }) {
     })
       .then((res) => res.json())
       .then((data) => {
-        setSummary(String(data?.summaryEn ?? "A short outing in town."));
+        setSummary(String(data?.summaryEn ?? fallbackSummary));
         setGap(String(data?.gap ?? ""));
         const list = Array.isArray(data?.phrases) ? data.phrases : [];
         setPhrases(list.filter((p: { native?: string }) => p?.native));
@@ -40,7 +44,7 @@ export function StayReview({ track }: { track: StayTrackId }) {
         }
       })
       .catch(() => {
-        setSummary("A short outing in town.");
+        setSummary(fallbackSummary);
       })
       .finally(() => setLoading(false));
   }, [track]);

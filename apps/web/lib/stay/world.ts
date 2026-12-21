@@ -1,5 +1,38 @@
 import type { StayPack, StaySave, StaySkill } from "./types";
 
+export const STAY_SKILLS: StaySkill[] = ["intro", "food", "money", "smalltalk", "manners", "health"];
+
+export const STAY_SKILL_INFO: Record<StaySkill, { label: string }> = {
+  intro: { label: "Introducing yourself" },
+  food: { label: "Food and kitchen" },
+  money: { label: "Numbers and money" },
+  smalltalk: { label: "Talking with people" },
+  manners: { label: "Politeness" },
+  health: { label: "Health and pharmacy" },
+};
+
+/** Mean per skill over recent assessments; skills never rated are left out. */
+export function staySkillProfile(save: StaySave, window = 10): Partial<Record<StaySkill, number>> {
+  const recent = (save.assessments ?? []).slice(-window);
+  const sums: Partial<Record<StaySkill, { total: number; n: number }>> = {};
+  for (const row of recent) {
+    for (const skill of STAY_SKILLS) {
+      const value = row.ratings[skill];
+      if (typeof value !== "number") continue;
+      const bucket = sums[skill] ?? { total: 0, n: 0 };
+      bucket.total += value;
+      bucket.n += 1;
+      sums[skill] = bucket;
+    }
+  }
+  const out: Partial<Record<StaySkill, number>> = {};
+  for (const skill of STAY_SKILLS) {
+    const bucket = sums[skill];
+    if (bucket) out[skill] = Math.round((bucket.total / bucket.n) * 10) / 10;
+  }
+  return out;
+}
+
 export function catalogFor(pack: StayPack, shop: StayPack["catalog"][number]["shop"]) {
   return pack.catalog.filter((item) => item.shop === shop);
 }

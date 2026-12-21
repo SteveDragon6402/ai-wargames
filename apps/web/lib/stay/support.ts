@@ -61,7 +61,10 @@ export async function handleStayCoach(track: StayTrackId, body: Record<string, u
   const pack = stayPack(track);
   const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 2500) : "";
   const result = await jsonFromTool(
-    `English coach after a ${pack.language} conversation in ${pack.town}. Two sentences of praise, one correction, one phrase to reuse.`,
+    `You are an A1 ${pack.language} coach after a conversation in ${pack.town}.
+Write praise, correction, and reuseNative IN ${pack.language} (short A1 sentences). reuseEn is only an English gloss of reuseNative.
+Coach from the learner's actual ${pack.language} lines in the transcript. Never invent English the learner did not say. Never correct English (no "I have 25 years", no "in English we don't use have"). Correct ${pack.language} grammar, usted/Sie, and town phrases they used.
+If the transcript is empty, coach a typical ${pack.language} line from this town's café or bakery.`,
     transcript || "(empty)",
     {
       name: "coach",
@@ -86,7 +89,9 @@ export async function handleStayReview(track: StayTrackId, body: Record<string, 
   const pack = stayPack(track);
   const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 2500) : "";
   const result = await jsonFromTool(
-    `A1 ${pack.language} debrief. Return phrases {native,en} they should keep, and one gap.`,
+    `A1 ${pack.language} debrief of THIS transcript from ${pack.town}.
+summaryEn may be English. phrases[].native must be ${pack.language} lines to keep from the outing (or typical town lines if empty). gap is the ${pack.language} they still need, in ${pack.language} plus a short English gloss if useful.
+Never invent English L1 errors. Never treat the learner as speaking English.`,
     transcript || "(empty)",
     {
       name: "review",
@@ -117,7 +122,8 @@ export async function handleStayTranslate(track: StayTrackId, body: Record<strin
   const pack = stayPack(track);
   const text = typeof body.text === "string" ? body.text.slice(0, 400) : "";
   const result = await jsonFromTool(
-    `Translate between English and ${pack.language} for a beginner in ${pack.town}. JSON {native,en}.`,
+    `Translate between English and ${pack.language} for an A1 guest in ${pack.town}. JSON {native,en}.
+If the input is English, native is the ${pack.language} they should say in town (natural A1, not a calque). If the input is ${pack.language}, en is a short gloss. Do not coach English grammar.`,
     text || "(empty)",
     {
       name: "translate",

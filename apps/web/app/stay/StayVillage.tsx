@@ -20,6 +20,7 @@ import { StayOuting } from "./StayOuting";
 import { StayKitchen, StayCounterShop, StayGrocer, StayMarket } from "./StayShopScenes";
 import { StayPhrasebook } from "./StayPhrasebook";
 import { StaySelectionMenu } from "./StaySelectionMenu";
+import { StaySkills } from "./StaySkills";
 import { StayWallet } from "./StayWallet";
 
 type Phase = StayVillagePhase;
@@ -211,7 +212,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const hostNote = tpl.hostNote;
   const teacher = (save?.teacherNotes ?? []).slice(-6).join("\n");
   const familyEvent = pack.events.find((event) => event.id === "family");
-  const invitePlace = save?.pendingInvite ? placeById(pack, save.pendingInvite.outing) : null;
+  const inviteFriendId = save?.pendingInvite?.friendId ?? pack.friendIds[0];
 
   if (!save) {
     return (
@@ -339,17 +340,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         </a>
       </p>
       <StayWallet pack={pack} cents={save.wallet} note={cashNote} lastPay={save.lastPay} />
-      {save.assessments.length ? (
-        <p className="mb-2 text-xs text-[#ead7b8]">
-          Skills{" "}
-          {Object.entries(save.assessments[save.assessments.length - 1]?.ratings ?? {})
-            .map(([skill, score]) => `${skill}:${score}`)
-            .join(" · ") || "—"}
-        </p>
-      ) : null}
-      {save.teacherNotes.length ? (
-        <p className="mb-2 text-xs text-[#c4b49a]">Teacher: {save.teacherNotes.slice(-2).join(" · ")}</p>
-      ) : null}
+      <StaySkills save={save} />
       <div className="stay-listen mb-3 flex flex-wrap gap-2">
         <button
           type="button"
@@ -471,7 +462,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                 : phase === "family"
                   ? familyEvent?.title ?? host.name
                   : phase === "sick"
-                    ? pack.events.find((event) => event.id === "sick")?.title ?? host.name
+                    ? pack.events.find((event) => event.id === "sick")?.title ??
+                      (pack.id === "espanol" ? "En cama" : "Im Krankenzimmer")
                     : phase === "friends"
                       ? place?.label ?? pack.friendsPlaceId
                       : place?.label ?? host.name
@@ -503,18 +495,26 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                       onClick: () => goPlace(p.id),
                     }))
                 : [
-                    ...(phase === "friends" && invitePlace && save.pendingInvite
-                      ? [
-                          {
-                            id: "invite-out",
+                    ...(phase === "friends" && playerTurns >= 2
+                      ? (() => {
+                          const friendName =
+                            personById(pack, inviteFriendId)?.name ?? (pack.id === "espanol" ? "amigos" : "Freunden");
+                          const preferred =
+                            (save.pendingInvite ? placeById(pack, save.pendingInvite.outing) : null) ??
+                            pack.places.find((p) => p.kind === "cinema");
+                          const rest = pack.places.filter(
+                            (p) =>
+                              (p.kind === "cinema" || p.kind === "park" || p.kind === "sport") &&
+                              p.id !== preferred?.id,
+                          );
+                          return [preferred, ...rest].filter((p): p is NonNullable<typeof p> => Boolean(p)).map((p, i) => ({
+                            id: `invite-${p.id}`,
                             label:
-                              pack.id === "espanol"
-                                ? `${invitePlace.label} con ${personById(pack, save.pendingInvite.friendId)?.name ?? "amigos"} →`
-                                : `${invitePlace.label} mit ${personById(pack, save.pendingInvite.friendId)?.name ?? "Freunden"} →`,
-                            primary: true,
-                            onClick: () => goPlace(save.pendingInvite!.outing, "outing"),
-                          },
-                        ]
+                              pack.id === "espanol" ? `${p.label} con ${friendName} →` : `${p.label} mit ${friendName} →`,
+                            primary: i === 0,
+                            onClick: () => goPlace(p.id, "outing"),
+                          }));
+                        })()
                       : []),
                     ...doneAction,
                   ]

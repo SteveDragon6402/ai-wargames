@@ -186,16 +186,16 @@ export function StayConversation({
 
   return (
     <section className="sj-sheet stay-talk">
-      <div className="flex items-start gap-3">
+      <div className="stay-talk-header flex items-start gap-3">
         {people.map((person) => (
           <StayAvatar key={person.id} initials={person.initials} hue={person.hue} name={person.name} />
         ))}
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8b5e34]">{pack.language}</p>
-          <h2 className="font-serif text-2xl font-bold">{people.map((p) => p.name).join(" · ")}</h2>
+          <p className="stay-talk-kicker">{pack.language}</p>
+          <h2 className="stay-talk-name font-serif text-2xl font-bold">{people.map((p) => p.name).join(" · ")}</h2>
         </div>
       </div>
-      <div className="mt-4 max-h-[42vh] space-y-3 overflow-y-auto pb-4">
+      <div className="stay-talk-history mt-4 max-h-[42vh] min-h-[8rem] space-y-3 overflow-y-auto pb-4">
         {history.map((turn, i) => {
           const speaker = speakerOf(turn);
           return (
@@ -204,7 +204,7 @@ export function StayConversation({
               className={turn.who === "you" ? "sj-you" : "sj-line"}
               data-voice={turn.who === "them" ? speaker.character : undefined}
             >
-              <span className="text-[11px] font-bold uppercase tracking-wide text-[#8b5e34]">
+              <span className="stay-talk-speaker">
                 {turn.who === "you" ? "You" : speaker.name}
               </span>
               <br />
@@ -231,7 +231,7 @@ export function StayConversation({
         </p>
       ) : null}
       <form
-        className="sj-composer mt-4 flex flex-col gap-2"
+        className="stay-composer mt-4 flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void send(draft.trim());

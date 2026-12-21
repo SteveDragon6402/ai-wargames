@@ -5,8 +5,22 @@ import { stayPack } from "@/lib/stay/packs";
 import { loadStayLocal } from "@/lib/stay/save";
 import type { StayTrackId } from "@/lib/stay/types";
 
+const FALLBACK = {
+  espanol: {
+    praise: "Has usado el español en Carmona. Sigue hablando con Doña Carmen y Pepa.",
+    correction: "Con Doña Carmen, usa usted: «Quisiera un café con leche, por favor.»",
+    reuse: "Quisiera un café con leche, por favor.",
+  },
+  aufenthalt: {
+    praise: "Du hast in Bacharach Deutsch gesprochen. Weiter so mit Frau Keller und Otto.",
+    correction: "Mit Frau Keller bitte Sie: «Ich möchte ein Brötchen, bitte.»",
+    reuse: "Ich möchte ein Brötchen, bitte.",
+  },
+} as const;
+
 export function StayCoach({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
+  const fallback = FALLBACK[track];
   const [praise, setPraise] = useState("");
   const [correction, setCorrection] = useState("");
   const [reuse, setReuse] = useState("");
@@ -27,13 +41,14 @@ export function StayCoach({ track }: { track: StayTrackId }) {
     })
       .then((res) => res.json())
       .then((data) => {
-        setPraise(String(data?.praise ?? "You showed up in town and used the language."));
-        setCorrection(String(data?.correction ?? "Keep the host's form of address."));
-        setReuse(String(data?.reuseNative ?? "") + (data?.reuseEn ? ` — ${data.reuseEn}` : ""));
+        setPraise(String(data?.praise ?? fallback.praise));
+        setCorrection(String(data?.correction ?? fallback.correction));
+        setReuse(String(data?.reuseNative ?? fallback.reuse) + (data?.reuseEn ? ` — ${data.reuseEn}` : ""));
       })
       .catch(() => {
-        setPraise("You showed up in town and used the language.");
-        setCorrection("Keep the host's form of address.");
+        setPraise(fallback.praise);
+        setCorrection(fallback.correction);
+        setReuse(fallback.reuse);
       })
       .finally(() => setLoading(false));
   }, [track]);

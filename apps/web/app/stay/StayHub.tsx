@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { StayChrome, StayDayEntry, StayTrackId } from "@/lib/stay/types";
+import { StaySkills } from "@/app/stay/StaySkills";
+import type { StayChrome, StayDayEntry, StaySave, StayTrackId } from "@/lib/stay/types";
 
 interface TodayPayload {
   pack: { id: StayTrackId; label: string; town: string; language: string };
@@ -10,7 +11,7 @@ interface TodayPayload {
   entry: StayDayEntry;
   next: { href: string; cta: string; detail: string };
   chrome: StayChrome;
-  save: { streak?: number };
+  save: StaySave;
   placed?: boolean;
 }
 
@@ -81,6 +82,7 @@ export function StayHub({ track }: { track: StayTrackId }) {
         ) : (
           <p className="mt-4 text-[15px] text-[#6e563a]">Morning lesson, then the town — café or bakery, shop, meals, friends. About half an hour.</p>
         )}
+        {data.save ? <div className="mt-5 text-left"><StaySkills save={data.save} /></div> : null}
         <button
           type="button"
           onClick={() => {

@@ -67,16 +67,57 @@
   color: #fbf7ee;
   font-weight: 700;
   flex-shrink: 0;
+  border: 3px solid #231b12;
+  box-shadow: 0 0 0 2px #fbf7ee;
+  text-shadow: 0 1px 0 #231b12, 0 0 3px #231b12;
 }
 .stay-wallet {
   margin-bottom: 12px;
 }
-.stay-talk .sj-composer {
+.stay-talk {
+  color: #231b12;
+  position: relative;
+  z-index: 2;
+}
+.stay-talk-header {
+  position: relative;
+  z-index: 3;
+}
+.stay-talk-kicker {
+  color: #8b5e34;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.stay-talk-name,
+.stay-talk h2 {
+  color: #231b12;
+}
+.stay-talk-speaker {
+  color: #7a2e22;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stay-talk .sj-line,
+.stay-talk .sj-you {
+  color: #231b12;
+}
+.stay-talk .sj-line {
+  font-size: 18px;
+  line-height: 1.45;
+}
+.stay-composer {
   position: static;
   z-index: auto;
   margin-inline: 0;
   padding: 0;
-  background: none;
+  background: #f4ead6;
+  border: 1px solid rgb(60 45 30 / 0.18);
+  border-radius: 14px;
+  padding: 10px;
 }
 .stay-cinema-panel {
   background: #1a1210;

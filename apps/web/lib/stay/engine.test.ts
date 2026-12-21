@@ -31,6 +31,31 @@ test("both stays are 28-day loops with weekly exams on days 7, 14, 21, 28", () =
   }
 });
 
+test("weekly papers are distinct and scaled by week", () => {
+  for (const track of ["espanol", "aufenthalt"] as const) {
+    const pack = stayPack(track);
+    const first = (kind: "w1" | "w2" | "w3" | "w4") =>
+      pack.exam.find((item) => item.kind === kind && item.section === "listening")?.stimulusNative;
+    const weeks = [first("w1"), first("w2"), first("w3"), first("w4")];
+    assert.equal(new Set(weeks).size, 4, `${track} week-1 listening lines must differ`);
+    const blob = (kind: "w1" | "w2" | "w3" | "w4") =>
+      pack.exam.filter((item) => item.kind === kind).map((item) => item.stimulusNative || item.prompt).join("|");
+    assert.notEqual(blob("w1"), blob("w2"));
+    assert.notEqual(blob("w2"), blob("w3"));
+    assert.notEqual(blob("w3"), blob("w4"));
+    const ids = pack.exam.map((item) => item.id);
+    assert.equal(new Set(ids).size, ids.length);
+  }
+  const es = stayPack("espanol");
+  assert.match(es.exam.find((i) => i.id === "es_w2_l1")?.stimulusNative ?? "", /jamón/);
+  assert.match(es.exam.find((i) => i.id === "es_w3_l1")?.stimulusNative ?? "", /cine/);
+  assert.match(es.exam.find((i) => i.id === "es_w4_l1")?.stimulusNative ?? "", /garganta/);
+  const de = stayPack("aufenthalt");
+  assert.match(de.exam.find((i) => i.id === "de_w2_l1")?.stimulusNative ?? "", /Pils/);
+  assert.match(de.exam.find((i) => i.id === "de_w3_l1")?.stimulusNative ?? "", /Kino/);
+  assert.match(de.exam.find((i) => i.id === "de_w4_l1")?.stimulusNative ?? "", /Hals/);
+});
+
 test("Spanish café is the boulangerie counterpart; German uses the bakery", () => {
   const es = stayPack("espanol").places.find((p) => p.frenchEquivalent === "boulangerie");
   const de = stayPack("aufenthalt").places.find((p) => p.frenchEquivalent === "boulangerie");
