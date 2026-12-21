@@ -16,9 +16,11 @@ import type { StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillage
 import { applyGates, catalogFor, pendingEvent, personById, placeById, recipeTotal, recordAssessment, suggestRecipe } from "@/lib/stay/world";
 import { StayArt } from "./StayArt";
 import { StayConversation, type StayTalkShopEvent } from "./StayConversation";
+import { StayOuting } from "./StayOuting";
 import { StayKitchen, StayCounterShop, StayGrocer, StayMarket } from "./StayShopScenes";
 import { StayPhrasebook } from "./StayPhrasebook";
 import { StaySelectionMenu } from "./StaySelectionMenu";
+import { StayWallet } from "./StayWallet";
 
 type Phase = StayVillagePhase;
 
@@ -83,6 +85,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       }
       const play = today?.day ?? Math.min(28, merged.day + 1);
       setDay(play);
+      const row = pack.plan.find((plan) => plan.day === play);
+      if (row?.cook) setRecipe(suggestRecipe(pack, merged.cooked));
       const pending = merged.inProgress;
       if (pending && pending.day === play && pending.villagePhase) {
         setPhase(pending.villagePhase);
@@ -110,7 +114,11 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     return [...new Set([...fromPlan, ...(save?.unlocked ?? []), ...(save?.teacherUnlocked ?? [])])];
   }, [day, pack, save]);
 
-  const hideText = hideStayNpcText(day, phase === "morning" ? "host" : place?.id ?? phase, save?.listeningMode ?? "auto", save?.visits[place?.id ?? ""] ?? 0);
+  const hideScene =
+    phase === "morning" ? "host" : phase === "family" || phase === "sick" || phase === "friends" || phase === "outing" ? phase : place?.id ?? phase;
+  const hideVisits =
+    phase === "family" || phase === "sick" || phase === "friends" || phase === "outing" ? 0 : (save?.visits[place?.id ?? ""] ?? 0);
+  const hideText = hideStayNpcText(day, hideScene, save?.listeningMode ?? "auto", hideVisits);
 
   function absorbShop(event: StayTalkShopEvent) {
     if (!save) return;
@@ -202,6 +210,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const playerTurns = history.filter((t) => t.who === "you").length;
   const hostNote = tpl.hostNote;
   const teacher = (save?.teacherNotes ?? []).slice(-6).join("\n");
+  const familyEvent = pack.events.find((event) => event.id === "family");
+  const invitePlace = save?.pendingInvite ? placeById(pack, save.pendingInvite.outing) : null;
 
   if (!save) {
     return (
@@ -272,13 +282,26 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       ]
     : [];
 
-  function pay(cents: number) {
+  function pay(cents: number, labels?: string[]) {
     if (!save) return false;
     if (save.wallet < cents) {
       setError(pack.id === "espanol" ? "No hay bastante dinero." : "Nicht genug Geld.");
       return false;
     }
-    void persist({ ...save, wallet: save.wallet - cents, basket: [] }, `${track}_pay`);
+    void persist(
+      {
+        ...save,
+        wallet: save.wallet - cents,
+        basket: [],
+        lastPay: {
+          cents,
+          labels: labels ?? save.basket.map((row) => `${row.qty}× ${row.id}`),
+          placeId: placeId ?? place?.id ?? "",
+          at: new Date().toISOString(),
+        },
+      },
+      `${track}_pay`,
+    );
     setCashNote("");
     return true;
   }
@@ -315,6 +338,18 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           {pack.chrome.translate}
         </a>
       </p>
+      <StayWallet pack={pack} cents={save.wallet} note={cashNote} lastPay={save.lastPay} />
+      {save.assessments.length ? (
+        <p className="mb-2 text-xs text-[#ead7b8]">
+          Skills{" "}
+          {Object.entries(save.assessments[save.assessments.length - 1]?.ratings ?? {})
+            .map(([skill, score]) => `${skill}:${score}`)
+            .join(" · ") || "—"}
+        </p>
+      ) : null}
+      {save.teacherNotes.length ? (
+        <p className="mb-2 text-xs text-[#c4b49a]">Teacher: {save.teacherNotes.slice(-2).join(" · ")}</p>
+      ) : null}
       <div className="stay-listen mb-3 flex flex-wrap gap-2">
         <button
           type="button"
@@ -400,7 +435,24 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         </>
       ) : null}
 
-      {phase === "morning" || phase === "family" || phase === "sick" || phase === "outing" || phase === "friends" ? (
+      {phase === "outing" ? (
+        <StayOuting
+          pack={pack}
+          kind={place?.kind === "cinema" ? "cinema" : place?.kind === "sport" ? "sport" : "park"}
+          friend={personById(pack, place?.npcId ?? pack.friendIds[0]) ?? host}
+          day={day}
+          hostNote={hostNote}
+          memory={(save.memories[place?.npcId ?? host.id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+          teacher={teacher}
+          history={history}
+          onHistory={onHistory}
+          onShop={absorbShop}
+          hideText={hideText}
+          onDone={() => void finishVillage()}
+        />
+      ) : null}
+
+      {phase === "morning" || phase === "family" || phase === "sick" || phase === "friends" ? (
         <>
           <StayArt
             pack={pack}
@@ -411,16 +463,18 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                   ? "family"
                   : phase === "sick"
                     ? "sick"
-                    : phase === "friends"
-                      ? "friends"
-                      : (place?.sceneKind ?? "park")
+                    : "friends"
             }
             label={
               phase === "morning"
                 ? host.name
-                : phase === "friends"
-                  ? place?.label ?? pack.friendsPlaceId
-                  : place?.label ?? host.name
+                : phase === "family"
+                  ? familyEvent?.title ?? host.name
+                  : phase === "sick"
+                    ? pack.events.find((event) => event.id === "sick")?.title ?? host.name
+                    : phase === "friends"
+                      ? place?.label ?? pack.friendsPlaceId
+                      : place?.label ?? host.name
             }
           />
           <StayConversation
@@ -448,7 +502,22 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                       primary: p.id === tpl.errandPlaceId,
                       onClick: () => goPlace(p.id),
                     }))
-                : doneAction
+                : [
+                    ...(phase === "friends" && invitePlace && save.pendingInvite
+                      ? [
+                          {
+                            id: "invite-out",
+                            label:
+                              pack.id === "espanol"
+                                ? `${invitePlace.label} con ${personById(pack, save.pendingInvite.friendId)?.name ?? "amigos"} →`
+                                : `${invitePlace.label} mit ${personById(pack, save.pendingInvite.friendId)?.name ?? "Freunden"} →`,
+                            primary: true,
+                            onClick: () => goPlace(save.pendingInvite!.outing, "outing"),
+                          },
+                        ]
+                      : []),
+                    ...doneAction,
+                  ]
             }
           />
         </>

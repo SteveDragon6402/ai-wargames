@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stayPack } from "./packs";
+import { emptyStaySave, parseStaySave } from "./save";
 
 const FRENCH_PLACES = [
   "boulangerie",
@@ -37,6 +38,30 @@ test("stay places do not reuse French scene photos", () => {
   assert.equal(blob.includes("/sejour/"), false);
   assert.equal(blob.includes(".jpg"), false);
   assert.equal(blob.includes(".png"), false);
+});
+
+test("stay lastPay round-trips on the save", () => {
+  const save = emptyStaySave("espanol", "cafe");
+  save.lastPay = { cents: 600, labels: ["1× tomates"], placeId: "tienda", at: "2026-12-21T00:00:00.000Z" };
+  const parsed = parseStaySave(save, "espanol");
+  assert.equal(parsed?.lastPay?.cents, 600);
+  assert.deepEqual(parsed?.lastPay?.labels, ["1× tomates"]);
+});
+
+test("stay cinema clips use Spanish or German Extra media, not French photos", () => {
+  for (const track of ["espanol", "aufenthalt"] as const) {
+    const pack = stayPack(track);
+    assert.ok(pack.clips.length >= 2, `${track} needs cinema clips`);
+    for (const clip of pack.clips) {
+      assert.ok(clip.youtubeId.length >= 8, `${clip.id} missing youtubeId`);
+      assert.equal(clip.youtubeQuery.includes("Amélie") || clip.youtubeQuery.includes("Amelie"), false);
+      const blob = JSON.stringify(clip);
+      assert.equal(blob.includes("/sejour/"), false);
+      assert.equal(blob.includes(".jpg"), false);
+      assert.ok(clip.lines.length >= 3);
+    }
+  }
+  assert.notEqual(stayPack("espanol").clips[0].youtubeId, stayPack("aufenthalt").clips[0].youtubeId);
 });
 
 test("hosts and towns are distinct from Le Séjour and Die Querschrift", () => {

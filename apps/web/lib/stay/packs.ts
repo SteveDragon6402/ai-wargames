@@ -1,4 +1,5 @@
 import { AUFENTHALT_CATALOG } from "@/app/aufenthalt/content/catalog";
+import { AUFENTHALT_CLIPS } from "@/app/aufenthalt/content/clips";
 import { AUFENTHALT_EVENTS } from "@/app/aufenthalt/content/events";
 import { AUFENTHALT_EXAM } from "@/app/aufenthalt/content/exam";
 import { AUFENTHALT_GRAMMAR } from "@/app/aufenthalt/content/grammar";
@@ -11,6 +12,7 @@ import { AUFENTHALT_VOCAB } from "@/app/aufenthalt/content/vocab";
 import { GERMAN_STEMS } from "@/app/aufenthalt/lib/german";
 import { AUFENTHALT_CHARACTER_VOICES, AUFENTHALT_TTS_MODEL } from "@/app/aufenthalt/lib/voices";
 import { ESPANOL_CATALOG } from "@/app/espanol/content/catalog";
+import { ESPANOL_CLIPS } from "@/app/espanol/content/clips";
 import { ESPANOL_EVENTS } from "@/app/espanol/content/events";
 import { ESPANOL_EXAM } from "@/app/espanol/content/exam";
 import { ESPANOL_GRAMMAR } from "@/app/espanol/content/grammar";
@@ -75,6 +77,7 @@ const ESPANOL_PACK: StayPack = {
   recipes: ESPANOL_RECIPES,
   utensils: ESPANOL_UTENSILS,
   events: ESPANOL_EVENTS,
+  clips: ESPANOL_CLIPS,
   friendIds: ["lucia", "rafa", "pilar"],
   familyId: "jorge",
   pharmacistId: "ines",
@@ -125,6 +128,7 @@ const AUFENTHALT_PACK: StayPack = {
   recipes: AUFENTHALT_RECIPES,
   utensils: AUFENTHALT_UTENSILS,
   events: AUFENTHALT_EVENTS,
+  clips: AUFENTHALT_CLIPS,
   friendIds: ["lena", "max", "heinz"],
   familyId: "jakob",
   pharmacistId: "anke",

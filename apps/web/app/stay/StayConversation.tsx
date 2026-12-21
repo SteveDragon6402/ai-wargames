@@ -185,7 +185,7 @@ export function StayConversation({
   }
 
   return (
-    <section className="sj-sheet">
+    <section className="sj-sheet stay-talk">
       <div className="flex items-start gap-3">
         {people.map((person) => (
           <StayAvatar key={person.id} initials={person.initials} hue={person.hue} name={person.name} />

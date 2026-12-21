@@ -250,6 +250,41 @@ export interface StayEventSpec {
   intro: string;
 }
 
+export interface StayCinemaLine {
+  speaker: string;
+  character: string;
+  native: string;
+  en: string;
+  shot: string;
+  emoji: string;
+  sceneKind: StaySceneKind;
+}
+
+export interface StayCinemaClip {
+  id: string;
+  youtubeId: string;
+  youtubeQuery: string;
+  title: string;
+  film: string;
+  year: number;
+  level: 1 | 2 | 3;
+  context: string;
+  lines: StayCinemaLine[];
+  words: { native: string; en: string }[];
+  question: {
+    prompt: string;
+    promptEn: string;
+    choices: { native: string; en: string; correct?: boolean }[];
+  };
+}
+
+export interface StayLastPay {
+  cents: number;
+  labels: string[];
+  placeId: string;
+  at: string;
+}
+
 export interface StayPack {
   id: StayTrackId;
   saveKey: string;
@@ -281,6 +316,7 @@ export interface StayPack {
   recipes: StayRecipe[];
   utensils: StayUtensil[];
   events: StayEventSpec[];
+  clips: StayCinemaClip[];
   friendIds: string[];
   familyId: string;
   pharmacistId: string;
@@ -377,6 +413,7 @@ export interface StaySave {
   placed: boolean;
   placementDay: number;
   basket: { id: string; qty: number }[];
+  lastPay: StayLastPay | null;
 }
 
 export interface StayExamAttempt {

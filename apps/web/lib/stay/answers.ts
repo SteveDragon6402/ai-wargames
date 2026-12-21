@@ -140,7 +140,17 @@ export function scoreStayGrammarAnswers(
 export function hideStayNpcText(courseDay: number, scene: string, mode: StayListeningModeLike, visits = 0): boolean {
   if (mode === "off") return false;
   if (mode === "on") return true;
-  if (scene === "homemeal" || scene === "meal" || scene === "kitchen") return false;
+  if (
+    scene === "homemeal" ||
+    scene === "meal" ||
+    scene === "kitchen" ||
+    scene === "family" ||
+    scene === "sick" ||
+    scene === "friends" ||
+    scene === "outing"
+  ) {
+    return false;
+  }
   if (scene === "host" && courseDay >= 8) return true;
   if (scene !== "host" && visits >= 2) return true;
   return false;

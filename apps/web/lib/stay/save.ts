@@ -5,6 +5,7 @@ import type {
   StayDayEntry,
   StayInProgress,
   StayInvite,
+  StayLastPay,
   StayListeningMode,
   StayPhase,
   StayPhrase,
@@ -106,6 +107,21 @@ export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave 
     placed: false,
     placementDay: 1,
     basket: [],
+    lastPay: null,
+  };
+}
+
+function parseLastPay(raw: unknown): StayLastPay | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Partial<StayLastPay>;
+  if (typeof value.cents !== "number" || !Number.isFinite(value.cents)) return null;
+  return {
+    cents: Math.max(0, Math.round(value.cents)),
+    labels: Array.isArray(value.labels)
+      ? value.labels.filter((label): label is string => typeof label === "string").map((label) => label.slice(0, 80)).slice(0, 12)
+      : [],
+    placeId: typeof value.placeId === "string" ? value.placeId.slice(0, 32) : "",
+    at: typeof value.at === "string" ? value.at : "",
   };
 }
 
@@ -341,6 +357,7 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
       ? Math.max(1, Math.min(STAY_MAX_DAY, value.placementDay as number))
       : 1,
     basket: parseBasket(value.basket),
+    lastPay: parseLastPay(value.lastPay),
   };
 }
 

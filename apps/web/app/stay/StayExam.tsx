@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
+import { shuffleTiles } from "@/lib/stay/answers";
 import { stayPack } from "@/lib/stay/packs";
 import { persistStayLocal } from "@/lib/stay/save";
 import { isStayExamKind, type StayExamItem, type StayExamKind, type StayTrackId } from "@/lib/stay/types";
@@ -121,7 +122,7 @@ export function StayExam({ track }: { track: StayTrackId }) {
             <p className="mt-2">{item.prompt}</p>
             {item.options ? (
               <div className="mt-3 grid gap-2">
-                {item.options.map((opt) => (
+                {shuffleTiles(item.options, item.id).map((opt) => (
                   <label key={opt} className="flex min-h-11 items-center gap-2">
                     <input
                       type="radio"

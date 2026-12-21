@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatEuro } from "@/lib/stay/money";
 import type { StayCatalogItem, StayPack, StayPerson, StayRecipe, StaySceneKind, StayTurn, StayUtensil } from "@/lib/stay/types";
 import { StayArt } from "./StayArt";
@@ -55,7 +55,7 @@ export function StayCounterShop({
   hideText?: boolean;
   wallet: number;
   cashNote?: string;
-  onPay: (cents: number) => boolean;
+  onPay: (cents: number, labels?: string[]) => boolean;
   actions?: StayTalkAction[];
 }) {
   const [counter, setCounter] = useState<{ id: string; qty: number }[]>([]);
@@ -106,7 +106,13 @@ export function StayCounterShop({
           type="button"
           className="mb-3 min-h-11 rounded-xl bg-[#7a2e22] px-4 font-bold text-[#fbf7ee]"
           onClick={() => {
-            if (onPay(total)) setCounter([]);
+            if (
+              onPay(
+                total,
+                counter.map((row) => `${row.qty}× ${byId[row.id]?.native ?? row.id}`),
+              )
+            )
+              setCounter([]);
           }}
         >
           {pack.chrome.pay} · {formatEuro(total)}
@@ -154,33 +160,68 @@ export function StayGrocer({
   hideText?: boolean;
   wallet: number;
   cashNote?: string;
-  onPay: (cents: number) => boolean;
+  onPay: (cents: number, labels?: string[]) => boolean;
   onBasket: (items: { id: string; qty: number }[]) => void;
   actions?: StayTalkAction[];
+  groupByAisle?: boolean;
 }) {
   const [basket, setBasket] = useState<{ id: string; qty: number }[]>([]);
+  const skipBasket = useRef(true);
+  const onBasketRef = useRef(rest.onBasket);
+  onBasketRef.current = rest.onBasket;
   const byId = useMemo(() => Object.fromEntries(items.map((item) => [item.id, item])), [items]);
   const total = basket.reduce((sum, row) => sum + (byId[row.id]?.price ?? 0) * row.qty, 0);
+  const aisles = useMemo(() => {
+    if (!rest.groupByAisle) return [["", items] as const];
+    const map = new Map<string, StayCatalogItem[]>();
+    for (const item of items) {
+      const key = item.aisle ?? (pack.id === "espanol" ? "pasillo" : "Gang");
+      const list = map.get(key) ?? [];
+      list.push(item);
+      map.set(key, list);
+    }
+    return [...map.entries()];
+  }, [items, pack.id, rest.groupByAisle]);
+
+  useEffect(() => {
+    if (skipBasket.current) {
+      skipBasket.current = false;
+      return;
+    }
+    onBasketRef.current(basket);
+  }, [basket]);
 
   function add(id: string) {
-    const next = basket.map((row) => ({ ...row }));
-    const found = next.find((row) => row.id === id);
-    if (found) found.qty += 1;
-    else next.push({ id, qty: 1 });
-    setBasket(next);
-    rest.onBasket(next);
+    setBasket((curr) => {
+      const next = curr.map((row) => ({ ...row }));
+      const found = next.find((row) => row.id === id);
+      if (found) found.qty += 1;
+      else next.push({ id, qty: 1 });
+      return next;
+    });
   }
 
   return (
     <>
       <StayArt pack={pack} sceneKind={rest.sceneKind} label={rest.label} />
       <StayWallet pack={pack} cents={rest.wallet} note={rest.cashNote} />
-      <p className="mb-2 text-sm font-semibold text-[#fbf7ee]">Shelves — point, then talk at the counter</p>
-      <div className="stay-shelf mb-3">
-        {items.map((item) => (
-          <ItemChip key={item.id} item={item} onClick={() => add(item.id)} />
-        ))}
-      </div>
+      <p className="mb-2 text-sm font-semibold text-[#fbf7ee]">
+        {rest.groupByAisle
+          ? pack.id === "espanol"
+            ? "Pasillos — toma y paga en caja"
+            : "Gänge — nehmen, dann zur Kasse"
+          : "Shelves — point, then talk at the counter"}
+      </p>
+      {aisles.map(([aisle, shelf]) => (
+        <div key={aisle || "shelf"} className="mb-3">
+          {aisle ? <p className="mb-1 text-xs font-bold uppercase tracking-widest text-[#ead7b8]">{aisle}</p> : null}
+          <div className="stay-shelf">
+            {shelf.map((item) => (
+              <ItemChip key={item.id} item={item} onClick={() => add(item.id)} />
+            ))}
+          </div>
+        </div>
+      ))}
       <div className="stay-counter mb-3">
         {basket.length ? (
           basket.map((row) => (
@@ -197,7 +238,13 @@ export function StayGrocer({
           type="button"
           className="mb-3 min-h-11 rounded-xl bg-[#7a2e22] px-4 font-bold text-[#fbf7ee]"
           onClick={() => {
-            if (rest.onPay(total)) setBasket([]);
+            if (
+              rest.onPay(
+                total,
+                basket.map((row) => `${row.qty}× ${byId[row.id]?.native ?? row.id}`),
+              )
+            )
+              setBasket([]);
           }}
         >
           {pack.chrome.pay} · {formatEuro(total)}
@@ -225,7 +272,7 @@ export function StayGrocer({
 }
 
 export function StayMarket(props: Parameters<typeof StayGrocer>[0]) {
-  return <StayGrocer {...props} />;
+  return <StayGrocer {...props} groupByAisle />;
 }
 
 export function StayKitchen({
@@ -238,13 +285,17 @@ export function StayKitchen({
   onDone: () => void;
 }) {
   const [step, setStep] = useState(0);
+  const [holding, setHolding] = useState<string | null>(null);
   const utensils = pack.utensils.filter((u) => recipe.utensils.includes(u.id));
   const current = recipe.steps[step];
   const done = step >= recipe.steps.length;
 
   function drop(itemId: string, utensil: StayUtensil) {
     if (!current) return;
-    if (itemId === current.item && utensil.id === current.into) setStep((n) => n + 1);
+    if (itemId === current.item && utensil.id === current.into) {
+      setStep((n) => n + 1);
+      setHolding(null);
+    }
   }
 
   const tray = done
@@ -273,7 +324,8 @@ export function StayKitchen({
               type="button"
               draggable
               onDragStart={(e) => e.dataTransfer.setData("text/plain", item.id)}
-              className="stay-item"
+              onClick={() => setHolding(item.id)}
+              className={`stay-item ${holding === item.id ? "ring-2 ring-[#7a2e22]" : ""}`}
             >
               {item.icon} {item.native}
             </button>
@@ -285,6 +337,9 @@ export function StayKitchen({
               key={utensil.id}
               className={`stay-utensil ${current && utensil.id === current.into ? "is-hot" : ""}`}
               onDragOver={(e) => e.preventDefault()}
+              onClick={() => {
+                if (holding) drop(holding, utensil);
+              }}
               onDrop={(e) => {
                 e.preventDefault();
                 drop(e.dataTransfer.getData("text/plain"), utensil);
