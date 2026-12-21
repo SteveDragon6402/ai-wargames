@@ -2,29 +2,35 @@ import { NextResponse } from "next/server";
 import { todayIsoInTz } from "@/lib/db";
 import { isStayExamKind } from "./types";
 import { latinAnswersMatch, scoreStayGrammarAnswers, STAY_GRAMMAR_PASS_PERCENT } from "./answers";
+import { selectExamItems } from "./exam-select";
 import {
   applyVocabAnswers,
   examKindForDay,
-  grammarForDay,
   markExamDone,
   markGrammarDone,
+  markHostDone,
   markVillageDone,
   markVocabDone,
+  markVocabIntroDone,
+  newVocabForDay,
   nextHref,
+  recordBringBackMisses,
   templateFor,
   vocabForDay,
 } from "./engine";
+import { grammarWithReview } from "./repetition";
 import { loadStaySave, persistStaySave } from "./load";
 import { stayPack } from "./packs";
 import { entryFor, playDay } from "./save";
-import type { StayExamKind, StayTrackId } from "./types";
+import type { StayBringBackMiss, StayExamKind, StayTrackId } from "./types";
 
 export async function stayToday(track: StayTrackId, userId: string, timezone: string) {
   const pack = stayPack(track);
   const save = await loadStaySave(track, userId);
   const day = playDay(save);
-  const lesson = grammarForDay(pack, day);
+  const lesson = grammarWithReview(pack, day);
   const tpl = templateFor(pack, day);
+  const introWords = newVocabForDay(pack, day);
   const next = nextHref(pack, save);
   return NextResponse.json({
     pack: { id: pack.id, label: pack.label, town: pack.town, language: pack.language },
@@ -32,6 +38,7 @@ export async function stayToday(track: StayTrackId, userId: string, timezone: st
     maxDay: 28,
     save,
     lesson,
+    introWords,
     plan: tpl,
     entry: entryFor(save, day),
     next: save.placed ? next : { href: pack.placementHref, cta: pack.chrome.placement, detail: "Sit the placement before day one." },
@@ -48,7 +55,7 @@ export async function stayCompleteGrammar(
   const pack = stayPack(track);
   const save = await loadStaySave(track, userId);
   const day = body.day ?? playDay(save);
-  const lesson = pack.grammar.find((row) => row.id === body.lessonId) ?? grammarForDay(pack, day);
+  const lesson = grammarWithReview(pack, day);
   if (body.skip) {
     const already = save.lessonsSkipped.includes(lesson.id);
     const skipped = already
@@ -85,16 +92,52 @@ export async function stayCompleteGrammar(
 export async function stayCompleteVillage(
   track: StayTrackId,
   userId: string,
-  body: { day?: number; playerLines?: string[] },
+  body: { day?: number; playerLines?: string[]; slot?: "c1" | "c2" },
 ) {
   const pack = stayPack(track);
   const save = await loadStaySave(track, userId);
   const day = body.day ?? playDay(save);
   const lines = Array.isArray(body.playerLines) ? body.playerLines.filter((l): l is string => typeof l === "string") : [];
-  const result = markVillageDone(save, day, pack, lines);
+  const result =
+    body.slot === "c1" ? markHostDone(save, day, pack, lines) : markVillageDone(save, day, pack, lines);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
-  await persistStaySave(track, result, `${track}_village`, { day }, userId);
-  return NextResponse.json({ ok: true, save: result, next: nextHref(pack, result) });
+  await persistStaySave(track, result, body.slot === "c1" ? `${track}_host` : `${track}_village`, { day }, userId);
+  return NextResponse.json({ ok: true, save: result, next: nextHref(pack, result), slot: body.slot ?? "c2" });
+}
+
+export async function stayWordsGet(track: StayTrackId, userId: string) {
+  const pack = stayPack(track);
+  const save = await loadStaySave(track, userId);
+  const day = playDay(save);
+  return NextResponse.json({
+    items: newVocabForDay(pack, day),
+    day,
+    hostId: pack.hostId,
+    chrome: pack.chrome,
+    language: pack.language,
+  });
+}
+
+export async function stayWordsPost(track: StayTrackId, userId: string, body: { day?: number }) {
+  const pack = stayPack(track);
+  const save = await loadStaySave(track, userId);
+  const day = body.day ?? playDay(save);
+  const next = markVocabIntroDone(save, day);
+  await persistStaySave(track, next, `${track}_words`, { day }, userId);
+  return NextResponse.json({ ok: true, save: next, next: nextHref(pack, next) });
+}
+
+export async function stayBringBackPost(
+  track: StayTrackId,
+  userId: string,
+  body: { missed?: StayBringBackMiss[]; used?: string[] },
+) {
+  const save = await loadStaySave(track, userId);
+  const missed = Array.isArray(body.missed) ? body.missed : [];
+  const used = Array.isArray(body.used) ? body.used.filter((row): row is string => typeof row === "string") : [];
+  const next = recordBringBackMisses(save, missed, used);
+  await persistStaySave(track, next, `${track}_bringback`, { missed: missed.length }, userId);
+  return NextResponse.json({ ok: true, save: next });
 }
 
 export async function stayVocabGet(track: StayTrackId, userId: string) {
@@ -152,7 +195,7 @@ export async function stayExamGet(track: StayTrackId, userId: string, kindRaw: s
   if (!entry.grammarDoneAt || !entry.villageDoneAt || !entry.vocabDoneAt) {
     return NextResponse.json({ error: "Finish the day's lesson, outing, and cards first." }, { status: 403 });
   }
-  const items = pack.exam.filter((item) => item.kind === kind);
+  const items = selectExamItems(pack, kind);
   return NextResponse.json({ kind, week: kind ? Number(kind.slice(1)) : null, day, items });
 }
 
@@ -170,7 +213,7 @@ export async function stayExamPost(
   if (!kind || kind !== expected) {
     return NextResponse.json({ error: "This exam is not open." }, { status: 403 });
   }
-  const items = pack.exam.filter((item) => item.kind === kind);
+  const items = selectExamItems(pack, kind);
   const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
   let correct = 0;
   let max = 0;

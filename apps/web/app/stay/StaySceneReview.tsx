@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
+import type { StayBringBackPhrase } from "@/lib/stay/repetition";
+import { scoreBringBack } from "@/lib/stay/repetition";
 import type { StayPack, StaySkill, StayTurn } from "@/lib/stay/types";
 import { liveRatings, STAY_SKILL_INFO } from "@/lib/stay/world";
 import { bindStayReviewAsk } from "./StaySelectionMenu";
@@ -225,6 +227,8 @@ export function StaySceneReview({
   continueLabel = "Continue",
   onContinue,
   onStudy,
+  bringBack = [],
+  onBringBack,
 }: {
   pack: StayPack;
   lines: StayTurn[];
@@ -234,6 +238,8 @@ export function StaySceneReview({
   continueLabel?: string;
   onContinue: () => void;
   onStudy?: (payload: { ratings: Partial<Record<StaySkill, number>>; practice: { topic: string; said: string; correct: string }[]; phrases: { native: string; en: string }[] }) => void;
+  bringBack?: StayBringBackPhrase[];
+  onBringBack?: (result: { used: StayBringBackPhrase[]; missed: StayBringBackPhrase[] }) => void;
 }) {
   const [data, setData] = useState<ReviewData | null>(null);
   const [pending, setPending] = useState(true);
@@ -242,6 +248,8 @@ export function StaySceneReview({
   const endRef = useRef<HTMLDivElement>(null);
   const exam = pack.id === "espanol" ? "DELE A1" : "Goethe A1";
   const nextLang = pack.id === "espanol" ? "Spanish" : "German";
+  const playerTexts = lines.filter((line) => line.who === "you").map((line) => line.text);
+  const recall = bringBack.length ? scoreBringBack(bringBack, playerTexts) : { used: [], missed: [] };
 
   useEffect(() => {
     bindStayReviewAsk((text) => setQuotes((current) => (current.includes(text) ? current : [...current, text].slice(-2))));
@@ -250,7 +258,6 @@ export function StaySceneReview({
 
   useEffect(() => {
     let cancelled = false;
-    const playerTexts = lines.filter((line) => line.who === "you").map((line) => line.text);
     const baseline = liveRatings(scene, playerTexts, { readingAssist });
     setData({ glosses: [], yours: [], analysis: "", phrases: [], tip: "", ratings: baseline });
     const controller = new AbortController();
@@ -288,6 +295,7 @@ export function StaySceneReview({
             practice: body.practice ?? [],
             phrases: body.phrases ?? [],
           });
+          if (bringBack.length) onBringBack?.(recall);
         }
       } catch {
         if (!cancelled) {
@@ -303,6 +311,7 @@ export function StaySceneReview({
           });
           setPending(false);
           onStudy?.({ ratings: baseline, practice: [], phrases: [] });
+          if (bringBack.length) onBringBack?.(recall);
         }
       }
     })();
@@ -378,6 +387,24 @@ export function StaySceneReview({
       </div>
       {pending ? <p className="mt-3 text-[#8b5e34]">Reading what you said.</p> : null}
       {data?.error ? <p className="sj-error mt-2">{data.error}</p> : null}
+
+      {bringBack.length > 0 ? (
+        <div className="mt-3 rounded-xl border border-[#3c2d1e]/20 bg-[#fbf7ee] p-3.5">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-[#8b5e34]">Bring-back</p>
+          {recall.used.length ? (
+            <p className="mt-1 text-[15px]">You used: {recall.used.map((row) => row.native).join(" · ")}</p>
+          ) : (
+            <p className="mt-1 text-[15px]">You did not reuse the earlier lines this time.</p>
+          )}
+          {recall.missed.length ? (
+            <p className="mt-1 text-[15px] text-amber-950">
+              Missed, so they go into tonight&apos;s cards: {recall.missed.map((row) => row.native).join(" · ")}
+            </p>
+          ) : (
+            <p className="mt-1 text-[15px] text-emerald-950">You hit every earlier line we asked for.</p>
+          )}
+        </div>
+      ) : null}
 
       {newUnlocks.length > 0 ? (
         <div className="mt-3 rounded-xl border border-emerald-800/30 bg-emerald-50/90 p-3.5 text-emerald-950">

@@ -18,6 +18,7 @@ import type {
   StayTurn,
   StayVillagePhase,
   StayVocabProgress,
+  StayBringBackMiss,
 } from "./types";
 import { STAY_MAX_DAY, isStayExamKind } from "./types";
 
@@ -116,6 +117,7 @@ export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave 
     errors: [],
     formProfile: {},
     exams: [],
+    bringBackMisses: [],
   };
 }
 
@@ -171,6 +173,8 @@ function parseDayEntry(raw: unknown): StayDayEntry | null {
     vocabDoneAt: stamp(item.vocabDoneAt),
     examDoneAt: stamp(item.examDoneAt),
     completedAt: stamp(item.completedAt),
+    vocabIntroDoneAt: stamp(item.vocabIntroDoneAt),
+    hostDoneAt: stamp(item.hostDoneAt),
   };
 }
 
@@ -402,7 +406,24 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
       : [],
     formProfile: parseFormProfile(value.formProfile),
     exams: parseExams(value.exams),
+    bringBackMisses: parseBringBackMisses(value.bringBackMisses),
   };
+}
+
+function parseBringBackMisses(raw: unknown): StayBringBackMiss[] {
+  if (!Array.isArray(raw)) return [];
+  const out: StayBringBackMiss[] = [];
+  for (const row of raw.slice(-40)) {
+    if (!row || typeof row !== "object") continue;
+    const value = row as Partial<StayBringBackMiss>;
+    if (typeof value.native !== "string" || !value.native.trim()) continue;
+    out.push({
+      native: value.native.trim().slice(0, 120),
+      en: typeof value.en === "string" ? value.en.trim().slice(0, 160) : "",
+      fromDay: Number.isInteger(value.fromDay) ? Math.max(1, value.fromDay as number) : 1,
+    });
+  }
+  return out;
 }
 
 function parseExams(raw: unknown): StayExamAttempt[] {
@@ -445,6 +466,8 @@ export function entryFor(save: StaySave, day: number): StayDayEntry {
       vocabDoneAt: null,
       examDoneAt: null,
       completedAt: null,
+      vocabIntroDoneAt: null,
+      hostDoneAt: null,
     }
   );
 }

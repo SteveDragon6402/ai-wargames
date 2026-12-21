@@ -4,10 +4,14 @@ import {
   examKindForDay,
   jumpStayToDay,
   markGrammarDone,
+  markHostDone,
   markVillageDone,
   markVocabDone,
+  markVocabIntroDone,
+  newVocabForDay,
   nextHref,
   templateFor,
+  vocabForDay,
 } from "./engine";
 import { stayPack } from "./packs";
 import { emptyStaySave, entryFor } from "./save";
@@ -102,7 +106,52 @@ test("day closes after grammar, village, vocab; exam days wait for the paper", (
   assert.equal(save.day, 1);
 
   const href = nextHref(pack, emptyStaySave("aufenthalt", "baeckerei"));
-  assert.equal(href.href, pack.grammarHref);
+  assert.equal(href.href, pack.wordsHref);
+});
+
+test("new-day order is words, host, grammar, outing, cards; old grammar-first saves still load", () => {
+  const pack = stayPack("espanol");
+  let save = emptyStaySave("espanol", "cafe");
+  assert.equal(nextHref(pack, save).href, pack.wordsHref);
+  save = markVocabIntroDone(save, 1);
+  assert.equal(nextHref(pack, save).href, pack.villageHref);
+  assert.equal(nextHref(pack, save).cta, pack.chrome.hostCta);
+  const afterHost = markHostDone(save, 1, pack, ["Hola, me llamo Ana"]);
+  assert.equal("error" in afterHost, false);
+  if ("error" in afterHost) return;
+  save = afterHost;
+  assert.equal(nextHref(pack, save).href, pack.grammarHref);
+  save = markGrammarDone(save, 1);
+  assert.equal(nextHref(pack, save).href, pack.villageHref);
+  assert.equal(nextHref(pack, save).cta, pack.chrome.villageCta);
+
+  const legacy = markGrammarDone(emptyStaySave("espanol", "cafe"), 1);
+  assert.equal(nextHref(pack, legacy).href, pack.villageHref, "existing grammar-done saves skip the new words step");
+});
+
+test("opening vocab is that day's new words only", () => {
+  for (const track of ["espanol", "aufenthalt"] as const) {
+    const pack = stayPack(track);
+    for (let day = 1; day <= 28; day += 1) {
+      const items = newVocabForDay(pack, day);
+      assert.ok(items.length >= 1, `${track} day ${day} has new words`);
+      assert.ok(items.every((item) => item.day === day), `${track} day ${day} intro must not mix earlier words`);
+    }
+  }
+});
+
+test("evening cards keep today's new words even when older due words would fill 12 slots", () => {
+  const pack = stayPack("espanol");
+  const save = emptyStaySave("espanol", "cafe");
+  for (const item of pack.vocab.filter((row) => row.day < 8)) {
+    save.vocab[item.id] = { itemId: item.id, box: 0, correct: 0, wrong: 1, lastSeenAt: null };
+  }
+  const cards = vocabForDay(pack, 8, save);
+  assert.equal(cards.length, 12);
+  const todayIds = new Set(newVocabForDay(pack, 8).map((item) => item.id));
+  const todayOnCards = cards.filter((item) => todayIds.has(item.id));
+  assert.ok(todayOnCards.length >= 4, "day-8 new words must appear on the evening cards");
+  assert.ok(cards.some((item) => item.day < 8), "earlier due words still get a few slots");
 });
 
 test("admin jumpStayToDay sets finished-days so play day matches the jumped day", () => {

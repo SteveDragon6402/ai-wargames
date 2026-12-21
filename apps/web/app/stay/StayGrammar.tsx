@@ -21,6 +21,7 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
   const [used, setUsed] = useState<number[]>([]);
   const [checked, setChecked] = useState<Verdict | null>(null);
   const [result, setResult] = useState<null | { passed: boolean; scorePercent: number }>(null);
+  const [nextStep, setNextStep] = useState<{ href: string; cta: string } | null>(null);
   const answersRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
@@ -76,6 +77,7 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
     });
     const data = await res.json().catch(() => null);
     if (data?.save) persistStayLocal(track, data.save);
+    if (data?.next?.href) setNextStep({ href: data.next.href, cta: data.next.cta ?? pack.chrome.villageCta });
     setResult({ passed: Boolean(data?.passed), scorePercent: data?.scorePercent ?? 0 });
     setStep(data?.passed ? "done" : "retry");
   }
@@ -143,6 +145,9 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
             <p className="text-sm tabular-nums text-[#6e563a]">
               {exIdx + 1} / {lesson.exercises.length}
             </p>
+            {exercise.review ? (
+              <p className="text-sm font-semibold uppercase tracking-wider text-[#8b5e34]">Review from an earlier day</p>
+            ) : null}
             <p className="mt-2 text-lg">{promptWithoutGiveaway(exercise.prompt, exercise.answer) || exercise.prompt}</p>
             {exercise.kind === "listen" && exercise.audioNative ? (
               <button
@@ -228,8 +233,8 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
           <div className="mt-8 text-center">
             <h2 className="font-serif text-3xl font-bold">Lesson done · {result.scorePercent}%</h2>
             <p className="mt-2 text-[#6e563a]">{lesson.useItPrompt}</p>
-            <a href={pack.villageHref} className="mt-6 inline-block min-h-12 rounded-xl bg-[#231b12] px-6 py-3 font-bold text-[#fbf7ee]">
-              {pack.chrome.villageCta}
+            <a href={nextStep?.href ?? pack.villageHref} className="mt-6 inline-block min-h-12 rounded-xl bg-[#231b12] px-6 py-3 font-bold text-[#fbf7ee]">
+              {nextStep?.cta ?? pack.chrome.villageCta}
             </a>
           </div>
         ) : null}

@@ -1,5 +1,6 @@
 import { scoreStayVocabRecall } from "./answers";
 import { isTargetUtterance } from "./looks";
+import type { StayBringBackMiss } from "./types";
 import { entryFor, playDay, setEntry } from "./save";
 import type { StayDayTemplate, StayExamKind, StayPack, StaySave, StayVocabItem } from "./types";
 import { STAY_MAX_DAY } from "./types";
@@ -36,20 +37,72 @@ export function jumpStayToDay(save: StaySave, pack: StayPack, playDayNumber: num
   };
 }
 
-export function vocabForDay(pack: StayPack, day: number, save: StaySave): StayVocabItem[] {
+const FLASHCARD_SESSION = 12;
+const FLASHCARD_EARLIER_ROOM = 4;
+
+function foldVocab(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüßñ ]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function vocabDue(pack: StayPack, day: number, save: StaySave, item: StayVocabItem): boolean {
+  if (item.day > day) return false;
   const domains = new Set(templateFor(pack, day).vocabDomains);
-  const due = pack.vocab.filter((item) => {
-    if (item.day > day) return false;
-    const progress = save.vocab[item.id];
-    if (!progress) return item.day === day || item.core;
-    if (progress.box >= 5) return false;
-    return domains.has(item.domain) || item.day === day || progress.wrong > progress.correct;
+  const progress = save.vocab[item.id];
+  if (!progress) return item.day === day || item.core;
+  if (progress.box >= 5) return false;
+  return domains.has(item.domain) || item.day === day || progress.wrong > progress.correct;
+}
+
+function itemForMiss(pack: StayPack, miss: StayBringBackMiss): StayVocabItem | undefined {
+  const needle = foldVocab(miss.native);
+  return pack.vocab.find((item) => {
+    if (item.day !== miss.fromDay) return false;
+    const native = foldVocab(item.native);
+    const example = item.exampleNative ? foldVocab(item.exampleNative) : "";
+    return needle.includes(native) || native.includes(needle) || (example && needle.includes(example));
   });
-  const unique = new Map<string, StayVocabItem>();
-  for (const item of due) unique.set(item.id, item);
-  const list = [...unique.values()];
-  list.sort((a, b) => a.day - b.day || Number(b.core) - Number(a.core));
-  return list.slice(0, 12);
+}
+
+export function newVocabForDay(pack: StayPack, day: number): StayVocabItem[] {
+  return pack.vocab.filter((item) => item.day === day);
+}
+
+/**
+ * Evening cards: today's new words first (capped so earlier due words still fit),
+ * then missed bring-backs, then older due words. Oldest-due no longer fills all 12 slots.
+ */
+export function vocabForDay(pack: StayPack, day: number, save: StaySave): StayVocabItem[] {
+  const todayNew = newVocabForDay(pack, day);
+  const earlierRoom = day <= 1 ? 0 : FLASHCARD_EARLIER_ROOM;
+  const todayTake = todayNew.slice(0, Math.min(todayNew.length, FLASHCARD_SESSION - earlierRoom));
+  const picked = new Map<string, StayVocabItem>();
+  for (const item of todayTake) picked.set(item.id, item);
+
+  const missItems: StayVocabItem[] = [];
+  for (const miss of save.bringBackMisses ?? []) {
+    const item = itemForMiss(pack, miss);
+    if (item && vocabDue(pack, day, save, item) && !picked.has(item.id)) missItems.push(item);
+  }
+
+  const earlier: StayVocabItem[] = [];
+  for (const item of pack.vocab) {
+    if (picked.has(item.id) || item.day === day) continue;
+    if (!vocabDue(pack, day, save, item)) continue;
+    earlier.push(item);
+  }
+  earlier.sort((a, b) => a.day - b.day || Number(b.core) - Number(a.core));
+
+  for (const item of [...missItems, ...earlier]) {
+    if (picked.size >= FLASHCARD_SESSION) break;
+    picked.set(item.id, item);
+  }
+  return [...picked.values()];
 }
 
 export function applyVocabAnswers(
@@ -84,11 +137,38 @@ export function markGrammarDone(save: StaySave, day: number, note?: string): Sta
   return { ...setEntry(save, day, entry), teacherNotes };
 }
 
-export function markVillageDone(save: StaySave, day: number, pack: StayPack, playerLines: string[]): StaySave | { error: string; status: 409 } {
-  const spoke =
+function spokeInStay(save: StaySave, pack: StayPack, playerLines: string[]): boolean {
+  return (
     playerLines.some((line) => isTargetUtterance(line, pack.stems)) ||
-    save.playerLines.some((line) => isTargetUtterance(line, pack.stems));
-  if (!spoke) {
+    save.playerLines.some((line) => isTargetUtterance(line, pack.stems))
+  );
+}
+
+export function markVocabIntroDone(save: StaySave, day: number): StaySave {
+  const now = new Date().toISOString();
+  const current = entryFor(save, day);
+  return setEntry(save, day, { ...current, vocabIntroDoneAt: current.vocabIntroDoneAt ?? now });
+}
+
+export function markHostDone(save: StaySave, day: number, pack: StayPack, playerLines: string[]): StaySave | { error: string; status: 409 } {
+  if (!spokeInStay(save, pack, playerLines)) {
+    return { error: pack.chrome.villageNeedSpeech, status: 409 };
+  }
+  const now = new Date().toISOString();
+  const current = entryFor(save, day);
+  const visits = { ...save.visits };
+  visits.host = (visits.host ?? 0) + 1;
+  const next: StaySave = {
+    ...save,
+    visits,
+    unlocked: [...new Set([...save.unlocked, ...unlockPlaces(pack, day)])],
+    playerLines: [...save.playerLines, ...playerLines].slice(-40),
+  };
+  return setEntry(next, day, { ...current, hostDoneAt: current.hostDoneAt ?? now });
+}
+
+export function markVillageDone(save: StaySave, day: number, pack: StayPack, playerLines: string[]): StaySave | { error: string; status: 409 } {
+  if (!spokeInStay(save, pack, playerLines)) {
     return { error: pack.chrome.villageNeedSpeech, status: 409 };
   }
   const now = new Date().toISOString();
@@ -102,7 +182,23 @@ export function markVillageDone(save: StaySave, day: number, pack: StayPack, pla
     unlocked: [...new Set([...save.unlocked, ...unlockPlaces(pack, day)])],
     playerLines: [...save.playerLines, ...playerLines].slice(-40),
   };
-  return setEntry(next, day, { ...current, villageDoneAt: current.villageDoneAt ?? now });
+  return setEntry(next, day, {
+    ...current,
+    hostDoneAt: current.hostDoneAt ?? now,
+    villageDoneAt: current.villageDoneAt ?? now,
+  });
+}
+
+export function recordBringBackMisses(save: StaySave, missed: StayBringBackMiss[], usedNatives: string[]): StaySave {
+  const used = new Set(usedNatives.map(foldVocab));
+  const kept = (save.bringBackMisses ?? []).filter((row) => !used.has(foldVocab(row.native)));
+  const incoming = missed.filter((row) => !used.has(foldVocab(row.native)));
+  const merged: StayBringBackMiss[] = [...kept];
+  for (const row of incoming) {
+    if (merged.some((m) => foldVocab(m.native) === foldVocab(row.native))) continue;
+    merged.push(row);
+  }
+  return { ...save, bringBackMisses: merged.slice(-40) };
 }
 
 export function markVocabDone(save: StaySave, pack: StayPack, day: number, todayIso: string): StaySave {
@@ -144,12 +240,26 @@ export function closeDayIfReady(save: StaySave, pack: StayPack, day: number, tod
   };
 }
 
+export function introDone(entry: { vocabIntroDoneAt?: string | null; grammarDoneAt?: string | null }): boolean {
+  return Boolean(entry.vocabIntroDoneAt || entry.grammarDoneAt);
+}
+
+export function hostDone(entry: { hostDoneAt?: string | null; villageDoneAt?: string | null }): boolean {
+  return Boolean(entry.hostDoneAt || entry.villageDoneAt);
+}
+
 export function nextHref(pack: StayPack, save: StaySave): { href: string; cta: string; detail: string } {
   const day = playDay(save);
   const entry = entryFor(save, day);
   const examKind = examKindForDay(pack, day);
+  if (!introDone(entry)) {
+    return { href: pack.wordsHref, cta: pack.chrome.wordsCta, detail: "New words for today, then breakfast with the host." };
+  }
+  if (!hostDone(entry)) {
+    return { href: pack.villageHref, cta: pack.chrome.hostCta, detail: pack.chrome.morningLine };
+  }
   if (!entry.grammarDoneAt) {
-    return { href: pack.grammarHref, cta: pack.chrome.grammarCta, detail: pack.chrome.morningLine };
+    return { href: pack.grammarHref, cta: pack.chrome.grammarCta, detail: "Grammar, with a little review of earlier days." };
   }
   if (!entry.villageDoneAt) {
     return { href: pack.villageHref, cta: pack.chrome.villageCta, detail: "The lesson is done. The outing is still ahead." };
@@ -162,7 +272,7 @@ export function nextHref(pack: StayPack, save: StaySave): { href: string; cta: s
     return {
       href: `${pack.examHref}?kind=${examKind}`,
       cta: pack.chrome.examCta,
-      detail: `Week ${week} paper for the days you just lived.`,
+      detail: `Week ${week} paper for everything taught so far.`,
     };
   }
   if (save.day >= STAY_MAX_DAY) {

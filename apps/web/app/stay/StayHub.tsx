@@ -80,7 +80,7 @@ export function StayHub({ track }: { track: StayTrackId }) {
             {streak} {streak === 1 ? "day" : "days"} in a row
           </p>
         ) : (
-          <p className="mt-4 text-[15px] text-[#6e563a]">Morning lesson, then the town — café or bakery, shop, meals, friends. About half an hour.</p>
+          <p className="mt-4 text-[15px] text-[#6e563a]">New words, breakfast with the host, grammar, then the town outing, then cards. Dinner at home is extra.</p>
         )}
         {data.save ? <div className="mt-5 text-left"><StaySkills save={data.save} /></div> : null}
         <button

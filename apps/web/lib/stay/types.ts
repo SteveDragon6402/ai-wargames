@@ -129,6 +129,8 @@ export interface StayGrammarExercise {
   answer: string;
   accept?: string[];
   explanation: string;
+  /** Runtime flag: this exercise reviews an earlier day's topic. */
+  review?: boolean;
 }
 
 export interface StayGrammarLesson {
@@ -184,6 +186,8 @@ export interface StayChrome {
   morningLine: string;
   grammarCta: string;
   villageCta: string;
+  hostCta: string;
+  wordsCta: string;
   vocabCta: string;
   examCta: string;
   checkpointCta: string;
@@ -321,6 +325,7 @@ export interface StayPack {
   villageHref: string;
   grammarHref: string;
   vocabHref: string;
+  wordsHref: string;
   examHref: string;
   placementHref: string;
   muteEnv: string;
@@ -373,6 +378,16 @@ export interface StayDayEntry {
   vocabDoneAt: string | null;
   examDoneAt: string | null;
   completedAt: string | null;
+  /** Opening vocab lesson (new words). Optional on older saves. */
+  vocabIntroDoneAt?: string | null;
+  /** Conversation 1 (morning with the host). Optional on older saves. */
+  hostDoneAt?: string | null;
+}
+
+export interface StayBringBackMiss {
+  native: string;
+  en: string;
+  fromDay: number;
 }
 
 export interface StayVocabProgress {
@@ -444,6 +459,8 @@ export interface StaySave {
   formProfile: Record<string, string>;
   /** Weekly exam attempts (W1–W4). Optional on older saves. */
   exams: StayExamAttempt[];
+  /** Bring-back phrases the learner missed; feed flashcards and the next setup card. */
+  bringBackMisses: StayBringBackMiss[];
 }
 
 export interface StayExamAttempt {

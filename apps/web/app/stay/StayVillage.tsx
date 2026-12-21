@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { hideStayNpcText } from "@/lib/stay/answers";
-import { examKindForDay, unlockPlaces, vocabForDay } from "@/lib/stay/engine";
+import { hostDone as hostSlotDone } from "@/lib/stay/engine";
+import { bringBackPhrases, stayDayRepetition, staySlotPlan } from "@/lib/stay/repetition";
+import { entryFor } from "@/lib/stay/save";
 import type { StayHelpOverrides } from "@/lib/stay/help";
 import { eurosInWordsStay, neededForPlace, topUpWallet } from "@/lib/stay/money";
 import { stayPack } from "@/lib/stay/packs";
@@ -14,16 +16,15 @@ import {
   persistStayLocal,
   preferStaySave,
 } from "@/lib/stay/save";
-import type { StayAddress, StayExamKind, StayGrammarLesson, StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillagePhase } from "@/lib/stay/types";
+import type { StayAddress, StayGrammarLesson, StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillagePhase } from "@/lib/stay/types";
 import { applyGates, catalogFor, eveningDishFor, pendingEvent, personById, placeById, recipeById, recipeTotal, recordAssessment, suggestRecipe } from "@/lib/stay/world";
 import { StayArt } from "./StayArt";
+import { StayBringBack } from "./StayBringBack";
 import { StayConversation, type StayTalkShopEvent } from "./StayConversation";
-import { StayDayPractice } from "./StayDayPractice";
 import { StayHomeMeal } from "./StayHomeMeal";
 import { StaySceneReview } from "./StaySceneReview";
 import { StayLessons } from "./StayLessons";
 import { StayOuting } from "./StayOuting";
-import { StayStreakClose } from "./StayStreakClose";
 import { StayKitchen, StayCounterShop, StayGrocer, StayMarket } from "./StayShopScenes";
 import { StayPhrasebook } from "./StayPhrasebook";
 import { StaySignUpForm } from "./StaySignUpForm";
@@ -63,16 +64,10 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const [listenConfirm, setListenConfirm] = useState(false);
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const [practiceNote, setPracticeNote] = useState("");
-  const [streakClose, setStreakClose] = useState<{
-    streak: number;
-    previous: number;
-    examKind: StayExamKind | null;
-  } | null>(null);
   const [exitUnlocked, setExitUnlocked] = useState(false);
   const [friendsFormDone, setFriendsFormDone] = useState(false);
   const [friendIndex, setFriendIndex] = useState(0);
   const [sawFamily, setSawFamily] = useState(false);
-  const [practiceOpen, setPracticeOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewLines, setReviewLines] = useState<StayTurn[]>([]);
   const [reviewScene, setReviewScene] = useState("host");
@@ -81,6 +76,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const [archivedLines, setArchivedLines] = useState<StayTurn[]>([]);
   const [walkKind, setWalkKind] = useState<Phase>("cafe");
   const [walkCash, setWalkCash] = useState(0);
+  const [setupOpen, setSetupOpen] = useState(true);
+  const [afterOuting, setAfterOuting] = useState(false);
   const afterReview = useRef<() => void>(() => {});
   const unlockedAtScene = useRef<string[]>([]);
   const [portalReady, setPortalReady] = useState(false);
@@ -127,6 +124,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           setRecipe((lastCooked && recipeById(pack, lastCooked)) || suggestRecipe(pack, merged.cooked));
         }
         const pending = merged.inProgress;
+        const entry = (today?.entry as { hostDoneAt?: string | null; villageDoneAt?: string | null } | undefined) ??
+          entryFor(merged, play);
+        const hostFinished = hostSlotDone(entry);
         if (pending && pending.day === play && pending.villagePhase) {
           setPhase(pending.villagePhase);
           setPlaceId(pending.placeId);
@@ -135,10 +135,22 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             setWalkKind(sceneForKind(pack, "walk", pending.placeId ?? ""));
           }
           if (pending.villagePhase === "friends" && pending.history.length) setFriendsFormDone(true);
-        } else if (!merged.address) {
-          setPhase("arrival");
+          if (hostFinished && pending.villagePhase !== "morning" && pending.villagePhase !== "arrival" && pending.villagePhase !== "family" && pending.villagePhase !== "sick") {
+            setSetupOpen(true);
+          }
+        } else if (!hostFinished) {
+          const event = staySlotPlan(track, play, "c1").event;
+          if (event === "sick") setPhase("sick");
+          else if (!merged.address) setPhase("arrival");
+          else setPhase("morning");
+        } else if (!entry.villageDoneAt) {
+          const errand = row?.errandPlaceId ?? pack.morningPlaceId;
+          setPlaceId(errand);
+          setWalkKind(sceneForKind(pack, "walk", errand));
+          setPhase("walk");
+          setSetupOpen(true);
         } else {
-          setPhase("morning");
+          setAfterOuting(true);
         }
         setSave(applyGates(merged, pack));
       } catch {
@@ -158,10 +170,6 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const host = pack.people.find((p) => p.id === pack.hostId)!;
   const place = placeById(pack, placeId ?? tpl.errandPlaceId);
   const lesson = pack.grammar.find((g) => g.id === tpl.grammarLessonId);
-  const unlocked = useMemo(() => {
-    const fromPlan = unlockPlaces(pack, day);
-    return [...new Set([...fromPlan, ...(save?.unlocked ?? []), ...(save?.teacherUnlocked ?? [])])];
-  }, [day, pack, save]);
 
   const hideScene =
     phase === "morning" || phase === "arrival"
@@ -269,6 +277,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       );
     }
     setPhase(walkKind);
+    setSetupOpen(true);
   }
 
   function applyVillageOverrides(overrides: StayHelpOverrides) {
@@ -307,27 +316,28 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     setReviewOpen(true);
   }
 
-  async function closeVillage(fromPractice = false) {
-    if (!fromPractice) {
-      setPracticeOpen(true);
-      return;
-    }
-    setPracticeOpen(false);
-    setHistory([]);
-    setExitUnlocked(false);
-    if (!recipe) setRecipe(eveningDishFor(pack, null, day));
-    setPhase("homemeal");
-  }
+  const rep = stayDayRepetition(track, day);
+  const talkSlot = (): "c1" | "c2" => {
+    if (phase === "morning" || phase === "arrival" || phase === "family" || phase === "sick") return "c1";
+    if (phase === "kitchen" && rep.c1.cook && !hostSlotDone(entryFor(save ?? emptyStaySave(track, pack.places[0].id), day))) return "c1";
+    return "c2";
+  };
+  const recallPhrases = bringBackPhrases(
+    pack,
+    staySlotPlan(track, day, talkSlot()).bringBackDays,
+    save?.bringBackMisses ?? [],
+    4,
+  );
 
-  async function finishVillage() {
+  async function completeSlot(slot: "c1" | "c2") {
     if (!save) return;
     setFinishing(true);
     setError("");
-    const lines = history.filter((t) => t.who === "you").map((t) => t.text);
+    const lines = [...archivedLines, ...history].filter((t) => t.who === "you").map((t) => t.text);
     const res = await fetch(`/api/stay/${track}/complete`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ day, playerLines: [...save.playerLines, ...lines] }),
+      body: JSON.stringify({ day, playerLines: [...save.playerLines, ...lines], slot }),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
@@ -336,13 +346,22 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       return;
     }
     if (data?.save) persistStayLocal(track, data.save);
-    const nextSave = data?.save ?? save;
-    setStreakClose({
-      streak: nextSave.streak ?? save.streak,
-      previous: save.streak,
-      examKind: examKindForDay(pack, day),
-    });
+    if (slot === "c1") {
+      window.location.href = data?.next?.href ?? pack.grammarHref;
+      return;
+    }
+    setSave(data?.save ?? save);
     setFinishing(false);
+    setAfterOuting(true);
+    setHistory([]);
+    setPhase("morning");
+  }
+
+  function goOptionalMeal() {
+    if (!recipe) setRecipe(eveningDishFor(pack, null, day));
+    setAfterOuting(false);
+    setHistory([]);
+    setPhase("homemeal");
   }
 
   const combinedHistory = [...archivedLines, ...history];
@@ -365,6 +384,15 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       </main>
     );
   }
+
+  const showSetup =
+    setupOpen &&
+    recallPhrases.length >= 2 &&
+    phase !== "walk" &&
+    phase !== "kitchen" &&
+    phase !== "arrival" &&
+    phase !== "homemeal";
+  const hideTalk = afterOuting || showSetup;
 
   const talkPeople = () => {
     if (phase === "morning" || phase === "homemeal") {
@@ -391,46 +419,50 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     ? [
         {
           id: "done",
-          label: phase === "morning" ? "Head out →" : "Finish the outing →",
+          label:
+            phase === "morning" || phase === "family" || phase === "sick"
+              ? "Finish breakfast →"
+              : "Finish the outing →",
           primary: true,
           onClick: () => {
             const proceed = () => {
               if (phase === "morning") {
-                const event = pendingEvent(save, pack);
-                if (event === "family") {
+                const planned = staySlotPlan(track, day, "c1");
+                if (planned.event === "family" && !sawFamily) {
                   setHistory([]);
                   setSawFamily(true);
                   setPhase("family");
                   return;
                 }
-                if (event === "sick") {
+                if (planned.event === "sick") {
                   const topped = topUpWallet(save.wallet, neededForPlace("pharmacy"));
                   void persist({ ...save, wallet: topped.wallet }, `${track}_cash`);
                   setHistory([]);
                   setPhase("sick");
                   return;
                 }
-                if (tpl.cook) {
+                if (planned.cook) {
                   const dish = suggestRecipe(pack, save.cooked);
                   setRecipe(dish);
-                  goPlace(day >= 5 ? pack.marketPlaceId : pack.grocerPlaceId);
+                  setHistory([]);
+                  setPhase("kitchen");
                   return;
                 }
-                goPlace(tpl.errandPlaceId);
+                void completeSlot("c1");
                 return;
               }
-              if (phase === "sick") {
-                goPlace(pack.pharmacyPlaceId, "pharmacy");
+              if (phase === "family" || phase === "sick") {
+                void completeSlot("c1");
                 return;
               }
-              if ((phase === "grocer" || phase === "market") && recipe) {
+              if ((phase === "grocer" || phase === "market") && (rep.c2.cook || recipe)) {
                 setPhase("kitchen");
                 setHistory([]);
                 return;
               }
-              void closeVillage();
+              void completeSlot("c2");
             };
-            showReview(phase === "morning" ? "host" : phase, proceed);
+            showReview(phase === "morning" || phase === "family" || phase === "sick" ? "host" : phase, proceed);
           },
         },
       ]
@@ -573,7 +605,36 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         </section>
       ) : null}
 
-      {phase === "arrival" ? (
+      {afterOuting ? (
+        <section className="sj-sheet">
+          <h2 className="font-serif text-3xl font-bold">Outing done</h2>
+          <p className="mt-2 text-[#6e563a]">
+            Evening meal at home is extra practice. It does not block the day. Cards close the outing.
+          </p>
+          <button
+            type="button"
+            className="mt-5 min-h-14 w-full rounded-2xl bg-[#231b12] text-lg font-bold text-[#fbf7ee]"
+            onClick={() => {
+              window.location.href = pack.vocabHref;
+            }}
+          >
+            {pack.chrome.vocabCta}
+          </button>
+          <button
+            type="button"
+            className="mt-3 min-h-14 w-full rounded-2xl border border-[#3c2d1e]/25 font-bold"
+            onClick={goOptionalMeal}
+          >
+            Stay for dinner (optional)
+          </button>
+        </section>
+      ) : null}
+
+      {!afterOuting && setupOpen && recallPhrases.length >= 2 && phase !== "walk" && phase !== "kitchen" && phase !== "arrival" ? (
+        <StayBringBack pack={pack} phrases={recallPhrases} onContinue={() => setSetupOpen(false)} />
+      ) : null}
+
+      {phase === "arrival" && !afterOuting ? (
         <>
           <StayArt pack={pack} sceneKind="host" label={host.name} />
           <StayConversation
@@ -652,7 +713,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         </>
       ) : null}
 
-      {phase === "walk" ? (
+      {!hideTalk && phase === "walk" ? (
         <section className="sj-sheet">
           <StayArt pack={pack} sceneKind="street" label={pack.town} />
           <p className="text-[12px] uppercase tracking-wider text-[#8b5e34]">{pack.town}</p>
@@ -677,7 +738,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         </section>
       ) : null}
 
-      {phase === "outing" ? (
+      {!hideTalk && phase === "outing" ? (
         <StayOuting
           pack={pack}
           kind={place?.kind === "cinema" ? "cinema" : place?.kind === "sport" ? "sport" : "park"}
@@ -690,7 +751,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           onHistory={onHistory}
           onShop={absorbShop}
           hideText={hideText}
-          onDone={() => showReview("outing", () => void closeVillage())}
+          onDone={() => showReview("outing", () => void completeSlot("c2"))}
           formProfile={save.formProfile}
           onFormProfile={(values) => void persist({ ...save, formProfile: values }, `${track}_form`)}
           onHelpOverrides={applyVillageOverrides}
@@ -699,7 +760,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         />
       ) : null}
 
-      {phase === "friends" && !friendsFormDone && history.length === 0 ? (
+      {!hideTalk && phase === "friends" && !friendsFormDone && history.length === 0 ? (
         <>
           <StayArt pack={pack} sceneKind="friends" label={place?.label ?? pack.friendsPlaceId} />
           <StaySignUpForm
@@ -714,7 +775,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         </>
       ) : null}
 
-      {(phase === "morning" || phase === "family" || phase === "sick" || (phase === "friends" && (friendsFormDone || history.length > 0))) ? (
+      {!hideTalk && (phase === "morning" || phase === "family" || phase === "sick" || (phase === "friends" && (friendsFormDone || history.length > 0))) ? (
         <>
           {phase === "morning" && pendingEvent(save, pack) ? (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-900/25 bg-amber-50/80 p-3.5">
@@ -841,15 +902,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             }
             actions={
               phase === "morning" && canLeaveScene
-                ? unlocked
-                    .map((id) => placeById(pack, id))
-                    .filter((p): p is NonNullable<typeof p> => Boolean(p) && !p!.id.startsWith("invite") && !p!.id.startsWith("event"))
-                    .map((p) => ({
-                      id: p.id,
-                      label: `Go to ${p.label} →`,
-                      primary: p.id === tpl.errandPlaceId,
-                      onClick: () => showReview("host", () => goPlace(p.id)),
-                    }))
+                ? doneAction
                 : phase === "friends"
                   ? friendsCanMove
                     ? [
@@ -893,7 +946,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                                 setExitUnlocked(false);
                                 return;
                               }
-                              void closeVillage();
+                              void completeSlot("c2");
                             });
                           },
                         },
@@ -905,7 +958,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         </>
       ) : null}
 
-      {phase === "restaurant" ? (
+      {!hideTalk && phase === "restaurant" ? (
         <StayCounterShop
           pack={pack}
           sceneKind={place?.sceneKind ?? (pack.id === "espanol" ? "tapas" : "gasthaus")}
@@ -932,7 +985,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         />
       ) : null}
 
-      {phase === "cafe" || phase === "bakery" || phase === "pharmacy" ? (
+      {!hideTalk && (phase === "cafe" || phase === "bakery" || phase === "pharmacy") ? (
         <StayCounterShop
           pack={pack}
           sceneKind={phase === "cafe" ? "cafe" : phase === "bakery" ? "bakery" : "pharmacy"}
@@ -959,7 +1012,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         />
       ) : null}
 
-      {phase === "grocer" ? (
+      {!hideTalk && phase === "grocer" ? (
         <StayGrocer
           pack={pack}
           sceneKind="grocer"
@@ -986,7 +1039,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         />
       ) : null}
 
-      {phase === "market" ? (
+      {!hideTalk && phase === "market" ? (
         <StayMarket
           pack={pack}
           sceneKind="market"
@@ -1013,18 +1066,18 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         />
       ) : null}
 
-      {phase === "kitchen" && recipe ? (
+      {!hideTalk && phase === "kitchen" && recipe ? (
         <StayKitchen
           pack={pack}
           recipe={recipe}
           onDone={() => {
             void persist({ ...save, cooked: [...new Set([...save.cooked, recipe.id])] }, `${track}_cook`);
-            void closeVillage();
+            void completeSlot(rep.c1.cook && !hostSlotDone(entryFor(save, day)) ? "c1" : "c2");
           }}
         />
       ) : null}
 
-      {phase === "homemeal" ? (
+      {!hideTalk && phase === "homemeal" ? (
         <StayHomeMeal
           pack={pack}
           day={day}
@@ -1038,7 +1091,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           onShop={absorbShop}
           onHelpOverrides={applyVillageOverrides}
           onRestart={setArchivedLines}
-          onDone={() => showReview("homemeal", () => void finishVillage(), "Sleep")}
+          onDone={() => showReview("homemeal", () => {
+            window.location.href = pack.vocabHref;
+          }, "Evening cards")}
         />
       ) : null}
 
@@ -1084,6 +1139,25 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                   newUnlocks={reviewUnlocks}
                   readingAssist={save.listeningMode === "off" || save.readText}
                   continueLabel={reviewContinue}
+                  bringBack={recallPhrases}
+                  onBringBack={(result) => {
+                    void fetch(`/api/stay/${track}/bringback`, {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        missed: result.missed,
+                        used: result.used.map((row) => row.native),
+                      }),
+                    })
+                      .then((res) => res.json())
+                      .then((data) => {
+                        if (data?.save) {
+                          persistStayLocal(track, data.save);
+                          setSave(data.save);
+                        }
+                      })
+                      .catch(() => {});
+                  }}
                   onContinue={() => {
                     setReviewOpen(false);
                     afterReview.current();
@@ -1122,29 +1196,6 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             document.body,
           )
         : null}
-      {practiceOpen ? (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#231b12]/70 p-4">
-          <div className="mx-auto max-w-xl">
-            <StayDayPractice
-              pack={pack}
-              items={vocabForDay(pack, day, save)}
-              extra={save.phrases}
-              knownIds={new Set(Object.keys(save.vocab))}
-              onDone={() => {
-                void closeVillage(true);
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
-      {streakClose ? (
-        <StayStreakClose
-          pack={pack}
-          streak={streakClose.streak}
-          previousStreak={streakClose.previous}
-          examKind={streakClose.examKind}
-        />
-      ) : null}
       {error ? <p className="sj-error mt-3">{error}</p> : null}
       {finishing ? <p className="mt-3 text-[#fbf7ee]">Closing the outing…</p> : null}
     </main>

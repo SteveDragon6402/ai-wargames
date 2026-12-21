@@ -4,6 +4,7 @@ import { anthropicClient, createMessage, textOf, toolUses } from "@/lib/anthropi
 import { staySpokenAudio } from "./looks";
 import { spellStayMoney } from "./money";
 import { stayPack } from "./packs";
+import { npcBringBackBlock, talkSlotFromRole } from "./repetition";
 import type { StayPack, StayPerson, StayPlace, StayTrackId } from "./types";
 import { catalogFor, itemById, personById, placeById, sanitizeStaySickLine, stayHostSickLine } from "./world";
 import { STAY_MAX_DAY } from "./types";
@@ -124,6 +125,7 @@ function npcSystem(pack: StayPack, person: StayPerson, place: StayPlace | undefi
     role === "sick"
       ? `You ARE ${person.name} (${person.id}), the host, in bed at home. You are unwell. You are NOT the guest. You are NOT the pharmacist (${pack.pharmacistId}). Never greet the pharmacist by name. Never ask them for cough syrup as if you were shopping. Speak as the sick host: ask the guest, in ${pack.language}, to fetch medicine from the pharmacy. Short A1. One line. Example: «${stayHostSickLine(pack)}»`
       : "";
+  const recall = npcBringBackBlock(pack, day, talkSlotFromRole(role));
   return `You are ${person.name}. ${person.blurb}
 Day ${day} of ${STAY_MAX_DAY} in ${pack.town}. ${hostNote}
 ${placeLine}
@@ -132,6 +134,7 @@ ${register}
 ${shop}
 ${friends}
 ${sick}
+${recall}
 Messy learner spelling is fine. Do not switch into English unless the host-gloss rule applies.
 Call add_phrase for one keeper line if they used something useful. Call speak last.`;
 }

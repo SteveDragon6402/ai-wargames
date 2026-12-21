@@ -16,7 +16,7 @@ export const ESPANOL_EVENTS: StayEventSpec[] = [
     subtitle: "A hoarse voice calls from upstairs. She needs the pharmacy.",
     characterId: "carmen",
     sceneKind: "sick",
-    minDay: 25,
+    minDay: 22,
     intro: "The kettle is cold. From upstairs you hear coughing, and Doña Carmen asking for the farmacia, not a supermarket.",
   },
 ];

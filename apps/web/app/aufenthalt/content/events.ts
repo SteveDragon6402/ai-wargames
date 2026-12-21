@@ -16,7 +16,7 @@ export const AUFENTHALT_EVENTS: StayEventSpec[] = [
     subtitle: "A hoarse voice calls from upstairs. She needs the Apotheke.",
     characterId: "keller",
     sceneKind: "sick",
-    minDay: 25,
+    minDay: 22,
     intro: "The kettle is cold. From upstairs you hear coughing, and Frau Keller asking for the Apotheke, not the Dorfladen.",
   },
 ];

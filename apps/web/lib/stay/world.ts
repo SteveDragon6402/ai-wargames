@@ -140,7 +140,12 @@ export function pendingEvent(save: StaySave, pack: StayPack): "family" | "sick" 
     const unlocked =
       spec.id === "family"
         ? save.unlocked.includes("event_family") || playish(save) >= spec.minDay
-        : save.unlocked.includes("event_sick") || (save.eventsDone.includes("family") && playish(save) >= spec.minDay);
+        : save.unlocked.includes("event_sick") || playish(save) >= spec.minDay;
+    if (spec.id === "sick") {
+      const play = playish(save);
+      if (dayOk && unlocked && (play === 22 || play === 25)) return spec.id;
+      continue;
+    }
     if (dayOk && unlocked && !save.eventsDone.includes(spec.id)) return spec.id;
   }
   return null;
@@ -164,7 +169,7 @@ export function applyGates(save: StaySave, pack: StayPack): StaySave {
   const sportOk = friendsOk && day >= 20;
   const pharmacyOk = day >= 22 || save.eventsDone.includes("family");
   const familyOk = day >= 18 && save.assessments.length >= 4;
-  const sickOk = day >= 25 && save.eventsDone.includes("family");
+  const sickOk = day >= 22;
 
   const gatesPassed = [...save.gatesPassed];
   const mark = (id: string, ok: boolean, places: string[]) => {
