@@ -106,6 +106,52 @@ test("each stay vocab item has a hand-picked picture, not a domain default", () 
   }
 });
 
+/** Coloured squares, circles, diamonds and other geometric stand-ins. Arrows and meaning-bearing symbols stay allowed. */
+const GEOMETRIC_SHAPE_EMOJI = new Set([
+  "🟥",
+  "🟧",
+  "🟨",
+  "🟩",
+  "🟦",
+  "🟪",
+  "🟫",
+  "⬛",
+  "⬜",
+  "🔴",
+  "🟠",
+  "🟡",
+  "🟢",
+  "🔵",
+  "🟣",
+  "🟤",
+  "⚫",
+  "⚪",
+  "🔶",
+  "🔷",
+  "🔸",
+  "🔹",
+  "💠",
+  "🔺",
+  "🔻",
+  "◾",
+  "◽",
+  "▪",
+  "▫",
+  "◼",
+  "◻",
+  "🔳",
+  "🔲",
+  "⭕",
+]);
+
+test("vocab pictures are not geometric-shape stand-ins", () => {
+  for (const [id, emoji] of Object.entries(VOCAB_EMOJI_BY_ID)) {
+    const chars = [...emoji];
+    const isShape = GEOMETRIC_SHAPE_EMOJI.has(emoji) || chars.some((ch) => GEOMETRIC_SHAPE_EMOJI.has(ch));
+    assert.equal(isShape, false, `${id} uses geometric shape ${emoji}`);
+  }
+});
+
 test("substring-trap words get the picture that fits the meaning", () => {
   const es = stayPack("espanol");
   const de = stayPack("aufenthalt");
@@ -130,4 +176,8 @@ test("substring-trap words get the picture that fits the meaning", () => {
   assert.equal(vocabEmoji(byNative(es, "gustar")), "💛");
   assert.equal(vocabEmoji(byNative(es, "cine")), "🎬");
   assert.equal(vocabEmoji(byNative(de, "Tschüss")), "✌️");
+  assert.equal(vocabEmoji(byNative(es, "lo")), "☝️");
+  assert.equal(vocabEmoji(byNative(es, "la")), "👇");
+  assert.equal(vocabEmoji(byNative(es, "los")), "🙌");
+  assert.equal(vocabEmoji(byNative(es, "las")), "👐");
 });

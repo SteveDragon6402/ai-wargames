@@ -198,10 +198,10 @@ export const VOCAB_EMOJI_BY_ID: Record<string, string> = {
   "es_18_self_9": "🖤", // viuda — widow
   "es_18_self_10": "👦", // hijo — son
   "es_18_self_11": "👧", // hija — daughter
-  "es_19_restaurant_1": "🟦", // lo — it (m)
-  "es_19_restaurant_2": "🟥", // la — it (f)
-  "es_19_restaurant_3": "🔷", // los — them (m)
-  "es_19_restaurant_4": "🔶", // las — them (f)
+  "es_19_restaurant_1": "☝️", // lo — it (m)
+  "es_19_restaurant_2": "👇", // la — it (f)
+  "es_19_restaurant_3": "🙌", // los — them (m)
+  "es_19_restaurant_4": "👐", // las — them (f)
   "es_19_restaurant_5": "🙇", // lo siento — I'm sorry
   "es_19_restaurant_6": "🎫", // entrada — ticket
   "es_19_restaurant_7": "🗣️", // pedir — to order
