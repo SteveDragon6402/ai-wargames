@@ -12,6 +12,13 @@ import type {
 } from "@/app/course/types";
 import type { GeorgiaCourseState } from "@/app/georgia/types";
 import { createInitialGeorgiaCourseState } from "@/app/georgia/types";
+import { inProgressSnapshot, snapshotDuplicatesLast } from "@/lib/analytics/snapshot";
+import {
+  ANALYTICS_EVENT_CAP,
+  isAnalyticsTrackId,
+  type AnalyticsEvent,
+  type AnalyticsEventInput,
+} from "@/lib/analytics/types";
 import type { TrackId } from "@/lib/tracks";
 import { defaultTrack, isTrackId } from "@/lib/tracks";
 
@@ -81,6 +88,8 @@ export interface UserLearningBundle {
   exams: ExamAttemptRecord[];
   interactions: (InteractionGrade & { id: string; createdAt: string; transcript?: { role: string; text: string }[] })[];
   probeLog: { day: number; probeId: string; scene: string; at: string }[];
+  /** Per-user product analytics (sessions, help, talk). Capped; signed-in testers only. */
+  analytics?: AnalyticsEvent[];
 }
 
 export interface LocalDatabaseSchema {
@@ -327,6 +336,7 @@ export async function getUserBundle(userId: string, timezone = "Europe/Paris"): 
     if (!existing.exams) existing.exams = [];
     if (!existing.interactions) existing.interactions = [];
     if (!existing.probeLog) existing.probeLog = [];
+    if (!Array.isArray(existing.analytics)) existing.analytics = [];
     if (!existing.saves) existing.saves = {};
     if (!isTrackId(existing.activeTrack)) existing.activeTrack = defaultTrack();
     if (!existing.georgiaCourse) {
@@ -347,6 +357,7 @@ export async function getUserBundle(userId: string, timezone = "Europe/Paris"): 
     exams: [],
     interactions: [],
     probeLog: [],
+    analytics: [],
   };
   db.userBundles![userId] = fresh;
   await writeDatabase(db);
@@ -400,6 +411,23 @@ export async function saveGameState(
     if (game === "deutsch") bundle.activeTrack = "deutsch";
     if (game === "espanol") bundle.activeTrack = "espanol";
     if (game === "aufenthalt") bundle.activeTrack = "aufenthalt";
+    if (isAnalyticsTrackId(game)) {
+      if (eventDescription) {
+        const saveEvent: AnalyticsEvent = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          at: updatedAt,
+          kind: "save",
+          track: game,
+          details: { event: eventDescription, ...(eventDetails ?? {}) },
+        };
+        bundle.analytics = [...(bundle.analytics ?? []), saveEvent].slice(-ANALYTICS_EVENT_CAP);
+      }
+      const snap = inProgressSnapshot(game, save, updatedAt);
+      if (snap && !snapshotDuplicatesLast(bundle.analytics, snap)) {
+        snap.id = `${Date.now()}-snap-${Math.random().toString(36).slice(2, 6)}`;
+        bundle.analytics = [...(bundle.analytics ?? []), snap].slice(-ANALYTICS_EVENT_CAP);
+      }
+    }
     db.userBundles![userId] = bundle;
   } else {
     db[game] = { save, updatedAt };
@@ -414,7 +442,7 @@ export async function saveGameState(
       event: eventDescription,
       details: eventDetails,
     };
-    db.history = [...(db.history || []).slice(-200), event];
+    db.history = [...(db.history || []).slice(-500), event];
   }
 
   await writeDatabase(db);
@@ -436,8 +464,59 @@ export async function recordHistoryEvent(
     event,
     details,
   };
-  db.history = [...(db.history || []).slice(-200), historyEvent];
+  db.history = [...(db.history || []).slice(-500), historyEvent];
   await writeDatabase(db);
+}
+
+function sanitizeAnalyticsInput(input: AnalyticsEventInput, at: string): AnalyticsEvent | null {
+  if (!isAnalyticsKindSafe(input.kind) || !isAnalyticsTrackId(input.track)) return null;
+  const details =
+    input.details && typeof input.details === "object" && !Array.isArray(input.details)
+      ? (input.details as Record<string, unknown>)
+      : undefined;
+  return {
+    id: `${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+    at,
+    kind: input.kind,
+    track: input.track,
+    sessionId: typeof input.sessionId === "string" ? input.sessionId.slice(0, 80) : undefined,
+    seconds:
+      typeof input.seconds === "number" && Number.isFinite(input.seconds)
+        ? Math.max(0, Math.min(3600, Math.round(input.seconds)))
+        : undefined,
+    scene: typeof input.scene === "string" ? input.scene.slice(0, 80) : undefined,
+    npc: typeof input.npc === "string" ? input.npc.slice(0, 80) : undefined,
+    details,
+  };
+}
+
+function isAnalyticsKindSafe(value: unknown): value is AnalyticsEvent["kind"] {
+  return (
+    value === "session_start" ||
+    value === "session_heartbeat" ||
+    value === "session_end" ||
+    value === "help" ||
+    value === "coach" ||
+    value === "translate" ||
+    value === "talk" ||
+    value === "save" ||
+    value === "conversation"
+  );
+}
+
+export async function recordAnalyticsEvents(userId: string, inputs: AnalyticsEventInput[]): Promise<number> {
+  const incoming = inputs.slice(0, 20);
+  if (!incoming.length) return 0;
+  const db = await readDatabase();
+  const bundle = await getUserBundle(userId);
+  const now = new Date().toISOString();
+  const events = incoming.map((input) => sanitizeAnalyticsInput(input, now)).filter((row): row is AnalyticsEvent => Boolean(row));
+  if (!events.length) return 0;
+  bundle.analytics = [...(bundle.analytics ?? []), ...events].slice(-ANALYTICS_EVENT_CAP);
+  db.userBundles![userId] = bundle;
+  if (db.users?.[userId]) db.users[userId].lastSeenAt = now;
+  await writeDatabase(db);
+  return events.length;
 }
 
 export async function resetGameSave(game: GameId, userId?: string): Promise<void> {
@@ -571,6 +650,7 @@ export async function upsertUserWithInvite(params: {
     exams: [],
     interactions: [],
     probeLog: [],
+    analytics: [],
   };
 
   await writeDatabase(db);
@@ -688,6 +768,7 @@ export async function resetUserProgress(userId: string): Promise<boolean> {
     exams: [],
     interactions: [],
     probeLog: [],
+    analytics: [],
   };
   await writeDatabase(db);
   return true;

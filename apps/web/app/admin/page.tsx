@@ -172,12 +172,20 @@ export default function AdminDashboardPage() {
             </div>
             <h1 className="font-serif text-2xl font-bold">Le Séjour · Invite Codes &amp; Student Dossiers</h1>
           </div>
-          <a
-            href="/home"
-            className="rounded-full border border-white/25 px-4 py-1.5 text-xs font-semibold hover:bg-white/10"
-          >
-            ← Back to Course Hub
-          </a>
+          <div className="flex gap-2">
+            <a
+              href="/admin/analytics"
+              className="rounded-full border border-amber-300/80 bg-amber-300/15 px-4 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-300/25"
+            >
+              Tester analytics
+            </a>
+            <a
+              href="/home"
+              className="rounded-full border border-white/25 px-4 py-1.5 text-xs font-semibold hover:bg-white/10"
+            >
+              ← Back to Course Hub
+            </a>
+          </div>
         </div>
       </header>
 

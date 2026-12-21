@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { VisualViewportSync } from "@/components/visual-viewport";
 import { cormorant, inter, jetbrains } from "./fonts/fonts";
@@ -31,6 +32,7 @@ export default function RootLayout({
     >
       <body>
         <VisualViewportSync />
+        <AnalyticsBeacon />
         <TooltipProvider delayDuration={480}>{children}</TooltipProvider>
       </body>
     </html>

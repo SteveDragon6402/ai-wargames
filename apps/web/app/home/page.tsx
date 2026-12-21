@@ -358,6 +358,10 @@ export default function GameSelectPage() {
                   <a href="/admin" className="font-semibold underline">
                     Admin
                   </a>
+                  {" · "}
+                  <a href="/admin/analytics" className="font-semibold underline">
+                    Analytics
+                  </a>
                 </>
               ) : null}
             </p>

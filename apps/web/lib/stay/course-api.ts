@@ -186,7 +186,9 @@ export async function stayExamPost(
   }
   const scorePercent = max > 0 ? Math.round((correct / max) * 100) : 0;
   const passed = scorePercent >= 60;
-  const next = markExamDone(save, pack, day, todayIsoInTz(timezone));
+  const attempt = { kind, day, scorePercent, passed, at: new Date().toISOString() };
+  const marked = markExamDone(save, pack, day, todayIsoInTz(timezone));
+  const next = { ...marked, exams: [...(marked.exams ?? []), attempt].slice(-8) };
   await persistStaySave(track, next, `${track}_exam`, { day, kind, scorePercent, passed }, userId);
   return NextResponse.json({
     ok: true,

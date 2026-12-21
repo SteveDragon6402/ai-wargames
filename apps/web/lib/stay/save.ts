@@ -13,12 +13,13 @@ import type {
   StayPhrase,
   StaySave,
   StaySkill,
+  StayExamAttempt,
   StayTrackId,
   StayTurn,
   StayVillagePhase,
   StayVocabProgress,
 } from "./types";
-import { STAY_MAX_DAY } from "./types";
+import { STAY_MAX_DAY, isStayExamKind } from "./types";
 
 export const ESPANOL_SAVE_KEY = "espanol:v1";
 export const AUFENTHALT_SAVE_KEY = "aufenthalt:v1";
@@ -114,6 +115,7 @@ export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave 
     gaps: [],
     errors: [],
     formProfile: {},
+    exams: [],
   };
 }
 
@@ -399,7 +401,27 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
       ? value.errors.map(parseError).filter((e): e is StayError => Boolean(e)).slice(-80)
       : [],
     formProfile: parseFormProfile(value.formProfile),
+    exams: parseExams(value.exams),
   };
+}
+
+function parseExams(raw: unknown): StayExamAttempt[] {
+  if (!Array.isArray(raw)) return [];
+  const out: StayExamAttempt[] = [];
+  for (const row of raw.slice(-8)) {
+    if (!row || typeof row !== "object") continue;
+    const value = row as Partial<StayExamAttempt>;
+    if (!isStayExamKind(value.kind)) continue;
+    if (typeof value.scorePercent !== "number" || !Number.isFinite(value.scorePercent)) continue;
+    out.push({
+      kind: value.kind,
+      day: Number.isInteger(value.day) ? Math.max(1, value.day as number) : 7,
+      scorePercent: Math.max(0, Math.min(100, Math.round(value.scorePercent))),
+      passed: Boolean(value.passed),
+      at: typeof value.at === "string" ? value.at : new Date().toISOString(),
+    });
+  }
+  return out;
 }
 
 function parseFormProfile(value: unknown): Record<string, string> {

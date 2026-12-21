@@ -442,6 +442,8 @@ export interface StaySave {
   gaps: StayGap[];
   errors: StayError[];
   formProfile: Record<string, string>;
+  /** Weekly exam attempts (W1–W4). Optional on older saves. */
+  exams: StayExamAttempt[];
 }
 
 export interface StayExamAttempt {
