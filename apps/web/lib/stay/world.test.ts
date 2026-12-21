@@ -3,8 +3,10 @@ import { test } from "node:test";
 import { stayPack } from "./packs";
 import { emptyStaySave } from "./save";
 import {
+  eveningDishFor,
   liveRatings,
   looksLikeGuestSickLine,
+  recipeDishIcon,
   sanitizeStaySickLine,
   stayHostSickLine,
   staySkillProfile,
@@ -41,6 +43,20 @@ test("sick host lines are not the guest talking to the pharmacist", () => {
   assert.match(stayHostSickLine(es), /farmacia/);
   assert.doesNotMatch(stayHostSickLine(es), /Inés/);
   assert.equal(sanitizeStaySickLine(de, "host", guestDe), guestDe);
+});
+
+test("evening dish uses the cooked recipe or a local staple", () => {
+  const es = stayPack("espanol");
+  const de = stayPack("aufenthalt");
+  const cooked = es.recipes[1];
+  assert.equal(eveningDishFor(es, cooked, 1)?.id, cooked.id);
+  assert.equal(eveningDishFor(es, null, 1)?.id, es.recipes[0].id);
+  assert.equal(eveningDishFor(de, null, 2)?.id, de.recipes[1].id);
+  assert.ok(recipeDishIcon(es.recipes[0]));
+  assert.equal(es.friendIds.length, 3);
+  assert.equal(de.friendIds.length, 3);
+  assert.ok(es.people.find((p) => p.id === "lucia")?.from);
+  assert.ok(de.people.find((p) => p.id === "lena")?.from);
 });
 
 test("skill profile averages 0–4 ratings", () => {

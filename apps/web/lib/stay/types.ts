@@ -83,6 +83,8 @@ export interface StayPerson {
   name: string;
   role: StayNpcRole;
   placeId: string;
+  /** Hometown or usual haunt, shown in speed-friending as "from {place}". */
+  from?: string;
   blurb: string;
   character: string;
   formal: boolean;

@@ -45,6 +45,8 @@ interface StayConversationProps {
   hideText?: boolean;
   shopHelp?: StayHelpRequest;
   onHelpOverrides?: (overrides: StayHelpOverrides) => void;
+  actionPrompt?: string;
+  blockedEndReason?: string;
 }
 
 export function StayConversation({
@@ -65,6 +67,8 @@ export function StayConversation({
   hideText,
   shopHelp,
   onHelpOverrides,
+  actionPrompt,
+  blockedEndReason,
 }: StayConversationProps) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -315,6 +319,7 @@ export function StayConversation({
       </form>
       {visibleActions?.length ? (
         <div className="mt-4 flex flex-col gap-2">
+          {actionPrompt ? <p className="text-sm font-semibold text-[#6b4226]">{actionPrompt}</p> : null}
           {visibleActions.map((action) => (
             <button
               key={action.id}
@@ -331,6 +336,8 @@ export function StayConversation({
             </button>
           ))}
         </div>
+      ) : blockedEndReason ? (
+        <p className="mt-3 text-sm text-[#8b5e34]">{blockedEndReason}</p>
       ) : null}
     </section>
   );

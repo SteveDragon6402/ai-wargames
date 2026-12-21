@@ -50,6 +50,18 @@ export function suggestRecipe(pack: StayPack, cooked: readonly string[]) {
   return pack.recipes.find((recipe) => !cooked.includes(recipe.id)) ?? pack.recipes[0] ?? null;
 }
 
+/** Cooked dish if there is one; otherwise a local staple rotated by day. */
+export function eveningDishFor(pack: StayPack, cooked: StayPack["recipes"][number] | null, day: number) {
+  if (cooked) return cooked;
+  const list = pack.recipes;
+  if (!list.length) return null;
+  return list[(Math.max(1, day) - 1) % list.length] ?? list[0];
+}
+
+export function recipeDishIcon(recipe: StayPack["recipes"][number]): string {
+  return recipe.steps.at(-1)?.resultIcon ?? "🍽️";
+}
+
 export function recipeTotal(pack: StayPack, recipeId: string): number {
   const recipe = recipeById(pack, recipeId);
   if (!recipe) return 0;
