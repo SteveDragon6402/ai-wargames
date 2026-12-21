@@ -45,6 +45,7 @@ interface StayConversationProps {
   hideText?: boolean;
   shopHelp?: StayHelpRequest;
   onHelpOverrides?: (overrides: StayHelpOverrides) => void;
+  onRestart?: (archivedTurns: StayTurn[]) => void;
   actionPrompt?: string;
   blockedEndReason?: string;
 }
@@ -67,6 +68,7 @@ export function StayConversation({
   hideText,
   shopHelp,
   onHelpOverrides,
+  onRestart,
   actionPrompt,
   blockedEndReason,
 }: StayConversationProps) {
@@ -76,7 +78,10 @@ export function StayConversation({
   const [helpOpen, setHelpOpen] = useState(false);
   const [rescueDirective, setRescueDirective] = useState("");
   const [forceUnlocked, setForceUnlocked] = useState(false);
+  const [archivedTurns, setArchivedTurns] = useState<StayTurn[]>([]);
+  const [restartedBanner, setRestartedBanner] = useState(false);
   const openedFor = useRef("");
+  const talkGen = useRef(0);
   const lead = people[0];
   const visibleActions =
     (actions && actions.length) || !forceUnlocked
@@ -96,16 +101,36 @@ export function StayConversation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speakFirst, placeId, lead?.id]);
 
-  async function send(said: string, opening = false, gesture?: StayGestureId) {
-    if (busy) return;
+  async function handleRestartInteraction() {
+    stopStayHearing();
+    talkGen.current += 1;
+    const preserved = [...archivedTurns, ...history];
+    setArchivedTurns(preserved);
+    setRestartedBanner(true);
+    onRestart?.(preserved);
+    onHistory([]);
+    setHelpOpen(false);
+    setError("");
+    setForceUnlocked(false);
+    setRescueDirective("");
+    setDraft("");
+    openedFor.current = `${placeId}:${lead?.id ?? ""}`;
+    if (speakFirst) await send("", true, undefined, []);
+  }
+
+  async function send(said: string, opening = false, gesture?: StayGestureId, live?: StayTurn[]) {
+    if (busy && live === undefined) return;
     if (!opening && !gesture && !said.trim()) return;
     if (!opening && said && !looksTargetLanguage(said, pack.stems) && !gesture) {
       setError(pack.chrome.notLanguage);
       return;
     }
+    const gen = talkGen.current;
     setBusy(true);
     setError("");
-    const nextHistory = opening || gesture ? history : [...history, { who: "you" as const, text: said }];
+    if (!opening) setRestartedBanner(false);
+    const source = live ?? history;
+    const nextHistory = opening || gesture ? source : [...source, { who: "you" as const, text: said }];
     if (!opening) onHistory(nextHistory);
     try {
       const res = await fetch(`/api/stay/${pack.id}/talk`, {
@@ -156,6 +181,7 @@ export function StayConversation({
         setError("No reply.");
         return;
       }
+      if (gen !== talkGen.current) return;
       const them: StayTurn[] = turns.map((turn) => ({
         who: "them",
         text: turn.line,
@@ -247,6 +273,14 @@ export function StayConversation({
           </p>
         ) : null}
       </div>
+      {restartedBanner ? (
+        <div className="mt-3 rounded-lg border border-sky-800/30 bg-sky-50 px-3 py-2 text-[13px] text-sky-950">
+          Started this interaction fresh — your earlier lines (
+          {archivedTurns.filter((turn) => turn.who === "you").length} turn
+          {archivedTurns.filter((turn) => turn.who === "you").length === 1 ? "" : "s"}) are saved and will still be
+          graded in your Review!
+        </div>
+      ) : null}
       {error ? <p className="sj-error">{error}</p> : null}
       {helpOpen ? (
         <div className="mt-3">
@@ -264,11 +298,7 @@ export function StayConversation({
               onHelpOverrides?.(overrides);
             }}
             onRestartInteraction={() => {
-              onHistory([]);
-              setHelpOpen(false);
-              setError("");
-              setForceUnlocked(false);
-              setRescueDirective("");
+              void handleRestartInteraction();
             }}
           />
         </div>
@@ -308,6 +338,17 @@ export function StayConversation({
           >
             {pack.chrome.hear}
           </button>
+          {history.filter((turn) => turn.who === "you").length >= 2 ? (
+            <button
+              type="button"
+              disabled={busy}
+              className="min-h-11 rounded-xl border border-[#3c2d1e]/25 px-4 font-semibold"
+              title="Start this conversation over fresh (your earlier lines will still be included in Review)"
+              onClick={() => void handleRestartInteraction()}
+            >
+              Restart interaction
+            </button>
+          ) : null}
           <button
             type="button"
             className="min-h-11 rounded-xl border border-[#3c2d1e]/25 px-4 font-semibold"

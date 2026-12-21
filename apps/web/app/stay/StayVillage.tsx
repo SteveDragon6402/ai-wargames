@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { hideStayNpcText } from "@/lib/stay/answers";
 import { examKindForDay, unlockPlaces, vocabForDay } from "@/lib/stay/engine";
 import type { StayHelpOverrides } from "@/lib/stay/help";
-import { neededForPlace, topUpWallet } from "@/lib/stay/money";
+import { eurosInWordsStay, neededForPlace, topUpWallet } from "@/lib/stay/money";
 import { stayPack } from "@/lib/stay/packs";
 import {
   addStayPhrase,
@@ -14,7 +14,7 @@ import {
   persistStayLocal,
   preferStaySave,
 } from "@/lib/stay/save";
-import type { StayExamKind, StayGrammarLesson, StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillagePhase } from "@/lib/stay/types";
+import type { StayAddress, StayExamKind, StayGrammarLesson, StayPack, StayRecipe, StaySave, StayTrackId, StayTurn, StayVillagePhase } from "@/lib/stay/types";
 import { applyGates, catalogFor, eveningDishFor, pendingEvent, personById, placeById, recipeById, recipeTotal, recordAssessment, suggestRecipe } from "@/lib/stay/world";
 import { StayArt } from "./StayArt";
 import { StayConversation, type StayTalkShopEvent } from "./StayConversation";
@@ -78,6 +78,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const [reviewScene, setReviewScene] = useState("host");
   const [reviewContinue, setReviewContinue] = useState("Continue");
   const [reviewUnlocks, setReviewUnlocks] = useState<string[]>([]);
+  const [archivedLines, setArchivedLines] = useState<StayTurn[]>([]);
+  const [walkKind, setWalkKind] = useState<Phase>("cafe");
+  const [walkCash, setWalkCash] = useState(0);
   const afterReview = useRef<() => void>(() => {});
   const unlockedAtScene = useRef<string[]>([]);
   const [portalReady, setPortalReady] = useState(false);
@@ -128,6 +131,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           setPhase(pending.villagePhase);
           setPlaceId(pending.placeId);
           setHistory(pending.history);
+          if (pending.villagePhase === "walk") {
+            setWalkKind(sceneForKind(pack, "walk", pending.placeId ?? ""));
+          }
           if (pending.villagePhase === "friends" && pending.history.length) setFriendsFormDone(true);
         } else if (!merged.address) {
           setPhase("arrival");
@@ -158,7 +164,11 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   }, [day, pack, save]);
 
   const hideScene =
-    phase === "morning" ? "host" : phase === "family" || phase === "sick" || phase === "friends" || phase === "outing" ? phase : place?.id ?? phase;
+    phase === "morning" || phase === "arrival"
+      ? "host"
+      : phase === "family" || phase === "sick" || phase === "friends" || phase === "outing"
+        ? phase
+        : place?.id ?? phase;
   const hideVisits =
     phase === "family" || phase === "sick" || phase === "friends" || phase === "outing" ? 0 : (save?.visits[place?.id ?? ""] ?? 0);
   const hideText = hideStayNpcText(day, hideScene, save?.listeningMode ?? "auto", hideVisits);
@@ -199,7 +209,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     );
   }
 
-  function goPlace(id: string, nextPhase?: Phase) {
+  function goPlace(id: string, nextPhase?: Phase, viaWalk = true) {
     const target = placeById(pack, id);
     const kind = nextPhase ?? sceneForKind(pack, "walk", id);
     const dish = tpl.cook ? suggestRecipe(pack, save?.cooked ?? []) : recipe;
@@ -207,6 +217,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     const need = neededForPlace(target?.kind ?? "cafe", dish ? recipeTotal(pack, dish.id) : 0);
     const topped = topUpWallet(save?.wallet ?? 0, need);
     if (topped.added) setCashNote(`+${Math.round(topped.added / 100)} € from the host`);
+    setWalkCash(topped.added);
+    const enterPhase: Phase = viaWalk ? "walk" : kind;
     if (save) {
       void persist(
         {
@@ -216,7 +228,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           inProgress: {
             day,
             phase: "village_place",
-            villagePhase: kind,
+            villagePhase: enterPhase,
             placeId: id,
             history: [],
             updatedAt: new Date().toISOString(),
@@ -225,9 +237,11 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         `${track}_cash`,
       );
     }
+    setArchivedLines([]);
     setHistory([]);
     setPlaceId(id);
-    setPhase(kind);
+    setWalkKind(kind);
+    setPhase(enterPhase);
     setExitUnlocked(false);
     unlockedAtScene.current = save?.unlocked ?? [];
     if (kind === "friends") {
@@ -235,6 +249,26 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       setFriendIndex(0);
     }
     if (kind === "family") setSawFamily(true);
+  }
+
+  function arriveAtDestination() {
+    if (save) {
+      void persist(
+        {
+          ...save,
+          inProgress: {
+            day,
+            phase: "village_place",
+            villagePhase: walkKind,
+            placeId,
+            history: [],
+            updatedAt: new Date().toISOString(),
+          },
+        },
+        `${track}_walk`,
+      );
+    }
+    setPhase(walkKind);
   }
 
   function applyVillageOverrides(overrides: StayHelpOverrides) {
@@ -249,9 +283,10 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     void persist({ ...save, wallet: save.wallet + cents }, `${track}_help_topup`);
   }
 
-  function showReview(scene: string, then: () => void, continueLabel = "Continue") {
-    const snapshot = history;
+  function showReview(scene: string, then: () => void, continueLabel = "Continue", lines?: StayTurn[]) {
+    const snapshot = lines ?? [...archivedLines, ...history];
     if (!snapshot.some((turn) => turn.who === "you")) {
+      setArchivedLines([]);
       then();
       return;
     }
@@ -265,7 +300,10 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     setReviewLines(snapshot);
     setReviewScene(scene);
     setReviewContinue(continueLabel);
-    afterReview.current = then;
+    afterReview.current = () => {
+      setArchivedLines([]);
+      then();
+    };
     setReviewOpen(true);
   }
 
@@ -307,7 +345,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     setFinishing(false);
   }
 
-  const playerTurns = history.filter((t) => t.who === "you").length;
+  const combinedHistory = [...archivedLines, ...history];
+  const playerTurns = combinedHistory.filter((t) => t.who === "you").length;
   const friendsCanMove = playerTurns >= 4 || exitUnlocked;
   const canLeaveScene = phase === "friends" ? friendsCanMove : playerTurns >= 2 || exitUnlocked;
   const sickEvent = pack.events.find((event) => event.id === "sick");
@@ -537,35 +576,105 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       {phase === "arrival" ? (
         <>
           <StayArt pack={pack} sceneKind="host" label={host.name} />
-          <section className="sj-sheet">
-            <h2 className="font-serif text-2xl font-bold">How should they address you?</h2>
-            <p className="mt-2 text-sm text-[#5c4934]">
-              {pack.id === "espanol" ? "Doña Carmen uses usted until you settle in." : "Frau Keller uses Sie until you settle in."}
-            </p>
-            <div className="mt-4 flex flex-col gap-2">
-              <button
-                type="button"
-                className="min-h-11 rounded-xl bg-[#231b12] font-bold text-[#fbf7ee]"
-                onClick={() => {
-                  void persist({ ...save, address: "formal" }, `${track}_address`);
-                  setPhase("morning");
-                }}
-              >
-                {pack.id === "espanol" ? "Usted, por favor" : "Sie, bitte"}
-              </button>
-              <button
-                type="button"
-                className="min-h-11 rounded-xl border border-[#3c2d1e]/25 font-bold"
-                onClick={() => {
-                  void persist({ ...save, address: "familiar" }, `${track}_address`);
-                  setPhase("morning");
-                }}
-              >
-                {pack.id === "espanol" ? "Tú, por favor" : "Du, bitte"}
-              </button>
+          <StayConversation
+            key="arrival"
+            pack={pack}
+            people={[host]}
+            placeId="host"
+            day={day}
+            hostNote={
+              pack.id === "espanol"
+                ? "Primera noche en casa de Doña Carmen en Carmona. Bienvenida, la casa, las normas, las comidas y usted o tú."
+                : "Erster Abend im Haus von Frau Keller in Bacharach. Willkommen, das Haus, die Hausregeln, die Mahlzeiten und Sie oder du."
+            }
+            memory={(save.memories[host.id] ?? []).map((t) => `${t.who}: ${t.text}`).join("\n")}
+            teacher={teacher}
+            role="arrival"
+            context={
+              pack.id === "espanol"
+                ? `ARRIVAL. First evening at Doña Carmen's house in Carmona. Welcome the guest, show the house, house rules (shoes, quiet hours, keys), meals (desayuno in the morning, cena late), and the local address: usted vs tú. Speak first as host.`
+                : `ARRIVAL. First evening at Frau Keller's house in Bacharach. Welcome the guest, show the house, house rules (shoes, quiet hours, keys), meals (Frühstück, Abendbrot), and the local address: Sie vs du. Speak first as host.`
+            }
+            history={history}
+            onHistory={onHistory}
+            onShop={absorbShop}
+            speakFirst
+            hideText={hideText}
+            shopHelp={{ walletCents: save.wallet, scene: "arrival", npcName: host.name }}
+            onHelpOverrides={applyVillageOverrides}
+            onRestart={setArchivedLines}
+          />
+          <section className="sj-sheet mt-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] text-[#6e563a]">How to address you:</span>
+                {(
+                  [
+                    ["formal", pack.id === "espanol" ? "Usted" : "Sie"],
+                    ["familiar", pack.id === "espanol" ? "Tú" : "Du"],
+                    ["hello", pack.id === "espanol" ? "Solo hola" : "Nur hallo"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`min-h-11 rounded-xl px-4 font-semibold ${
+                      save.address === value ? "bg-[#231b12] text-[#fbf7ee]" : "border border-[#3c2d1e]/25"
+                    }`}
+                    onClick={() => void persist({ ...save, address: value satisfies StayAddress }, `${track}_address`)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {playerTurns >= 3 ? (
+                <button
+                  type="button"
+                  className="min-h-11 rounded-xl bg-[#231b12] px-4 font-bold text-[#fbf7ee]"
+                  onClick={() => {
+                    const nextAddress = save.address ?? "hello";
+                    void persist({ ...save, address: nextAddress }, `${track}_address`);
+                    showReview("host", () => {
+                      setHistory([]);
+                      setPhase("morning");
+                    });
+                  }}
+                >
+                  Go upstairs to bed →
+                </button>
+              ) : (
+                <span className="rounded-full border border-amber-900/25 bg-amber-50 px-3 py-1.5 text-[13px] font-medium text-amber-950">
+                  Chat with {host.name} first ({playerTurns}/3 turns)
+                </span>
+              )}
             </div>
           </section>
         </>
+      ) : null}
+
+      {phase === "walk" ? (
+        <section className="sj-sheet">
+          <StayArt pack={pack} sceneKind="street" label={pack.town} />
+          <p className="text-[12px] uppercase tracking-wider text-[#8b5e34]">{pack.town}</p>
+          <h2 className="ep-display text-[28px]">
+            {walkKind === "outing" && save.pendingInvite
+              ? `${placeById(pack, placeId ?? "")?.label ?? pack.town} with ${
+                  personById(pack, save.pendingInvite.friendId)?.name ?? (pack.id === "espanol" ? "amigos" : "Freunden")
+                }`
+              : placeById(pack, placeId ?? "")?.label ?? pack.town}
+          </h2>
+          {walkCash > 0 ? (
+            <p className="mt-2 rounded-lg bg-emerald-900/10 px-3 py-2 text-[15px] text-emerald-950">
+              {host.name} handed you {eurosInWordsStay(walkCash, pack.languageCode)} for the outing (Wallet:{" "}
+              {eurosInWordsStay(save.wallet, pack.languageCode)}).
+            </p>
+          ) : null}
+          <div className="mt-4">
+            <button type="button" className="min-h-11 rounded-xl bg-[#231b12] px-4 font-bold text-[#fbf7ee]" onClick={arriveAtDestination}>
+              Step inside →
+            </button>
+          </div>
+        </section>
       ) : null}
 
       {phase === "outing" ? (
@@ -585,6 +694,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           formProfile={save.formProfile}
           onFormProfile={(values) => void persist({ ...save, formProfile: values }, `${track}_form`)}
           onHelpOverrides={applyVillageOverrides}
+          onRestart={setArchivedLines}
           shopHelp={{ walletCents: save.wallet, scene: "outing", npcName: personById(pack, place?.npcId ?? pack.friendIds[0])?.name }}
         />
       ) : null}
@@ -606,6 +716,41 @@ export function StayVillage({ track }: { track: StayTrackId }) {
 
       {(phase === "morning" || phase === "family" || phase === "sick" || (phase === "friends" && (friendsFormDone || history.length > 0))) ? (
         <>
+          {phase === "morning" && pendingEvent(save, pack) ? (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-900/25 bg-amber-50/80 p-3.5">
+              <div>
+                <p className="text-[16px] font-semibold text-amber-950">
+                  {(pendingEvent(save, pack) === "sick" ? sickEvent : familyEvent)?.title}
+                </p>
+                <p className="mt-0.5 text-[14px] text-amber-900/90">
+                  {(pendingEvent(save, pack) === "sick" ? sickEvent : familyEvent)?.intro}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="min-h-11 rounded-xl bg-[#231b12] px-4 font-bold text-[#fbf7ee]"
+                onClick={() => {
+                  const event = pendingEvent(save, pack);
+                  showReview("host", () => {
+                    if (event === "family") {
+                      setHistory([]);
+                      setSawFamily(true);
+                      setPhase("family");
+                      return;
+                    }
+                    if (event === "sick") {
+                      const topped = topUpWallet(save.wallet, neededForPlace("pharmacy"));
+                      void persist({ ...save, wallet: topped.wallet }, `${track}_cash`);
+                      setHistory([]);
+                      setPhase("sick");
+                    }
+                  });
+                }}
+              >
+                {pendingEvent(save, pack) === "sick" ? "Go upstairs to check →" : "Join them at the table →"}
+              </button>
+            </div>
+          ) : null}
           <StayArt
             pack={pack}
             sceneKind={
@@ -654,13 +799,26 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             context={
               phase === "friends"
                 ? `${pack.id === "espanol" ? "Intercambio" : "Stammtisch"} day ${day}. Table ${friendIndex + 1} of ${pack.friendIds.length}. ${talkPeople()[0]?.blurb ?? ""}`
-                : phase === "morning" && practiceNote
-                  ? practiceNote
+                : phase === "morning"
+                  ? `MORNING. Day ${day}. Breakfast. They address you as ${
+                      save.address === "familiar"
+                        ? pack.id === "espanol"
+                          ? "tú"
+                          : "du"
+                        : save.address === "hello"
+                          ? pack.id === "espanol"
+                            ? "solo hola"
+                            : "nur Hallo"
+                          : pack.id === "espanol"
+                            ? "usted"
+                            : "Sie"
+                    }. ${practiceNote || tpl.hostNote}`
                   : undefined
             }
             history={history}
             onHistory={onHistory}
             onShop={absorbShop}
+            onRestart={setArchivedLines}
             speakFirst
             hideText={hideText}
             shopHelp={{ walletCents: save.wallet, scene: phase, npcName: talkPeople()[0]?.name }}
@@ -770,6 +928,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           actions={doneAction}
           onTopUp={topUpFromHelp}
           onHelpOverrides={applyVillageOverrides}
+          onRestart={setArchivedLines}
         />
       ) : null}
 
@@ -796,6 +955,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           actions={doneAction}
           onTopUp={topUpFromHelp}
           onHelpOverrides={applyVillageOverrides}
+          onRestart={setArchivedLines}
         />
       ) : null}
 
@@ -822,6 +982,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           actions={doneAction}
           onTopUp={topUpFromHelp}
           onHelpOverrides={applyVillageOverrides}
+          onRestart={setArchivedLines}
         />
       ) : null}
 
@@ -848,6 +1009,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           actions={doneAction}
           onTopUp={topUpFromHelp}
           onHelpOverrides={applyVillageOverrides}
+          onRestart={setArchivedLines}
         />
       ) : null}
 
@@ -875,6 +1037,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           onHistory={onHistory}
           onShop={absorbShop}
           onHelpOverrides={applyVillageOverrides}
+          onRestart={setArchivedLines}
           onDone={() => showReview("homemeal", () => void finishVillage(), "Sleep")}
         />
       ) : null}

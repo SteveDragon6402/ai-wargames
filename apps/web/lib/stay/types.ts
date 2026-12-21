@@ -36,7 +36,7 @@ export type StayExerciseKind = "mcq" | "gap" | "tiles" | "listen" | "translate";
 export type StayExamSection = "listening" | "reading" | "language" | "writing";
 export type StayListeningMode = "auto" | "on" | "off";
 export type StayNpcRole = "host" | "shop" | "friend" | "family";
-export type StayAddress = "formal" | "familiar";
+export type StayAddress = "formal" | "familiar" | "hello";
 export type StayShopKind = "morning" | "grocer" | "market" | "pharmacy" | "restaurant";
 export type StaySceneKind =
   | "host"
@@ -55,7 +55,8 @@ export type StaySceneKind =
   | "cinema"
   | "sport"
   | "family"
-  | "sick";
+  | "sick"
+  | "street";
 export type StayPlaceKind =
   | "cafe"
   | "bakery"

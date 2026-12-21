@@ -33,6 +33,7 @@ export function StayHomeMeal({
   onHistory,
   onShop,
   onHelpOverrides,
+  onRestart,
   onDone,
 }: {
   pack: StayPack;
@@ -46,6 +47,7 @@ export function StayHomeMeal({
   onHistory: (next: StayTurn[]) => void;
   onShop?: (event: StayTalkShopEvent) => void;
   onHelpOverrides?: (overrides: { unlockExit?: boolean }) => void;
+  onRestart?: (archivedTurns: StayTurn[]) => void;
   onDone: () => void;
 }) {
   const totalBites = 2;
@@ -179,6 +181,7 @@ export function StayHomeMeal({
               if (overrides.unlockExit) setExitUnlocked(true);
               onHelpOverrides?.(overrides);
             }}
+            onRestart={onRestart}
             blockedEndReason={
               !finishedPlate
                 ? `Tap your plate above to finish dinner (${totalBites - bitesLeft}/${totalBites} bites eaten) while chatting!`

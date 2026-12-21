@@ -222,7 +222,7 @@ export function StayHelpPanel({
                     onRestartInteraction();
                   }}
                 >
-                  Start interaction over
+                  Start interaction over (keeps earlier lines for review)
                 </button>
               ) : null}
               {onApplyOverrides ? (

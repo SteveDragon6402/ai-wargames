@@ -207,9 +207,13 @@ ${gesture ? `\nGuest gesture: ${gesture}` : ""}`;
   const openCue =
     role === "sick"
       ? `Speak first as the sick host in bed. Do not address ${pack.pharmacistId}. Guest is at your bedside.`
-      : pack.id === "espanol"
-        ? "Estás esperando. Habla primero."
-        : "Sie warten. Sprechen Sie zuerst.";
+      : role === "arrival"
+        ? pack.id === "espanol"
+          ? "Es la primera noche en tu casa de Carmona. Da la bienvenida, enseña la casa, las normas, las comidas y el tratamiento (usted o tú). Habla primero."
+          : "Es ist der erste Abend in Ihrem Haus in Bacharach. Begrüßen Sie den Gast, zeigen Sie das Haus, die Hausregeln, die Mahlzeiten und die Anrede (Sie oder du). Sprechen Sie zuerst."
+        : pack.id === "espanol"
+          ? "Estás esperando. Habla primero."
+          : "Sie warten. Sprechen Sie zuerst.";
   const userContent = opening
     ? `${history}\n${openCue}`
     : `${history}\nGuest: ${said || (gesture ? `(${gesture})` : "(silence)")}`;

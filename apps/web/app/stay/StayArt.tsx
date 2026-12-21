@@ -63,6 +63,8 @@ export function SceneSvg({
       return es ? <MesonPatio /> : <Weinstube />;
     case "sick":
       return es ? <SickPatio /> : <KrankZimmer />;
+    case "street":
+      return es ? <CarmonaCalle town={town} /> : <BacharachGasse town={town} />;
     case "host":
     default:
       return es ? <CasaCarmen town={town} /> : <HausKeller town={town} />;
@@ -691,6 +693,65 @@ function Weinstube() {
       <Person x="620" y="128" fill="#3a4a6a" apron="#fbf7ee" />
       <text x="360" y="50" textAnchor="middle" fontFamily="Georgia,serif" fontSize="22" fill="#fbf7ee">
         WEINSTUBE
+      </text>
+    </Svg>
+  );
+}
+
+function CarmonaCalle({ town }: { town: string }) {
+  return (
+    <Svg>
+      <rect y="168" width="800" height="112" fill="#d8c4a4" />
+      <rect y="164" width="800" height="8" fill="#c4a882" />
+      <rect x="0" y="40" width="210" height="128" fill="#f4ead6" />
+      <rect x="0" y="24" width="210" height="18" fill="#c45c3a" />
+      <rect x="36" y="64" width="44" height="54" fill="#87b8d4" />
+      <rect x="108" y="88" width="36" height="80" fill="#6b3a24" />
+      <rect x="230" y="20" width="250" height="148" fill="#fbf7ee" />
+      <polygon points="230,20 355,0 480,20" fill="#9a3b2f" />
+      <rect x="268" y="52" width="48" height="40" fill="#87b8d4" />
+      <rect x="348" y="52" width="48" height="40" fill="#87b8d4" />
+      <rect x="328" y="108" width="44" height="60" fill="#7a2e22" />
+      <rect x="520" y="48" width="180" height="120" fill="#ead7b8" />
+      <rect x="520" y="32" width="180" height="16" fill="#c45c3a" />
+      <rect x="548" y="72" width="40" height="40" fill="#87b8d4" />
+      <rect x="616" y="96" width="36" height="72" fill="#6b3a24" />
+      <ellipse cx="720" cy="150" rx="16" ry="36" fill="#2f6b46" />
+      <circle cx="720" cy="118" r="22" fill="#3d8a4a" />
+      <circle cx="86" cy="36" r="18" fill="#f4c98a" />
+      <text x="400" y="250" textAnchor="middle" fontFamily="Georgia,serif" fontSize="18" fill="#7a2e22">
+        {town}
+      </text>
+    </Svg>
+  );
+}
+
+function BacharachGasse({ town }: { town: string }) {
+  return (
+    <Svg>
+      <rect y="0" width="800" height="120" fill="#6a8aaa" />
+      <rect y="168" width="800" height="112" fill="#8a7a68" />
+      <rect y="160" width="800" height="10" fill="#6b5a48" />
+      <polygon points="640,120 800,88 800,168 640,168" fill="#4a6b8a" />
+      <rect x="40" y="36" width="200" height="132" fill="#e6d4b8" />
+      <rect x="40" y="36" width="16" height="132" fill="#8b5a2b" />
+      <rect x="132" y="36" width="16" height="132" fill="#8b5a2b" />
+      <rect x="224" y="36" width="16" height="132" fill="#8b5a2b" />
+      <polygon points="40,36 140,8 240,36" fill="#6b1e28" />
+      <rect x="72" y="64" width="40" height="36" fill="#7aa0c4" />
+      <rect x="160" y="64" width="40" height="36" fill="#7aa0c4" />
+      <rect x="112" y="108" width="36" height="60" fill="#3d2a18" />
+      <rect x="280" y="48" width="220" height="120" fill="#ead7b8" />
+      <rect x="280" y="48" width="16" height="120" fill="#8b5a2b" />
+      <rect x="380" y="48" width="16" height="120" fill="#8b5a2b" />
+      <rect x="484" y="48" width="16" height="120" fill="#8b5a2b" />
+      <polygon points="280,48 390,16 500,48" fill="#5a3a22" />
+      <rect x="316" y="76" width="40" height="32" fill="#7aa0c4" />
+      <rect x="424" y="76" width="40" height="32" fill="#7aa0c4" />
+      <rect x="372" y="112" width="36" height="56" fill="#3d2a18" />
+      <ellipse cx="620" cy="132" rx="18" ry="40" fill="#2f6b46" />
+      <text x="400" y="250" textAnchor="middle" fontFamily="Georgia,serif" fontSize="18" fill="#3d2a18">
+        {town}
       </text>
     </Svg>
   );

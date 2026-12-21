@@ -68,7 +68,7 @@ function isListening(value: unknown): value is StayListeningMode {
 }
 
 function isAddress(value: unknown): value is StayAddress {
-  return value === "formal" || value === "familiar";
+  return value === "formal" || value === "familiar" || value === "hello";
 }
 
 export function saveKeyFor(track: StayTrackId): string {
@@ -268,7 +268,12 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
   if (!Number.isInteger(value.day) || (value.day as number) < 0) return null;
   if (typeof value.visits === "number") return null;
   if (Array.isArray(value.flags)) return null;
-  if (typeof value.address === "string" && value.address !== "formal" && value.address !== "familiar") {
+  if (
+    typeof value.address === "string" &&
+    value.address !== "formal" &&
+    value.address !== "familiar" &&
+    value.address !== "hello"
+  ) {
     return null;
   }
   if (Array.isArray(value.phrases) && value.phrases[0] && typeof value.phrases[0] === "object") {

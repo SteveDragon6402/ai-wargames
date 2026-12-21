@@ -56,6 +56,7 @@ export function StayCounterShop({
   actions,
   onTopUp,
   onHelpOverrides,
+  onRestart,
 }: {
   pack: StayPack;
   sceneKind: StaySceneKind;
@@ -78,6 +79,7 @@ export function StayCounterShop({
   actions?: StayTalkAction[];
   onTopUp?: (cents: number) => void;
   onHelpOverrides?: (overrides: StayHelpOverrides) => void;
+  onRestart?: (archivedTurns: StayTurn[]) => void;
 }) {
   const [counter, setCounter] = useState<{ id: string; qty: number }[]>([]);
   const [paidCents, setPaidCents] = useState(0);
@@ -183,6 +185,7 @@ export function StayCounterShop({
         actions={actions}
         shopHelp={shopHelp}
         onHelpOverrides={applyOverrides}
+        onRestart={onRestart}
       />
     </>
   );
@@ -215,6 +218,7 @@ export function StayGrocer({
   groupByAisle?: boolean;
   onTopUp?: (cents: number) => void;
   onHelpOverrides?: (overrides: StayHelpOverrides) => void;
+  onRestart?: (archivedTurns: StayTurn[]) => void;
 }) {
   const [basket, setBasket] = useState<{ id: string; qty: number }[]>([]);
   const [paidCents, setPaidCents] = useState(0);
@@ -345,6 +349,7 @@ export function StayGrocer({
         actions={rest.actions}
         shopHelp={shopHelp}
         onHelpOverrides={applyOverrides}
+        onRestart={rest.onRestart}
       />
     </>
   );

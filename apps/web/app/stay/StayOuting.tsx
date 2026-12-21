@@ -25,6 +25,7 @@ export function StayOuting({
   formProfile,
   onFormProfile,
   onHelpOverrides,
+  onRestart,
   shopHelp,
 }: {
   pack: StayPack;
@@ -42,6 +43,7 @@ export function StayOuting({
   formProfile?: Record<string, string>;
   onFormProfile?: (values: Record<string, string>) => void;
   onHelpOverrides?: (overrides: StayHelpOverrides) => void;
+  onRestart?: (archivedTurns: StayTurn[]) => void;
   shopHelp?: StayHelpRequest;
 }) {
   const [stage, setStage] = useState<"form" | "play" | "after">(kind === "sport" ? "form" : "play");
@@ -146,6 +148,7 @@ export function StayOuting({
           actions={afterActions}
           shopHelp={shopHelp}
           onHelpOverrides={onHelpOverrides}
+          onRestart={onRestart}
         />
       </>
     );

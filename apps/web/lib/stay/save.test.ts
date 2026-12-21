@@ -79,6 +79,30 @@ test("stay save round-trips formProfile for intercambio / Stammtisch fiches", ()
   assert.equal(parsed?.formProfile.prenom, "Ana");
 });
 
+test("parseStaySave keeps hello address and walk village phase, rejects French address tokens", () => {
+  const hello = parseStaySave({ ...emptyStaySave("espanol", "cafe"), address: "hello" }, "espanol");
+  assert.equal(hello?.address, "hello");
+  const formal = parseStaySave({ ...emptyStaySave("aufenthalt", "baeckerei"), address: "formal" }, "aufenthalt");
+  assert.equal(formal?.address, "formal");
+  const frenchAddress = parseStaySave({ ...emptyStaySave("espanol", "cafe"), address: "monsieur" }, "espanol");
+  assert.equal(frenchAddress, null);
+  const walking = parseStaySave(
+    {
+      ...emptyStaySave("aufenthalt", "baeckerei"),
+      inProgress: {
+        day: 1,
+        phase: "village_place",
+        villagePhase: "walk",
+        placeId: "baeckerei",
+        history: [],
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    },
+    "aufenthalt",
+  );
+  assert.equal(walking?.inProgress?.villagePhase, "walk");
+});
+
 test("stay save round-trips 0–4 skills, skipped lessons and errors", () => {
   const raw = {
     ...emptyStaySave("espanol", "cafe"),
