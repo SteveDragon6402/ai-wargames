@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   examKindForDay,
+  jumpStayToDay,
   markGrammarDone,
   markVillageDone,
   markVocabDone,
@@ -102,4 +103,13 @@ test("day closes after grammar, village, vocab; exam days wait for the paper", (
 
   const href = nextHref(pack, emptyStaySave("aufenthalt", "baeckerei"));
   assert.equal(href.href, pack.grammarHref);
+});
+
+test("admin jumpStayToDay sets finished-days so play day matches the jumped day", () => {
+  const pack = stayPack("espanol");
+  const jumped = jumpStayToDay(emptyStaySave("espanol", "cafe"), pack, 12);
+  assert.equal(jumped.day, 11);
+  assert.equal(jumped.placed, true);
+  assert.equal(jumped.address, "formal");
+  assert.ok(jumped.unlocked.length >= 1);
 });

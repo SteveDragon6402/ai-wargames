@@ -1,6 +1,12 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { anthropicClient, createMessage, textOf, toolUses } from "@/lib/anthropic";
+import {
+  parseStayHelpDecision,
+  stayHelpFallback,
+  STAY_RESCUE_TOOL,
+  type StayHelpRequest,
+} from "./help";
 import { stayPack } from "./packs";
 import type { StayTrackId } from "./types";
 
@@ -34,27 +40,106 @@ async function jsonFromTool(
   return { text };
 }
 
+function asHelpRequest(body: Record<string, unknown>, pack: ReturnType<typeof stayPack>): StayHelpRequest {
+  const history = Array.isArray(body.history)
+    ? body.history
+        .filter((row): row is Record<string, unknown> => Boolean(row && typeof row === "object"))
+        .map((row) => ({ who: String(row.who ?? ""), text: String(row.text ?? "").slice(0, 320) }))
+        .slice(-18)
+    : [];
+  const asRows = (value: unknown) =>
+    Array.isArray(value)
+      ? value
+          .filter((row): row is Record<string, unknown> => Boolean(row && typeof row === "object"))
+          .map((row) => ({
+            id: String(row.id ?? ""),
+            label: String(row.label ?? row.id ?? ""),
+            qty: Math.max(0, Number(row.qty) || 0),
+            unitPriceCents: Math.max(0, Number(row.unitPriceCents) || 0),
+          }))
+          .filter((row) => row.id)
+      : [];
+  const catalog = Array.isArray(body.catalog)
+    ? body.catalog
+        .filter((row): row is Record<string, unknown> => Boolean(row && typeof row === "object"))
+        .map((row) => ({
+          id: String(row.id ?? ""),
+          label: String(row.label ?? row.id ?? ""),
+          priceCents: Math.max(0, Number(row.priceCents) || 0),
+        }))
+        .filter((row) => row.id)
+    : [];
+  return {
+    scene: typeof body.scene === "string" ? body.scene.slice(0, 80) : undefined,
+    npcName: typeof body.npcName === "string" ? body.npcName.slice(0, 80) : undefined,
+    context: typeof body.context === "string" ? body.context.slice(0, 1000) : undefined,
+    history,
+    counter: asRows(body.counter),
+    basket: asRows(body.basket),
+    catalog,
+    totalCents: Number(body.totalCents) || 0,
+    paidCents: Number(body.paidCents) || 0,
+    remainingDueCents: Number(body.remainingDueCents) || 0,
+    walletCents: Number(body.walletCents) || 0,
+    canEnd: Boolean(body.canEnd),
+    blockedReason: typeof body.blockedReason === "string" ? body.blockedReason.slice(0, 240) : undefined,
+    playerMessage: typeof body.playerMessage === "string" ? body.playerMessage.slice(0, 400) : undefined,
+    helpCount: Number(body.helpCount) || 1,
+    forceIntervention: Boolean(body.forceIntervention),
+    language: pack.language,
+    town: pack.town,
+  };
+}
+
 export async function handleStayHelp(track: StayTrackId, body: Record<string, unknown>) {
   const pack = stayPack(track);
-  const stuck = typeof body.stuck === "string" ? body.stuck.slice(0, 400) : "";
+  const request = asHelpRequest(body, pack);
+  const fallback = stayHelpFallback(track, request);
+  const client = anthropicClient();
+  if ("error" in client) return NextResponse.json(fallback);
+
+  const historyLines = (request.history ?? [])
+    .map((turn) => `${turn.who === "you" ? "Student" : request.npcName || "NPC"}: ${turn.text}`)
+    .join("\n");
+  const counterDesc =
+    (request.counter ?? []).map((row) => `${row.qty}x ${row.id} (${row.label})`).join(", ") || "empty";
+  const basketDesc =
+    (request.basket ?? []).map((row) => `${row.qty}x ${row.id} (${row.label})`).join(", ") || "empty";
+  const catalogDesc =
+    (request.catalog ?? []).map((row) => `${row.id}: ${row.label}`).join("; ") || "n/a";
+  const snapshot = [
+    `Stay: ${pack.label} in ${pack.town} (${pack.language})`,
+    `Scene: ${request.scene ?? "unknown"} | NPC: ${request.npcName ?? "Villager"}`,
+    `Help clicks: ${request.helpCount ?? 1} | forceIntervention: ${request.forceIntervention ? "YES" : "NO"}`,
+    request.playerMessage ? `Student's note: "${request.playerMessage}"` : "Student's note: (none)",
+    `Can leave (canEnd): ${request.canEnd ? "YES" : "NO"}`,
+    `Blocked: ${request.blockedReason || "none"}`,
+    `Counter: ${counterDesc}`,
+    `Basket: ${basketDesc}`,
+    `Catalog: ${catalogDesc}`,
+    `Money: total=${request.totalCents} paid=${request.paidCents} due=${request.remainingDueCents} wallet=${request.walletCents}`,
+    `Context: ${request.context ?? ""}`,
+    `Recent conversation:\n${historyLines || "(none)"}`,
+  ].join("\n");
+
   const result = await jsonFromTool(
-    `You are a quiet English rescue for a ${pack.language} village stay in ${pack.town}. Give one short English hint and one ${pack.language} line they can try. Never dump a whole dialogue.`,
-    stuck || "The learner is stuck in town.",
-    {
-      name: "help",
-      description: "Rescue hint.",
-      input_schema: {
-        type: "object",
-        properties: {
-          hintEn: { type: "string" },
-          tryNative: { type: "string" },
-        },
-        required: ["hintEn", "tryNative"],
-      },
-    },
+    `You are the Rescue & Guidance Agent for ${pack.label}, an immersive ${pack.language} village stay in ${pack.town}.
+FIRST RESORT (forceIntervention false, helpCount 1): diagnose, coach, give 1-3 ${pack.language} phrases, optional npcPromptInjection. Do NOT populate overrides unless the state is impossible.
+LAST RESORT (forceIntervention true, helpCount >= 2, or the player asks to fix/unlock): you MAY setCounter, setBasket, topUpCents, markPaid, unlockExit.
+Phrases must be natural A1 ${pack.language} for this town. Diagnosis and advice in English.`,
+    snapshot,
+    STAY_RESCUE_TOOL as Anthropic.Tool,
   );
-  if (isToolError(result)) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json(result);
+  if (isToolError(result)) return NextResponse.json(fallback);
+  const parsed = parseStayHelpDecision(track, request, result);
+  if (request.forceIntervention && !request.canEnd) {
+    parsed.overrides = {
+      ...parsed.overrides,
+      unlockExit: true,
+      overrideSummary: parsed.overrides?.overrideSummary ?? "Unlocked the scene exit button so you can continue.",
+    };
+  }
+  return NextResponse.json(parsed);
 }
 
 export async function handleStayCoach(track: StayTrackId, body: Record<string, unknown>) {

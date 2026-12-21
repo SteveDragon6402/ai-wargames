@@ -69,6 +69,16 @@ test("in-progress village history round-trips", () => {
   assert.equal(parsed!.inProgress!.history.length, 2);
 });
 
+test("stay save round-trips formProfile for intercambio / Stammtisch fiches", () => {
+  const raw = {
+    ...emptyStaySave("espanol", "cafe"),
+    formProfile: { nom: "García", prenom: "Ana", nationalite: "irlandesa", loisirs: "fútbol" },
+  };
+  const parsed = parseStaySave(raw, "espanol");
+  assert.equal(parsed?.formProfile.nom, "García");
+  assert.equal(parsed?.formProfile.prenom, "Ana");
+});
+
 test("stay save round-trips 0–4 skills, skipped lessons and errors", () => {
   const raw = {
     ...emptyStaySave("espanol", "cafe"),

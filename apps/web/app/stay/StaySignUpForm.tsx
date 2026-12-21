@@ -32,27 +32,55 @@ const DE_FIELDS = [
 
 export function StaySignUpForm({
   pack,
+  kind = "sport",
+  initialValues,
   onSubmit,
 }: {
   pack: StayPack;
+  kind?: "sport" | "friends";
+  initialValues?: Record<string, string>;
   onSubmit: (values: Record<string, string>) => void;
 }) {
   const es = pack.id === "espanol";
-  const fields = es ? ES_FIELDS : DE_FIELDS;
-  const [values, setValues] = useState<Record<string, string>>({});
+  const friends = kind === "friends";
+  const fields = (es ? ES_FIELDS : DE_FIELDS).filter((field) => friends ? field.key !== "post" : true);
+  const [values, setValues] = useState<Record<string, string>>(initialValues ?? {});
   const [asked, setAsked] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const title = friends
+    ? es
+      ? "Ficha de intercambio"
+      : "Stammtisch-Anmeldung"
+    : es
+      ? "Boletín del club"
+      : "Vereinsbogen";
 
   return (
-    <section className="sj-sheet" aria-label={es ? "Boletín del club" : "Vereinsbogen"}>
+    <section className="sj-sheet" aria-label={title}>
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#3c2d1e]/20 pb-3">
         <div className="font-mono text-[11px] uppercase leading-snug tracking-wider text-[#5c4934]">
           <p className="font-bold text-[#231b12]">{es ? "Ayuntamiento de Carmona" : "Gemeinde Bacharach"}</p>
-          <p>{es ? "Campo municipal · Fútbol" : "Sportplatz · Fußball"}</p>
-          <p className="mt-1 text-[10px]">{es ? "Formulario AS-14B — En español" : "Formblatt AS-14B — Auf Deutsch"}</p>
+          <p>
+            {friends
+              ? es
+                ? "Casa de la Cultura · Intercambio de idiomas"
+                : "Bürgerhaus · Stammtisch / Sprachtisch"
+              : es
+                ? "Campo municipal · Fútbol"
+                : "Sportplatz · Fußball"}
+          </p>
+          <p className="mt-1 text-[10px]">
+            {friends
+              ? es
+                ? "Formulario CF-08A — En español"
+                : "Formblatt CF-08A — Auf Deutsch"
+              : es
+                ? "Formulario AS-14B — En español"
+                : "Formblatt AS-14B — Auf Deutsch"}
+          </p>
         </div>
       </div>
-      <h2 className="mt-3 font-serif text-2xl font-bold">{es ? "Boletín del club" : "Vereinsbogen"}</h2>
+      <h2 className="mt-3 font-serif text-2xl font-bold">{title}</h2>
       {fields.map((field) => (
         <label key={field.key} className="mt-3 block text-sm font-semibold">
           <span className="flex items-center justify-between gap-2">
@@ -94,7 +122,7 @@ export function StaySignUpForm({
           onSubmit(values);
         }}
       >
-        {es ? "Al campo →" : "Zum Platz →"}
+        {friends ? (es ? "Al intercambio →" : "Zum Stammtisch →") : es ? "Al campo →" : "Zum Platz →"}
       </button>
     </section>
   );

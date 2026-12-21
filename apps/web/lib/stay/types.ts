@@ -434,6 +434,7 @@ export interface StaySave {
   lessonsSkipped: string[];
   gaps: StayGap[];
   errors: StayError[];
+  formProfile: Record<string, string>;
 }
 
 export interface StayExamAttempt {

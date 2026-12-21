@@ -22,6 +22,20 @@ export function unlockPlaces(pack: StayPack, day: number): string[] {
   return [...templateFor(pack, day).unlockedPlaces];
 }
 
+/** Admin jump: stay play-day is save.day + 1 (days already finished). */
+export function jumpStayToDay(save: StaySave, pack: StayPack, playDayNumber: number): StaySave {
+  const day = Math.max(1, Math.min(STAY_MAX_DAY, Math.round(playDayNumber)));
+  return {
+    ...save,
+    day: day - 1,
+    placed: true,
+    placementDay: Math.min(Math.max(1, save.placementDay || 1), day),
+    address: save.address ?? "formal",
+    unlocked: [...new Set([...save.unlocked, ...unlockPlaces(pack, day)])],
+    inProgress: null,
+  };
+}
+
 export function vocabForDay(pack: StayPack, day: number, save: StaySave): StayVocabItem[] {
   const domains = new Set(templateFor(pack, day).vocabDomains);
   const due = pack.vocab.filter((item) => {

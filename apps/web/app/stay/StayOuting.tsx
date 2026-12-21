@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { shuffleTiles } from "@/lib/stay/answers";
+import type { StayHelpOverrides, StayHelpRequest } from "@/lib/stay/help";
 import { hearStay, stopStayHearing } from "@/lib/stay/hear";
 import type { StayCinemaClip, StayPack, StayPerson, StayTurn } from "@/lib/stay/types";
 import { StayArt, SceneSvg } from "./StayArt";
@@ -21,6 +22,10 @@ export function StayOuting({
   onShop,
   hideText,
   onDone,
+  formProfile,
+  onFormProfile,
+  onHelpOverrides,
+  shopHelp,
 }: {
   pack: StayPack;
   kind: "cinema" | "sport" | "park";
@@ -34,6 +39,10 @@ export function StayOuting({
   onShop: (event: StayTalkShopEvent) => void;
   hideText?: boolean;
   onDone: () => void;
+  formProfile?: Record<string, string>;
+  onFormProfile?: (values: Record<string, string>) => void;
+  onHelpOverrides?: (overrides: StayHelpOverrides) => void;
+  shopHelp?: StayHelpRequest;
 }) {
   const [stage, setStage] = useState<"form" | "play" | "after">(kind === "sport" ? "form" : "play");
   const [clip, setClip] = useState<StayCinemaClip>(pack.clips[0]);
@@ -103,7 +112,15 @@ export function StayOuting({
     return (
       <>
         <StayArt pack={pack} sceneKind="sport" label={es ? "Ficha de fútbol" : "Anmeldung Fußball"} />
-        <StaySignUpForm pack={pack} onSubmit={() => setStage("play")} />
+        <StaySignUpForm
+          pack={pack}
+          kind="sport"
+          initialValues={formProfile}
+          onSubmit={(values) => {
+            onFormProfile?.(values);
+            setStage("play");
+          }}
+        />
       </>
     );
   }
@@ -127,6 +144,8 @@ export function StayOuting({
           speakFirst
           hideText={hideText}
           actions={afterActions}
+          shopHelp={shopHelp}
+          onHelpOverrides={onHelpOverrides}
         />
       </>
     );

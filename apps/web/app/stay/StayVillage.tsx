@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hideStayNpcText } from "@/lib/stay/answers";
-import { examKindForDay, unlockPlaces } from "@/lib/stay/engine";
+import { examKindForDay, unlockPlaces, vocabForDay } from "@/lib/stay/engine";
+import type { StayHelpOverrides } from "@/lib/stay/help";
 import { neededForPlace, topUpWallet } from "@/lib/stay/money";
 import { stayPack } from "@/lib/stay/packs";
 import {
@@ -16,11 +17,13 @@ import type { StayExamKind, StayGrammarLesson, StayPack, StayRecipe, StaySave, S
 import { applyGates, catalogFor, pendingEvent, personById, placeById, recipeTotal, recordAssessment, suggestRecipe } from "@/lib/stay/world";
 import { StayArt } from "./StayArt";
 import { StayConversation, type StayTalkShopEvent } from "./StayConversation";
+import { StayDayPractice } from "./StayDayPractice";
 import { StayLessons } from "./StayLessons";
 import { StayOuting } from "./StayOuting";
 import { StayStreakClose } from "./StayStreakClose";
 import { StayKitchen, StayCounterShop, StayGrocer, StayMarket } from "./StayShopScenes";
 import { StayPhrasebook } from "./StayPhrasebook";
+import { StaySignUpForm } from "./StaySignUpForm";
 import { StaySelectionMenu } from "./StaySelectionMenu";
 import { StaySkills } from "./StaySkills";
 import { StayWallet } from "./StayWallet";
@@ -62,6 +65,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     previous: number;
     examKind: StayExamKind | null;
   } | null>(null);
+  const [exitUnlocked, setExitUnlocked] = useState(false);
+  const [friendsFormDone, setFriendsFormDone] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
 
   const persist = useCallback(
     async (next: StaySave, event: string) => {
@@ -80,34 +86,42 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const local = loadStayLocal(track);
-      const res = await fetch(`/api/save?game=${track}`);
-      const data = res.ok ? await res.json() : null;
-      const { parseStaySave } = await import("@/lib/stay/save");
-      const cloud = parseStaySave(data?.save ?? data, track);
-      const merged = preferStaySave(local, cloud) ?? emptyStaySave(track, pack.places[0].id);
-      const todayRes = await fetch(`/api/stay/${track}/today`);
-      const today = todayRes.ok ? await todayRes.json() : null;
-      if (cancelled) return;
-      if (today && today.placed === false) {
-        window.location.replace(pack.placementHref);
-        return;
+      try {
+        const local = loadStayLocal(track);
+        const res = await fetch(`/api/save?game=${track}`);
+        const data = res.ok ? await res.json() : null;
+        const { parseStaySave } = await import("@/lib/stay/save");
+        const cloud = parseStaySave(data?.save ?? data, track);
+        const merged = preferStaySave(local, cloud) ?? emptyStaySave(track, pack.places[0].id);
+        const todayRes = await fetch(`/api/stay/${track}/today`);
+        const today = todayRes.ok ? await todayRes.json().catch(() => null) : null;
+        if (cancelled) return;
+        if (today && today.placed === false) {
+          window.location.replace(pack.placementHref);
+          return;
+        }
+        const play = today?.day ?? Math.min(28, merged.day + 1);
+        setDay(play);
+        const row = pack.plan.find((plan) => plan.day === play);
+        if (row?.cook) setRecipe(suggestRecipe(pack, merged.cooked));
+        const pending = merged.inProgress;
+        if (pending && pending.day === play && pending.villagePhase) {
+          setPhase(pending.villagePhase);
+          setPlaceId(pending.placeId);
+          setHistory(pending.history);
+          if (pending.villagePhase === "friends" && pending.history.length) setFriendsFormDone(true);
+        } else if (!merged.address) {
+          setPhase("arrival");
+        } else {
+          setPhase("morning");
+        }
+        setSave(applyGates(merged, pack));
+      } catch {
+        if (cancelled) return;
+        const fallback = loadStayLocal(track) ?? emptyStaySave(track, pack.places[0].id);
+        setDay(Math.min(28, fallback.day + 1));
+        setSave(applyGates(fallback, pack));
       }
-      const play = today?.day ?? Math.min(28, merged.day + 1);
-      setDay(play);
-      const row = pack.plan.find((plan) => plan.day === play);
-      if (row?.cook) setRecipe(suggestRecipe(pack, merged.cooked));
-      const pending = merged.inProgress;
-      if (pending && pending.day === play && pending.villagePhase) {
-        setPhase(pending.villagePhase);
-        setPlaceId(pending.placeId);
-        setHistory(pending.history);
-      } else if (!merged.address) {
-        setPhase("arrival");
-      } else {
-        setPhase("morning");
-      }
-      setSave(applyGates(merged, pack));
     }
     void load();
     return () => {
@@ -195,6 +209,28 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     setHistory([]);
     setPlaceId(id);
     setPhase(kind);
+    setExitUnlocked(false);
+    if (kind === "friends") setFriendsFormDone(false);
+  }
+
+  function applyVillageOverrides(overrides: StayHelpOverrides) {
+    if (overrides.unlockExit || overrides.markPaid) setExitUnlocked(true);
+    if (overrides.topUpCents && save) {
+      void persist({ ...save, wallet: save.wallet + overrides.topUpCents }, `${track}_help_topup`);
+    }
+  }
+
+  function topUpFromHelp(cents: number) {
+    if (!save) return;
+    void persist({ ...save, wallet: save.wallet + cents }, `${track}_help_topup`);
+  }
+
+  async function closeVillage(fromPractice = false) {
+    if (!fromPractice) {
+      setPracticeOpen(true);
+      return;
+    }
+    await finishVillage();
   }
 
   async function finishVillage() {
@@ -224,6 +260,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   }
 
   const playerTurns = history.filter((t) => t.who === "you").length;
+  const canLeaveScene = playerTurns >= 2 || exitUnlocked;
   const sickEvent = pack.events.find((event) => event.id === "sick");
   const hostNote =
     phase === "sick"
@@ -253,7 +290,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     return [host];
   };
 
-  const doneAction = playerTurns >= 2
+  const doneAction = canLeaveScene
     ? [
         {
           id: "done",
@@ -296,7 +333,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
               goPlace(save.pendingInvite.outing, "outing");
               return;
             }
-            void finishVillage();
+            void closeVillage();
           },
         },
       ]
@@ -486,11 +523,30 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           onHistory={onHistory}
           onShop={absorbShop}
           hideText={hideText}
-          onDone={() => void finishVillage()}
+          onDone={() => void closeVillage()}
+          formProfile={save.formProfile}
+          onFormProfile={(values) => void persist({ ...save, formProfile: values }, `${track}_form`)}
+          onHelpOverrides={applyVillageOverrides}
+          shopHelp={{ walletCents: save.wallet, scene: "outing", npcName: personById(pack, place?.npcId ?? pack.friendIds[0])?.name }}
         />
       ) : null}
 
-      {phase === "morning" || phase === "family" || phase === "sick" || phase === "friends" ? (
+      {phase === "friends" && !friendsFormDone && history.length === 0 ? (
+        <>
+          <StayArt pack={pack} sceneKind="friends" label={place?.label ?? pack.friendsPlaceId} />
+          <StaySignUpForm
+            pack={pack}
+            kind="friends"
+            initialValues={save.formProfile}
+            onSubmit={(values) => {
+              void persist({ ...save, formProfile: values }, `${track}_form`);
+              setFriendsFormDone(true);
+            }}
+          />
+        </>
+      ) : null}
+
+      {(phase === "morning" || phase === "family" || phase === "sick" || (phase === "friends" && (friendsFormDone || history.length > 0))) ? (
         <>
           <StayArt
             pack={pack}
@@ -531,8 +587,10 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             onShop={absorbShop}
             speakFirst
             hideText={hideText}
+            shopHelp={{ walletCents: save.wallet, scene: phase, npcName: talkPeople()[0]?.name }}
+            onHelpOverrides={applyVillageOverrides}
             actions={
-              phase === "morning" && playerTurns >= 2
+              phase === "morning" && canLeaveScene
                 ? unlocked
                     .map((id) => placeById(pack, id))
                     .filter((p): p is NonNullable<typeof p> => Boolean(p) && !p!.id.startsWith("invite") && !p!.id.startsWith("event"))
@@ -543,7 +601,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                       onClick: () => goPlace(p.id),
                     }))
                 : [
-                    ...(phase === "friends" && playerTurns >= 2
+                    ...(phase === "friends" && canLeaveScene
                       ? (() => {
                           const friendName =
                             personById(pack, inviteFriendId)?.name ?? (pack.id === "espanol" ? "amigos" : "Freunden");
@@ -592,6 +650,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           cashNote={cashNote}
           onPay={pay}
           actions={doneAction}
+          onTopUp={topUpFromHelp}
+          onHelpOverrides={applyVillageOverrides}
         />
       ) : null}
 
@@ -616,6 +676,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           cashNote={cashNote}
           onPay={pay}
           actions={doneAction}
+          onTopUp={topUpFromHelp}
+          onHelpOverrides={applyVillageOverrides}
         />
       ) : null}
 
@@ -640,6 +702,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           onPay={pay}
           onBasket={(basket) => void persist({ ...save, basket }, `${track}_basket`)}
           actions={doneAction}
+          onTopUp={topUpFromHelp}
+          onHelpOverrides={applyVillageOverrides}
         />
       ) : null}
 
@@ -664,6 +728,8 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           onPay={pay}
           onBasket={(basket) => void persist({ ...save, basket }, `${track}_basket`)}
           actions={doneAction}
+          onTopUp={topUpFromHelp}
+          onHelpOverrides={applyVillageOverrides}
         />
       ) : null}
 
@@ -696,8 +762,10 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             onShop={absorbShop}
             speakFirst
             hideText={false}
+            shopHelp={{ walletCents: save.wallet, scene: "homemeal", npcName: host.name }}
+            onHelpOverrides={applyVillageOverrides}
             actions={
-              playerTurns >= 2
+              playerTurns >= 2 || exitUnlocked
                 ? [
                     {
                       id: "after-meal",
@@ -741,6 +809,22 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             }
           }}
         />
+      ) : null}
+      {practiceOpen ? (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#231b12]/70 p-4">
+          <div className="mx-auto max-w-xl">
+            <StayDayPractice
+              pack={pack}
+              items={vocabForDay(pack, day, save)}
+              extra={save.phrases}
+              knownIds={new Set(Object.keys(save.vocab))}
+              onDone={() => {
+                setPracticeOpen(false);
+                void closeVillage(true);
+              }}
+            />
+          </div>
+        </div>
       ) : null}
       {streakClose ? (
         <StayStreakClose

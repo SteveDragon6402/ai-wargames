@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { VOCAB_DOMAIN_LABELS, type VocabDomain } from "@/app/course/types";
 import { stayPack } from "@/lib/stay/packs";
-import { parseStaySave } from "@/lib/stay/save";
+import { parseStaySave, playDay } from "@/lib/stay/save";
 import type { StayTrackId } from "@/lib/stay/types";
 import { staySkillProfile, STAY_SKILL_INFO, STAY_SKILLS } from "@/lib/stay/world";
 
@@ -111,22 +111,26 @@ export default function AdminDashboardPage() {
     loadAll();
   }
 
-  async function inspectStudent(id: string) {
+  async function inspectStudent(id: string, keepTrack = false) {
     setSelectedUserId(id);
-    setInspectorTrack("french");
+    if (!keepTrack) setInspectorTrack("french");
     const res = await fetch(`/api/admin/users/${id}`);
     if (res.ok) {
       setSelectedDetail(await res.json());
     }
   }
 
-  async function setStudentDay(id: string, currentDay: number) {
+  async function setStudentDay(id: string, currentDay: number, track: "french" | StayTrackId = inspectorTrack) {
     await fetch(`/api/admin/users/${id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "set_day", currentDay }),
+      body: JSON.stringify({
+        action: "set_day",
+        currentDay,
+        ...(track === "french" ? {} : { track }),
+      }),
     });
-    await inspectStudent(id);
+    await inspectStudent(id, true);
     await loadAll();
   }
 
@@ -338,8 +342,14 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center gap-2">
                     <label className="text-xs font-bold">Jump to Day:</label>
                     <select
-                      value={selectedDetail.bundle?.course?.currentDay ?? 1}
-                      onChange={(e) => setStudentDay(selectedDetail.user.id, Number(e.target.value))}
+                      value={
+                        inspectorTrack === "french"
+                          ? (selectedDetail.bundle?.course?.currentDay ?? 1)
+                          : stayPlayDay(inspectorTrack, selectedDetail.bundle?.saves?.[inspectorTrack]?.save)
+                      }
+                      onChange={(e) =>
+                        setStudentDay(selectedDetail.user.id, Number(e.target.value), inspectorTrack)
+                      }
                       className="rounded-lg border border-[#3c2d1e]/30 bg-white px-2.5 py-1 text-xs font-bold"
                     >
                       {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
@@ -470,6 +480,11 @@ export default function AdminDashboardPage() {
       </div>
     </main>
   );
+}
+
+function stayPlayDay(track: StayTrackId, raw: unknown): number {
+  const parsed = parseStaySave(raw, track);
+  return parsed ? playDay(parsed) : 1;
 }
 
 function StayTrackInspector({ track, raw }: { track: StayTrackId; raw: unknown }) {

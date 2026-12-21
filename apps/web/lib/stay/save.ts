@@ -113,6 +113,7 @@ export function emptyStaySave(track: StayTrackId, firstPlace: string): StaySave 
     lessonsSkipped: [],
     gaps: [],
     errors: [],
+    formProfile: {},
   };
 }
 
@@ -392,7 +393,17 @@ export function parseStaySave(raw: unknown, track: StayTrackId): StaySave | null
     errors: Array.isArray(value.errors)
       ? value.errors.map(parseError).filter((e): e is StayError => Boolean(e)).slice(-80)
       : [],
+    formProfile: parseFormProfile(value.formProfile),
   };
+}
+
+function parseFormProfile(value: unknown): Record<string, string> {
+  const profile: Record<string, string> = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return profile;
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>).slice(0, 16)) {
+    if (typeof entry === "string") profile[key.slice(0, 32)] = entry.slice(0, 120);
+  }
+  return profile;
 }
 
 export function playDay(save: StaySave): number {

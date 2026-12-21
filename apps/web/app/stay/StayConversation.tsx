@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { StayHelpOverrides, StayHelpRequest } from "@/lib/stay/help";
 import { hearStay, stopStayHearing } from "@/lib/stay/hear";
 import { looksTargetLanguage } from "@/lib/stay/looks";
 import type { StayPack, StayPerson, StayTurn } from "@/lib/stay/types";
 import { StayAvatar } from "./StayArt";
 import { StayGesturePad, type StayGestureId } from "./StayGesturePad";
+import { StayHelpPanel } from "./StayHelpPanel";
 
 export interface StayTalkAction {
   id: string;
@@ -41,6 +43,8 @@ interface StayConversationProps {
   speakFirst?: boolean;
   actions?: StayTalkAction[];
   hideText?: boolean;
+  shopHelp?: StayHelpRequest;
+  onHelpOverrides?: (overrides: StayHelpOverrides) => void;
 }
 
 export function StayConversation({
@@ -59,13 +63,21 @@ export function StayConversation({
   speakFirst,
   actions,
   hideText,
+  shopHelp,
+  onHelpOverrides,
 }: StayConversationProps) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [help, setHelp] = useState<{ hintEn: string; tryNative: string } | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [rescueDirective, setRescueDirective] = useState("");
+  const [forceUnlocked, setForceUnlocked] = useState(false);
   const openedFor = useRef("");
   const lead = people[0];
+  const visibleActions =
+    (actions && actions.length) || !forceUnlocked
+      ? actions
+      : [{ id: "unlocked-exit", label: "Finish the outing →", primary: true, onClick: () => onHelpOverrides?.({ unlockExit: true }) }];
 
   useEffect(() => {
     const key = `${placeId}:${lead?.id ?? ""}`;
@@ -104,7 +116,7 @@ export function StayConversation({
           memory,
           teacher,
           role,
-          context,
+          context: [context, rescueDirective].filter(Boolean).join("\n"),
           history: nextHistory,
           said: gesture ? said : said,
           opening,
@@ -170,15 +182,23 @@ export function StayConversation({
     }
   }
 
-  async function askHelp() {
-    const res = await fetch(`/api/stay/${pack.id}/help`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ stuck: history.slice(-4).map((t) => `${t.who}: ${t.text}`).join("\n") }),
-    });
-    const data = (await res.json().catch(() => null)) as { hintEn?: string; tryNative?: string } | null;
-    if (data?.hintEn) setHelp({ hintEn: data.hintEn, tryNative: data.tryNative ?? "" });
-  }
+  const sceneState: StayHelpRequest = {
+    scene: shopHelp?.scene ?? placeId,
+    npcName: shopHelp?.npcName ?? lead?.name,
+    context,
+    history: history.map((turn) => ({ who: turn.who, text: turn.text })),
+    counter: shopHelp?.counter,
+    basket: shopHelp?.basket,
+    catalog: shopHelp?.catalog,
+    totalCents: shopHelp?.totalCents ?? 0,
+    paidCents: shopHelp?.paidCents ?? 0,
+    remainingDueCents: shopHelp?.remainingDueCents ?? 0,
+    walletCents: shopHelp?.walletCents,
+    canEnd: Boolean(visibleActions?.length),
+    blockedReason:
+      shopHelp?.blockedReason ??
+      (visibleActions?.length ? undefined : "Chat a little more before this outing can count."),
+  };
 
   function speakerOf(turn: StayTurn) {
     return people.find((p) => p.id === turn.speakerId) ?? lead;
@@ -224,33 +244,29 @@ export function StayConversation({
         ) : null}
       </div>
       {error ? <p className="sj-error">{error}</p> : null}
-      {help ? (
-        <div className="mt-3 rounded-xl border border-[#3c2d1e]/15 bg-[#fbf7ee] p-3 text-sm text-[#5c4934]">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#8b5e34]">Help</p>
-          <p className="mt-1">{help.hintEn}</p>
-          {help.tryNative ? (
-            <p className="mt-2">
-              <span className="italic">{help.tryNative}</span>
-              <button
-                type="button"
-                className="ml-2 font-semibold underline"
-                onClick={() => setDraft(help.tryNative)}
-              >
-                Use this phrase
-              </button>
-            </p>
-          ) : null}
-          <button
-            type="button"
-            className="mt-2 text-xs font-semibold underline"
-            onClick={() => {
-              onHistory([]);
-              setHelp(null);
-              setError("");
+      {helpOpen ? (
+        <div className="mt-3">
+          <StayHelpPanel
+            pack={pack}
+            open={helpOpen}
+            onClose={() => setHelpOpen(false)}
+            sceneState={sceneState}
+            history={history.map((turn) => ({ who: turn.who, text: turn.text }))}
+            hearCharacter={lead?.character ?? (pack.id === "espanol" ? "lucia" : "lena")}
+            onUsePhrase={(native) => setDraft(native)}
+            onInjectDirective={setRescueDirective}
+            onApplyOverrides={(overrides) => {
+              if (overrides.unlockExit || overrides.markPaid) setForceUnlocked(true);
+              onHelpOverrides?.(overrides);
             }}
-          >
-            Restart this talk
-          </button>
+            onRestartInteraction={() => {
+              onHistory([]);
+              setHelpOpen(false);
+              setError("");
+              setForceUnlocked(false);
+              setRescueDirective("");
+            }}
+          />
         </div>
       ) : null}
       <form
@@ -288,14 +304,18 @@ export function StayConversation({
           >
             {pack.chrome.hear}
           </button>
-          <button type="button" className="min-h-11 rounded-xl border border-[#3c2d1e]/25 px-4 font-semibold" onClick={() => void askHelp()}>
+          <button
+            type="button"
+            className="min-h-11 rounded-xl border border-[#3c2d1e]/25 px-4 font-semibold"
+            onClick={() => setHelpOpen((open) => !open)}
+          >
             Help
           </button>
         </div>
       </form>
-      {actions?.length ? (
+      {visibleActions?.length ? (
         <div className="mt-4 flex flex-col gap-2">
-          {actions.map((action) => (
+          {visibleActions.map((action) => (
             <button
               key={action.id}
               type="button"

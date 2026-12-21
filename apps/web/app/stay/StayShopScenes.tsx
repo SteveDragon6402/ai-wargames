@@ -1,11 +1,28 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { StayHelpOverrides, StayHelpRequest } from "@/lib/stay/help";
 import { formatEuro } from "@/lib/stay/money";
 import type { StayCatalogItem, StayPack, StayPerson, StayRecipe, StaySceneKind, StayTurn, StayUtensil } from "@/lib/stay/types";
 import { StayArt } from "./StayArt";
 import { StayConversation, type StayTalkAction, type StayTalkShopEvent } from "./StayConversation";
 import { StayWallet } from "./StayWallet";
+
+function shopRows(items: StayCatalogItem[], rows: { id: string; qty: number }[]) {
+  const byId = Object.fromEntries(items.map((item) => [item.id, item]));
+  return rows
+    .filter((row) => byId[row.id])
+    .map((row) => ({
+      id: row.id,
+      label: byId[row.id]!.native,
+      qty: row.qty,
+      unitPriceCents: byId[row.id]!.price,
+    }));
+}
+
+function catalogHelp(items: StayCatalogItem[]) {
+  return items.map((item) => ({ id: item.id, label: item.native, priceCents: item.price }));
+}
 
 function ItemChip({ item, onClick }: { item: StayCatalogItem; onClick?: () => void }) {
   return (
@@ -37,6 +54,8 @@ export function StayCounterShop({
   cashNote,
   onPay,
   actions,
+  onTopUp,
+  onHelpOverrides,
 }: {
   pack: StayPack;
   sceneKind: StaySceneKind;
@@ -57,10 +76,36 @@ export function StayCounterShop({
   cashNote?: string;
   onPay: (cents: number, labels?: string[]) => boolean;
   actions?: StayTalkAction[];
+  onTopUp?: (cents: number) => void;
+  onHelpOverrides?: (overrides: StayHelpOverrides) => void;
 }) {
   const [counter, setCounter] = useState<{ id: string; qty: number }[]>([]);
+  const [paidCents, setPaidCents] = useState(0);
   const byId = useMemo(() => Object.fromEntries(items.map((item) => [item.id, item])), [items]);
   const total = counter.reduce((sum, row) => sum + (byId[row.id]?.price ?? 0) * row.qty, 0);
+  const remainingDue = Math.max(0, total - paidCents);
+
+  function applyOverrides(overrides: StayHelpOverrides) {
+    if (overrides.setCounter) setCounter(overrides.setCounter.filter((row) => byId[row.id]));
+    if (overrides.topUpCents) onTopUp?.(overrides.topUpCents);
+    if (overrides.markPaid) {
+      setPaidCents(total);
+      setCounter([]);
+    }
+    onHelpOverrides?.(overrides);
+  }
+
+  const shopHelp: StayHelpRequest = {
+    scene: placeId,
+    npcName: people[0]?.name,
+    counter: shopRows(items, counter),
+    catalog: catalogHelp(items),
+    totalCents: total,
+    paidCents,
+    remainingDueCents: remainingDue,
+    walletCents: wallet,
+    blockedReason: remainingDue > 0 ? `Unpaid items on the counter (${formatEuro(remainingDue)})` : undefined,
+  };
 
   function applyShop(event: StayTalkShopEvent) {
     if (event.counterSet) setCounter(event.counterSet.filter((row) => byId[row.id]));
@@ -111,8 +156,10 @@ export function StayCounterShop({
                 total,
                 counter.map((row) => `${row.qty}× ${byId[row.id]?.native ?? row.id}`),
               )
-            )
+            ) {
+              setPaidCents(total);
               setCounter([]);
+            }
           }}
         >
           {pack.chrome.pay} · {formatEuro(total)}
@@ -134,6 +181,8 @@ export function StayCounterShop({
         speakFirst
         hideText={hideText}
         actions={actions}
+        shopHelp={shopHelp}
+        onHelpOverrides={applyOverrides}
       />
     </>
   );
@@ -164,8 +213,11 @@ export function StayGrocer({
   onBasket: (items: { id: string; qty: number }[]) => void;
   actions?: StayTalkAction[];
   groupByAisle?: boolean;
+  onTopUp?: (cents: number) => void;
+  onHelpOverrides?: (overrides: StayHelpOverrides) => void;
 }) {
   const [basket, setBasket] = useState<{ id: string; qty: number }[]>([]);
+  const [paidCents, setPaidCents] = useState(0);
   const skipBasket = useRef(true);
   const onBasketRef = useRef(rest.onBasket);
   onBasketRef.current = rest.onBasket;
@@ -200,6 +252,29 @@ export function StayGrocer({
       return next;
     });
   }
+
+  function applyOverrides(overrides: StayHelpOverrides) {
+    if (overrides.setBasket) setBasket(overrides.setBasket.filter((row) => byId[row.id]));
+    if (overrides.topUpCents) rest.onTopUp?.(overrides.topUpCents);
+    if (overrides.markPaid) {
+      setPaidCents(total);
+      setBasket([]);
+    }
+    rest.onHelpOverrides?.(overrides);
+  }
+
+  const remainingDue = Math.max(0, total - paidCents);
+  const shopHelp: StayHelpRequest = {
+    scene: rest.placeId,
+    npcName: rest.people[0]?.name,
+    basket: shopRows(items, basket),
+    catalog: catalogHelp(items),
+    totalCents: total,
+    paidCents,
+    remainingDueCents: remainingDue,
+    walletCents: rest.wallet,
+    blockedReason: remainingDue > 0 ? `Unpaid basket (${formatEuro(remainingDue)})` : undefined,
+  };
 
   return (
     <>
@@ -243,8 +318,10 @@ export function StayGrocer({
                 total,
                 basket.map((row) => `${row.qty}× ${byId[row.id]?.native ?? row.id}`),
               )
-            )
+            ) {
+              setPaidCents(total);
               setBasket([]);
+            }
           }}
         >
           {pack.chrome.pay} · {formatEuro(total)}
@@ -266,6 +343,8 @@ export function StayGrocer({
         speakFirst
         hideText={rest.hideText}
         actions={rest.actions}
+        shopHelp={shopHelp}
+        onHelpOverrides={applyOverrides}
       />
     </>
   );
