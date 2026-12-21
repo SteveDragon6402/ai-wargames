@@ -670,6 +670,7 @@ export function buildReportFromData(
   now = new Date().toISOString(),
 ): AnalyticsReport {
   const testers = users
+    .filter((user) => user.role !== "admin")
     .map((user) => summarizeTester(user, bundles[user.id] ?? ({ analytics: [], saves: {}, vocab: {}, exams: [], interactions: [] } as unknown as UserLearningBundle), now))
     .sort((a, b) => b.user.lastSeenAt.localeCompare(a.user.lastSeenAt));
   const usedTesters = testers.filter((tester) => tester.tracks.some((row) => row.used) || tester.totalSessions > 0);
