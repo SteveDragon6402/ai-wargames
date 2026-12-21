@@ -84,11 +84,11 @@ export default function StartMenuPage() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-[#f5efe2] px-3 py-8 text-[#231b12] sm:px-4 sm:py-10">
       <div className="w-full max-w-xl rounded-2xl border-2 border-[#3c2d1e]/25 bg-[#fbf7ee] p-5 shadow-xl sm:p-7">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8b5e34]">Saint-Aubin</p>
-        <h1 className="mt-1 font-serif text-4xl font-bold tracking-tight text-[#231b12] sm:text-5xl">Le Séjour</h1>
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8b5e34]">Language games</p>
+        <h1 className="mt-1 font-serif text-4xl font-bold tracking-tight text-[#231b12] sm:text-5xl">Pick a course</h1>
 
         <p className="mt-4 text-[16px] leading-relaxed text-[#4a3b2a] sm:text-[17px]">
-          Four weeks with Madame Rousseau. One lesson, then the village.
+          Sign in, then start French Le Séjour, Spanish La Estancia, Georgian, Die Querschrift, or Rhine German Der Aufenthalt from the menu.
         </p>
 
         {checking || user ? (

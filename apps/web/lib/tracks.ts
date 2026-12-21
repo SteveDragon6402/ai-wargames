@@ -48,8 +48,8 @@ export const TRACK_META: Record<
   aufenthalt: {
     id: "aufenthalt",
     label: "Der Aufenthalt",
-    language: "German",
-    tagline: "Four weeks in Bacharach with Frau Keller — Bäckerei, Stammtisch, Weinstube. Separate from Die Querschrift.",
+    language: "Rhine German",
+    tagline: "Four weeks in Bacharach with Frau Keller — Bäckerei, Stammtisch, Weinstube. A 28-day stay, not Die Querschrift.",
     href: "/aufenthalt",
     days: 28,
   },

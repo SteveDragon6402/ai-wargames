@@ -20,6 +20,13 @@ test("tracks expose equal-weight menu metadata for every game", () => {
   assert.equal(TRACK_META.espanol.days, 28);
   assert.equal(TRACK_META.aufenthalt.href, "/aufenthalt");
   assert.equal(TRACK_META.aufenthalt.days, 28);
+  assert.equal(TRACK_META.espanol.label, "La Estancia");
+  assert.equal(TRACK_META.aufenthalt.label, "Der Aufenthalt");
+  assert.equal(TRACK_META.deutsch.label, "Die Querschrift");
+  assert.equal(TRACK_META.espanol.language, "Spanish");
+  assert.equal(TRACK_META.aufenthalt.language, "Rhine German");
+  assert.notEqual(TRACK_META.aufenthalt.language, TRACK_META.deutsch.language);
+  assert.notEqual(TRACK_META.aufenthalt.label, TRACK_META.deutsch.label);
   assert.notEqual(TRACK_META.sejour.href, TRACK_META.georgia.href);
   assert.notEqual(TRACK_META.deutsch.href, TRACK_META.georgia.href);
   assert.notEqual(TRACK_META.aufenthalt.href, TRACK_META.deutsch.href);
