@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
   if (!isTrackId(body.track)) {
     return NextResponse.json(
-      { error: "Invalid track. Expected 'sejour', 'georgia', or 'deutsch'." },
+      { error: "Invalid track. Expected 'sejour', 'georgia', 'deutsch', 'espanol', or 'aufenthalt'." },
       { status: 400 },
     );
   }

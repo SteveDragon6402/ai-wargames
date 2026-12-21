@@ -15,7 +15,9 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/sejour/") ||
     pathname.startsWith("/epicerie/") ||
     pathname.startsWith("/georgia/") ||
-    pathname.startsWith("/deutsch/")
+    pathname.startsWith("/deutsch/") ||
+    pathname.startsWith("/espanol/") ||
+    pathname.startsWith("/aufenthalt/")
   ) {
     return NextResponse.next();
   }
@@ -33,10 +35,15 @@ export async function middleware(req: NextRequest) {
       pathname === "/epicerie" ||
       pathname === "/georgia" ||
       pathname === "/deutsch" ||
+      pathname === "/espanol" ||
+      pathname.startsWith("/espanol/") ||
+      pathname === "/aufenthalt" ||
+      pathname.startsWith("/aufenthalt/") ||
       pathname.startsWith("/api/sejour") ||
       pathname.startsWith("/api/georgia") ||
       pathname.startsWith("/api/epicerie") ||
       pathname.startsWith("/api/deutsch") ||
+      pathname.startsWith("/api/stay") ||
       pathname.startsWith("/api/save") ||
       pathname.startsWith("/api/track"))
   ) {

@@ -5,15 +5,17 @@ import { parseSave as parseSejourSave } from "@/app/sejour/lib/save";
 import { parseSave as parseEpicerieSave } from "@/app/epicerie/lib/shop";
 import { parseGeorgiaSave } from "@/app/georgia/lib/save";
 import { parseDeutschSave } from "@/app/deutsch/lib/save";
+import { parseEspanolSave } from "@/app/espanol/lib/save";
+import { parseAufenthaltSave } from "@/app/aufenthalt/lib/save";
 
-const GAMES: GameId[] = ["sejour", "epicerie", "georgia", "deutsch"];
+const GAMES: GameId[] = ["sejour", "epicerie", "georgia", "deutsch", "espanol", "aufenthalt"];
 
 function isGameId(value: unknown): value is GameId {
   return typeof value === "string" && (GAMES as string[]).includes(value);
 }
 
 function invalidGameMessage() {
-  return "Invalid game parameter. Expected 'sejour', 'epicerie', 'georgia', or 'deutsch'.";
+  return "Invalid game parameter. Expected 'sejour', 'epicerie', 'georgia', 'deutsch', 'espanol', or 'aufenthalt'.";
 }
 
 export async function GET(req: NextRequest) {
@@ -50,6 +52,10 @@ export async function POST(req: NextRequest) {
     validatedSave = parseGeorgiaSave(save);
   } else if (game === "deutsch") {
     validatedSave = parseDeutschSave(save);
+  } else if (game === "espanol") {
+    validatedSave = parseEspanolSave(save);
+  } else if (game === "aufenthalt") {
+    validatedSave = parseAufenthaltSave(save);
   }
 
   if (!validatedSave) {

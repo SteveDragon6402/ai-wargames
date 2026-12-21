@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { TRACK_META, TRACKS } from "./tracks";
 
 test("tracks expose equal-weight menu metadata for every game", () => {
-  assert.deepEqual([...TRACKS], ["sejour", "georgia", "deutsch"]);
+  assert.deepEqual([...TRACKS], ["sejour", "georgia", "deutsch", "espanol", "aufenthalt"]);
   for (const id of TRACKS) {
     const meta = TRACK_META[id];
     assert.ok(meta.label.length > 0);
@@ -16,6 +16,12 @@ test("tracks expose equal-weight menu metadata for every game", () => {
   assert.equal(TRACK_META.georgia.href, "/georgia");
   assert.equal(TRACK_META.deutsch.href, "/deutsch");
   assert.equal(TRACK_META.deutsch.days, 7);
+  assert.equal(TRACK_META.espanol.href, "/espanol");
+  assert.equal(TRACK_META.espanol.days, 7);
+  assert.equal(TRACK_META.aufenthalt.href, "/aufenthalt");
+  assert.equal(TRACK_META.aufenthalt.days, 7);
   assert.notEqual(TRACK_META.sejour.href, TRACK_META.georgia.href);
   assert.notEqual(TRACK_META.deutsch.href, TRACK_META.georgia.href);
+  assert.notEqual(TRACK_META.aufenthalt.href, TRACK_META.deutsch.href);
+  assert.notEqual(TRACK_META.espanol.href, TRACK_META.sejour.href);
 });

@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import { GEORGIA_MAX_DAY, parseGeorgiaSave, type GeorgiaSave } from "@/app/georgia/lib/save";
 import { DEUTSCH_MAX_DAY, parseDeutschSave, playDay, type DeutschSave } from "@/app/deutsch/lib/save";
+import { parseAufenthaltSave } from "@/app/aufenthalt/lib/save";
+import { parseEspanolSave } from "@/app/espanol/lib/save";
+import { emptyStaySave, playDay as stayPlayDay } from "@/lib/stay/save";
+import { statusDetail } from "@/lib/stay/engine";
+import { stayPack } from "@/lib/stay/packs";
+import type { StaySave, StayTrackId } from "@/lib/stay/types";
 import { TRACK_META, type TrackId } from "@/lib/tracks";
 
 interface SessionUser {
@@ -36,13 +42,21 @@ interface DeutschStatus {
   detail: string;
 }
 
+interface StayStatus {
+  day: number;
+  completed: number;
+  canContinue: boolean;
+  href: string;
+  detail: string;
+}
+
 type MenuGame = {
   id: TrackId;
   name: string;
   language: string;
   description: string;
   href: string;
-  accent: "french" | "georgia" | "deutsch";
+  accent: "french" | "georgia" | "deutsch" | "espanol" | "aufenthalt";
 };
 
 const MENU_GAMES: MenuGame[] = [
@@ -69,6 +83,22 @@ const MENU_GAMES: MenuGame[] = [
     description: TRACK_META.deutsch.tagline,
     href: TRACK_META.deutsch.href,
     accent: "deutsch",
+  },
+  {
+    id: "espanol",
+    name: TRACK_META.espanol.label,
+    language: TRACK_META.espanol.language,
+    description: TRACK_META.espanol.tagline,
+    href: TRACK_META.espanol.href,
+    accent: "espanol",
+  },
+  {
+    id: "aufenthalt",
+    name: TRACK_META.aufenthalt.label,
+    language: TRACK_META.aufenthalt.language,
+    description: TRACK_META.aufenthalt.tagline,
+    href: TRACK_META.aufenthalt.href,
+    accent: "aufenthalt",
   },
 ];
 
@@ -190,12 +220,29 @@ function deutschFromSave(raw: unknown): DeutschStatus {
   };
 }
 
+function stayFromSave(track: StayTrackId, raw: unknown): StayStatus {
+  const parsed = track === "espanol" ? parseEspanolSave(raw) : parseAufenthaltSave(raw);
+  const pack = stayPack(track);
+  const save: StaySave = parsed ?? emptyStaySave(track, pack.places[0]?.id ?? "cafe");
+  const pending = save.inProgress;
+  const canContinue = Boolean(pending && pending.phase && pending.phase !== "close" && pending.phase !== "hub");
+  return {
+    day: canContinue && pending ? pending.day : stayPlayDay(save),
+    completed: save.day,
+    canContinue,
+    href: pack.href,
+    detail: statusDetail(pack, save),
+  };
+}
+
 export default function GameSelectPage() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [french, setFrench] = useState<FrenchStatus | null>(null);
   const [georgia, setGeorgia] = useState<GeorgiaStatus | null>(null);
   const [deutsch, setDeutsch] = useState<DeutschStatus | null>(null);
+  const [espanol, setEspanol] = useState<StayStatus | null>(null);
+  const [aufenthalt, setAufenthalt] = useState<StayStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -210,10 +257,12 @@ export default function GameSelectPage() {
         const me = meRes.ok ? await meRes.json() : null;
         if (me?.user && !cancelled) setUser(me.user);
 
-        const [todayRes, georgiaRes, deutschRes] = await Promise.all([
+        const [todayRes, georgiaRes, deutschRes, espanolRes, aufenthaltRes] = await Promise.all([
           fetch("/api/course/today"),
           fetch("/api/save?game=georgia"),
           fetch("/api/save?game=deutsch"),
+          fetch("/api/save?game=espanol"),
+          fetch("/api/save?game=aufenthalt"),
         ]);
 
         if (!cancelled) {
@@ -234,12 +283,26 @@ export default function GameSelectPage() {
           } else {
             setDeutsch(deutschFromSave(null));
           }
+          if (espanolRes.ok) {
+            const data = await espanolRes.json();
+            setEspanol(stayFromSave("espanol", data?.save ?? data));
+          } else {
+            setEspanol(stayFromSave("espanol", null));
+          }
+          if (aufenthaltRes.ok) {
+            const data = await aufenthaltRes.json();
+            setAufenthalt(stayFromSave("aufenthalt", data?.save ?? data));
+          } else {
+            setAufenthalt(stayFromSave("aufenthalt", null));
+          }
         }
       } catch {
         if (!cancelled) {
           setFrench(frenchFromToday(null));
           setGeorgia(georgiaFromSave(null));
           setDeutsch(deutschFromSave(null));
+          setEspanol(stayFromSave("espanol", null));
+          setAufenthalt(stayFromSave("aufenthalt", null));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -280,7 +343,7 @@ export default function GameSelectPage() {
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#7a5a3a]">Language games</p>
           <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-5xl">Pick a course</h1>
           <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#5c4934]">
-            Same account — French immersion, beginner Georgian, or Leipzig newsroom German.
+            Same account — French immersion, beginner Georgian, Leipzig mystery German, or a 7-day Spanish or Rhine German stay.
           </p>
           {user ? (
             <p className="mt-3 text-[13px] text-[#6e563a]">
@@ -304,7 +367,15 @@ export default function GameSelectPage() {
         <ul className="grid flex-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-6">
           {MENU_GAMES.map((game) => {
             const status =
-              game.id === "sejour" ? french : game.id === "georgia" ? georgia : deutsch;
+              game.id === "sejour"
+                ? french
+                : game.id === "georgia"
+                  ? georgia
+                  : game.id === "deutsch"
+                    ? deutsch
+                    : game.id === "espanol"
+                      ? espanol
+                      : aufenthalt;
             const canContinue = Boolean(status?.canContinue);
             const href =
               game.id === "sejour" ? (french?.href ?? game.href) : game.href;
@@ -316,25 +387,55 @@ export default function GameSelectPage() {
               "border-[#1c2a24]/18 bg-[#eef3f0] shadow-[0_18px_40px_-28px_rgba(28,42,36,0.5)]";
             const deutschCard =
               "border-[#2a241c]/20 bg-[#f4efe6] shadow-[0_18px_40px_-28px_rgba(42,36,28,0.55)]";
+            const espanolCard =
+              "border-[#5a3a24]/20 bg-[#f7f1e6] shadow-[0_18px_40px_-28px_rgba(90,58,36,0.5)]";
+            const aufenthaltCard =
+              "border-[#3a3228]/20 bg-[#f2ece3] shadow-[0_18px_40px_-28px_rgba(58,50,40,0.5)]";
             const frenchBtn = "bg-[#231b12] text-[#fbf7ee] hover:bg-[#3a2d1f]";
             const georgiaBtn = "bg-[#1c2a24] text-[#eef3f0] hover:bg-[#2a3d34]";
             const deutschBtn = "bg-[#2a241c] text-[#f3ebe0] hover:bg-[#3d3428]";
+            const espanolBtn = "bg-[#3a2416] text-[#fbf7ee] hover:bg-[#5a3824]";
+            const aufenthaltBtn = "bg-[#2c2620] text-[#f3ebe0] hover:bg-[#403830]";
             const card =
-              game.accent === "french" ? frenchCard : game.accent === "georgia" ? georgiaCard : deutschCard;
+              game.accent === "french"
+                ? frenchCard
+                : game.accent === "georgia"
+                  ? georgiaCard
+                  : game.accent === "deutsch"
+                    ? deutschCard
+                    : game.accent === "espanol"
+                      ? espanolCard
+                      : aufenthaltCard;
             const btn =
-              game.accent === "french" ? frenchBtn : game.accent === "georgia" ? georgiaBtn : deutschBtn;
+              game.accent === "french"
+                ? frenchBtn
+                : game.accent === "georgia"
+                  ? georgiaBtn
+                  : game.accent === "deutsch"
+                    ? deutschBtn
+                    : game.accent === "espanol"
+                      ? espanolBtn
+                      : aufenthaltBtn;
             const accentText =
               game.accent === "french"
                 ? "text-[#8b5e34]"
                 : game.accent === "georgia"
                   ? "text-[#3d6b5a]"
-                  : "text-[#8a6b3e]";
+                  : game.accent === "deutsch"
+                    ? "text-[#8a6b3e]"
+                    : game.accent === "espanol"
+                      ? "text-[#9a5a2e]"
+                      : "text-[#6d5a3e]";
             const detailText =
               game.accent === "french"
                 ? "text-[#6e563a]"
                 : game.accent === "georgia"
                   ? "text-[#5a7368]"
-                  : "text-[#6e5a40]";
+                  : game.accent === "deutsch"
+                    ? "text-[#6e5a40]"
+                    : game.accent === "espanol"
+                      ? "text-[#7a5534]"
+                      : "text-[#655440]";
 
             return (
               <li key={game.id} className="flex">

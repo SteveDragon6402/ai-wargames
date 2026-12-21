@@ -88,3 +88,27 @@ test("georgia save is additive and independent of french sejour", async () => {
   assert.equal((await getGameSave("georgia")).save, null);
   assert.ok((await getGameSave("sejour")).save !== null);
 });
+
+test("espanol and aufenthalt saves are additive and do not reset french, georgia, or deutsch", async () => {
+  await saveGameState("sejour", { version: 2, day: 6 });
+  await saveGameState("georgia", { version: 1, day: 3, unlocked: ["airport"] });
+  await saveGameState("deutsch", { version: 1, day: 2, flags: ["office"] });
+  await saveGameState("espanol", { version: 1, track: "espanol", day: 1, unlocked: ["cafe"] });
+  await saveGameState("aufenthalt", { version: 1, track: "aufenthalt", day: 1, unlocked: ["baeckerei"] });
+  clearDbCacheForTesting();
+
+  assert.equal((await getGameSave("sejour")).save && ((await getGameSave("sejour")).save as { day: number }).day, 6);
+  assert.equal(((await getGameSave("georgia")).save as { day: number }).day, 3);
+  assert.equal(((await getGameSave("deutsch")).save as { day: number }).day, 2);
+  assert.equal(((await getGameSave("espanol")).save as { day: number }).day, 1);
+  assert.equal(((await getGameSave("aufenthalt")).save as { day: number }).day, 1);
+
+  await resetGameSave("espanol");
+  await resetGameSave("aufenthalt");
+  clearDbCacheForTesting();
+  assert.equal((await getGameSave("espanol")).save, null);
+  assert.equal((await getGameSave("aufenthalt")).save, null);
+  assert.equal(((await getGameSave("sejour")).save as { day: number }).day, 6);
+  assert.equal(((await getGameSave("georgia")).save as { day: number }).day, 3);
+  assert.equal(((await getGameSave("deutsch")).save as { day: number }).day, 2);
+});
