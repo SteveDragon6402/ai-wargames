@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { VOCAB_DOMAIN_LABELS, type VocabDomain } from "@/app/course/types";
+import { stayPack } from "@/lib/stay/packs";
+import { parseStaySave, playDay } from "@/lib/stay/save";
+import type { StayTrackId } from "@/lib/stay/types";
+import { staySkillProfile, STAY_SKILL_INFO, STAY_SKILLS } from "@/lib/stay/world";
 
 interface InviteRow {
   code: string;
@@ -26,6 +30,13 @@ interface StudentRow {
   errorsCount: number;
   notesCount: number;
   domainsCoveredCount: number;
+  errorCount?: number;
+  noteCount?: number;
+  vocabCoveredCount?: number;
+  stay?: {
+    espanol?: { day: number; notes: number; errors: number; vocab: number };
+    aufenthalt?: { day: number; notes: number; errors: number; vocab: number };
+  };
 }
 
 export default function AdminDashboardPage() {
@@ -41,6 +52,7 @@ export default function AdminDashboardPage() {
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<any | null>(null);
+  const [inspectorTrack, setInspectorTrack] = useState<"french" | StayTrackId>("french");
 
   async function loadAll() {
     setLoading(true);
@@ -57,7 +69,14 @@ export default function AdminDashboardPage() {
       const invData = await invRes.json();
       const usrData = await usrRes.json();
       setInvites(invData.invites ?? []);
-      setUsers(usrData.users ?? []);
+      setUsers(
+        (usrData.users ?? []).map((row: StudentRow) => ({
+          ...row,
+          errorsCount: row.errorsCount ?? row.errorCount ?? 0,
+          notesCount: row.notesCount ?? row.noteCount ?? 0,
+          domainsCoveredCount: row.domainsCoveredCount ?? row.vocabCoveredCount ?? 0,
+        })),
+      );
     } catch {
       setError("Failed to load admin data.");
     } finally {
@@ -92,21 +111,26 @@ export default function AdminDashboardPage() {
     loadAll();
   }
 
-  async function inspectStudent(id: string) {
+  async function inspectStudent(id: string, keepTrack = false) {
     setSelectedUserId(id);
+    if (!keepTrack) setInspectorTrack("french");
     const res = await fetch(`/api/admin/users/${id}`);
     if (res.ok) {
       setSelectedDetail(await res.json());
     }
   }
 
-  async function setStudentDay(id: string, currentDay: number) {
+  async function setStudentDay(id: string, currentDay: number, track: "french" | StayTrackId = inspectorTrack) {
     await fetch(`/api/admin/users/${id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "set_day", currentDay }),
+      body: JSON.stringify({
+        action: "set_day",
+        currentDay,
+        ...(track === "french" ? {} : { track }),
+      }),
     });
-    await inspectStudent(id);
+    await inspectStudent(id, true);
     await loadAll();
   }
 
@@ -148,12 +172,20 @@ export default function AdminDashboardPage() {
             </div>
             <h1 className="font-serif text-2xl font-bold">Le Séjour · Invite Codes &amp; Student Dossiers</h1>
           </div>
-          <a
-            href="/home"
-            className="rounded-full border border-white/25 px-4 py-1.5 text-xs font-semibold hover:bg-white/10"
-          >
-            ← Back to Course Hub
-          </a>
+          <div className="flex gap-2">
+            <a
+              href="/admin/analytics"
+              className="rounded-full border border-amber-300/80 bg-amber-300/15 px-4 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-300/25"
+            >
+              Tester analytics
+            </a>
+            <a
+              href="/home"
+              className="rounded-full border border-white/25 px-4 py-1.5 text-xs font-semibold hover:bg-white/10"
+            >
+              ← Back to Course Hub
+            </a>
+          </div>
         </div>
       </header>
 
@@ -289,6 +321,12 @@ export default function AdminDashboardPage() {
                     <span>Domains covered: {row.domainsCoveredCount}/15</span>
                     <span>Errors tracked: {row.errorsCount}</span>
                     <span>Teacher notes: {row.notesCount}</span>
+                    {row.stay?.espanol ? (
+                      <span>La Estancia day {row.stay.espanol.day} · {row.stay.espanol.notes} notes</span>
+                    ) : null}
+                    {row.stay?.aufenthalt ? (
+                      <span>Der Aufenthalt day {row.stay.aufenthalt.day} · {row.stay.aufenthalt.notes} notes</span>
+                    ) : null}
                   </div>
                 </button>
               ))}
@@ -312,8 +350,14 @@ export default function AdminDashboardPage() {
                   <div className="flex items-center gap-2">
                     <label className="text-xs font-bold">Jump to Day:</label>
                     <select
-                      value={selectedDetail.bundle?.course?.currentDay ?? 1}
-                      onChange={(e) => setStudentDay(selectedDetail.user.id, Number(e.target.value))}
+                      value={
+                        inspectorTrack === "french"
+                          ? (selectedDetail.bundle?.course?.currentDay ?? 1)
+                          : stayPlayDay(inspectorTrack, selectedDetail.bundle?.saves?.[inspectorTrack]?.save)
+                      }
+                      onChange={(e) =>
+                        setStudentDay(selectedDetail.user.id, Number(e.target.value), inspectorTrack)
+                      }
                       className="rounded-lg border border-[#3c2d1e]/30 bg-white px-2.5 py-1 text-xs font-bold"
                     >
                       {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
@@ -325,6 +369,34 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    ["french", "French · Le Séjour"],
+                    ["espanol", "Spanish · La Estancia"],
+                    ["aufenthalt", "German · Der Aufenthalt"],
+                  ] as const).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setInspectorTrack(id)}
+                      className={`rounded-full px-3 py-1 text-xs font-bold ${
+                        inspectorTrack === id ? "bg-[#231b12] text-white" : "border border-[#3c2d1e]/20 bg-white"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {inspectorTrack !== "french" ? (
+                  <StayTrackInspector
+                    track={inspectorTrack}
+                    raw={selectedDetail.bundle?.saves?.[inspectorTrack]?.save}
+                  />
+                ) : null}
+
+                {inspectorTrack === "french" ? (
+                <>
                 {/* Extracted Learner Facts */}
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-[#8b5e34]">
@@ -407,11 +479,94 @@ export default function AdminDashboardPage() {
                     ))}
                   </div>
                 </div>
+                </>
+                ) : null}
               </div>
             )}
           </div>
         </section>
       </div>
     </main>
+  );
+}
+
+function stayPlayDay(track: StayTrackId, raw: unknown): number {
+  const parsed = parseStaySave(raw, track);
+  return parsed ? playDay(parsed) : 1;
+}
+
+function StayTrackInspector({ track, raw }: { track: StayTrackId; raw: unknown }) {
+  const pack = stayPack(track);
+  const save = parseStaySave(raw, track);
+  if (!save) {
+    return (
+      <p className="rounded-xl border border-[#3c2d1e]/15 bg-white p-3 text-xs text-[#6e563a]">
+        No {pack.label} save yet. Notes, errors and vocab coverage appear here once the student starts that stay.
+      </p>
+    );
+  }
+  const profile = staySkillProfile(save);
+  const vocabHits = Object.values(save.vocab).filter((v) => v.box >= 1);
+  const day = Math.max(1, save.day + 1);
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-[#6e563a]">
+        {pack.label} · Day {day}/28 · streak {save.streak} · {save.placed ? "placed" : "not placed"}
+      </p>
+      <div>
+        <h4 className="text-xs font-bold uppercase tracking-wider text-[#8b5e34]">A1 skills (0–4)</h4>
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-[11px]">
+          {STAY_SKILLS.map((skill) => (
+            <div key={skill} className="flex justify-between rounded bg-white px-2 py-1">
+              <span>{STAY_SKILL_INFO[skill].label}</span>
+              <span className="font-bold">{typeof profile[skill] === "number" ? profile[skill]!.toFixed(1) : "—"}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h4 className="text-xs font-bold uppercase tracking-wider text-[#8b5e34]">Hidden teacher notes</h4>
+        <div className="mt-1.5 max-h-44 overflow-y-auto space-y-1.5 rounded-xl border border-[#3c2d1e]/15 bg-white p-3 text-xs">
+          {save.teacherNotes.length === 0 ? (
+            <span className="text-[#6e563a]">No teacher notes scribed yet.</span>
+          ) : (
+            [...save.teacherNotes].reverse().map((note, i) => (
+              <div key={`${note}-${i}`} className="border-b border-[#3c2d1e]/10 pb-1.5">
+                {note}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+      <div>
+        <h4 className="text-xs font-bold uppercase tracking-wider text-[#8b5e34]">Tracked grammar &amp; vocab mistakes</h4>
+        <div className="mt-1.5 max-h-40 overflow-y-auto space-y-1.5 rounded-xl border border-[#3c2d1e]/15 bg-white p-3 text-xs">
+          {save.errors.length === 0 ? (
+            <span className="text-[#6e563a]">No grammar errors logged yet.</span>
+          ) : (
+            [...save.errors].reverse().map((err) => (
+              <div key={err.id} className="border-b border-[#3c2d1e]/10 pb-1.5">
+                <span className="font-bold text-red-800">[{err.topic}]</span> Said: <em>“{err.said}”</em> →{" "}
+                <strong className="text-emerald-900">“{err.correct}”</strong>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+      <div>
+        <h4 className="text-xs font-bold uppercase tracking-wider text-[#8b5e34]">Vocab coverage ({vocabHits.length} cards seen)</h4>
+        <div className="mt-1.5 max-h-32 overflow-y-auto grid grid-cols-2 gap-1.5 text-[11px]">
+          {vocabHits.slice(0, 24).map((row) => {
+            const item = pack.vocab.find((v) => v.id === row.itemId);
+            return (
+              <div key={row.itemId} className="flex justify-between rounded bg-white px-2 py-1">
+                <span className="truncate">{item?.native ?? row.itemId}</span>
+                <span className="font-bold">box {row.box}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }

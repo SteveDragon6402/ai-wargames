@@ -56,7 +56,7 @@ test("skip roleplay keeps lines and aims already played", () => {
       sceneIndex: 0,
       afterReview: "flashcards" as const,
       history: [
-        { who: "npc" as const, text: "gamarjoba" },
+        { who: "them" as const, text: "gamarjoba" },
         { who: "you" as const, text: "gamarjoba" },
       ],
       roleplayGoalsDone: ["greet"],
