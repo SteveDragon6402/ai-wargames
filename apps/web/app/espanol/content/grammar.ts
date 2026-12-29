@@ -8,7 +8,7 @@ export const ESPANOL_GRAMMAR: StayGrammarLesson[] = [
     title: "Saludos, llamarse y ser",
     subtitle: "Hello, your name, and who you are — at Café Central",
     explanation: [
-      "Carmona mornings start late. At Café Central you say Buenos días to Pepa, then Me llamo… Doña Carmen is Doña plus surname; shopkeepers get usted.",
+      "Carmona mornings start late. At Café Central you say Buenos días to Pepa, then Me llamo… Doña Carmen is Doña plus first name; shopkeepers get usted.",
       "Ser is for who you are: soy, es, es usted. Estar waits until tomorrow. Encantado if you are a man, Encantada if you are a woman.",
       "Order comes after the greeting. A tostada con tomate is breakfast, not a baguette."
     ],

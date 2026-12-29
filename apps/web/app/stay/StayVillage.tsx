@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { hideStayNpcText } from "@/lib/stay/answers";
-import { hostDone as hostSlotDone } from "@/lib/stay/engine";
+import { fundStaySaveForPlace, hostDone as hostSlotDone } from "@/lib/stay/engine";
 import { bringBackPhrases, stayDayRepetition, staySlotPlan } from "@/lib/stay/repetition";
 import { entryFor } from "@/lib/stay/save";
 import type { StayHelpOverrides } from "@/lib/stay/help";
@@ -127,6 +127,20 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         const entry = (today?.entry as { hostDoneAt?: string | null; villageDoneAt?: string | null } | undefined) ??
           entryFor(merged, play);
         const hostFinished = hostSlotDone(entry);
+        let nextSave = applyGates(merged, pack);
+        const fundPlace = (placeId: string) => {
+          const target = placeById(pack, placeId);
+          const dish = row?.cook ? suggestRecipe(pack, nextSave.cooked) : null;
+          const total =
+            dish && (target?.kind === "grocer" || target?.kind === "market") ? recipeTotal(pack, dish.id) : 0;
+          const funded = fundStaySaveForPlace(nextSave, pack, placeId, total);
+          if (funded.added) {
+            nextSave = funded.save;
+            setWalkCash(funded.added);
+            setCashNote(`+${Math.round(funded.added / 100)} € from the host`);
+          }
+          return funded.added;
+        };
         if (pending && pending.day === play && pending.villagePhase) {
           setPhase(pending.villagePhase);
           setPlaceId(pending.placeId);
@@ -138,6 +152,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           if (hostFinished && pending.villagePhase !== "morning" && pending.villagePhase !== "arrival" && pending.villagePhase !== "family" && pending.villagePhase !== "sick") {
             setSetupOpen(true);
           }
+          if (pending.placeId && pending.villagePhase !== "morning" && pending.villagePhase !== "arrival" && pending.villagePhase !== "family" && pending.villagePhase !== "kitchen" && pending.villagePhase !== "homemeal") {
+            fundPlace(pending.placeId);
+          }
         } else if (!hostFinished) {
           const event = staySlotPlan(track, play, "c1").event;
           if (event === "sick") setPhase("sick");
@@ -145,6 +162,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           else setPhase("morning");
         } else if (!entry.villageDoneAt) {
           const errand = row?.errandPlaceId ?? pack.morningPlaceId;
+          fundPlace(errand);
           setPlaceId(errand);
           setWalkKind(sceneForKind(pack, "walk", errand));
           setPhase("walk");
@@ -152,7 +170,10 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         } else {
           setAfterOuting(true);
         }
-        setSave(applyGates(merged, pack));
+        setSave(nextSave);
+        if (nextSave.wallet !== merged.wallet) {
+          void persist(nextSave, `${track}_cash`);
+        }
       } catch {
         if (cancelled) return;
         const fallback = loadStayLocal(track) ?? emptyStaySave(track, pack.places[0].id);
@@ -222,8 +243,13 @@ export function StayVillage({ track }: { track: StayTrackId }) {
     const kind = nextPhase ?? sceneForKind(pack, "walk", id);
     const dish = tpl.cook ? suggestRecipe(pack, save?.cooked ?? []) : recipe;
     if (dish && (target?.kind === "grocer" || target?.kind === "market")) setRecipe(dish);
-    const need = neededForPlace(target?.kind ?? "cafe", dish ? recipeTotal(pack, dish.id) : 0);
-    const topped = topUpWallet(save?.wallet ?? 0, need);
+    const funded = fundStaySaveForPlace(
+      save ?? emptyStaySave(track, pack.places[0].id),
+      pack,
+      id,
+      dish && (target?.kind === "grocer" || target?.kind === "market") ? recipeTotal(pack, dish.id) : 0,
+    );
+    const topped = { wallet: funded.save.wallet, added: funded.added };
     if (topped.added) setCashNote(`+${Math.round(topped.added / 100)} € from the host`);
     setWalkCash(topped.added);
     const enterPhase: Phase = viaWalk ? "walk" : kind;
@@ -261,9 +287,14 @@ export function StayVillage({ track }: { track: StayTrackId }) {
 
   function arriveAtDestination() {
     if (save) {
+      const funded = placeId ? fundStaySaveForPlace(save, pack, placeId, recipe ? recipeTotal(pack, recipe.id) : 0) : { save, added: 0 };
+      if (funded.added) {
+        setWalkCash(funded.added);
+        setCashNote(`+${Math.round(funded.added / 100)} € from the host`);
+      }
       void persist(
         {
-          ...save,
+          ...funded.save,
           inProgress: {
             day,
             phase: "village_place",

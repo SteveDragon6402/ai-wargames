@@ -125,6 +125,14 @@ test("stay scene, portrait, and item files exist on disk", () => {
   }
 });
 
+test("Spanish day 1 Doña copy uses first name, not surname", () => {
+  const lesson = stayPack("espanol").grammar[0];
+  const copy = [...lesson.explanation, ...lesson.keyPoints.map((row) => `${row.native} ${row.note ?? ""}`)].join(" ");
+  assert.match(copy, /Doña plus first name/);
+  assert.match(copy, /Doña \+ first name/);
+  assert.equal(/surname/i.test(copy), false);
+});
+
 test("hosts and towns are distinct from Le Séjour and Die Querschrift", () => {
   const es = stayPack("espanol");
   const de = stayPack("aufenthalt");

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   examKindForDay,
+  fundStaySaveForPlace,
   jumpStayToDay,
   markGrammarDone,
   markHostDone,
@@ -169,4 +170,19 @@ test("admin jumpStayToDay sets finished-days so play day matches the jumped day"
   assert.equal(jumped.placed, true);
   assert.equal(jumped.address, "formal");
   assert.ok(jumped.unlocked.length >= 1);
+});
+
+test("stay wallet is topped up for a paid place, including jump-to-day and the day-1 bakery", () => {
+  const de = stayPack("aufenthalt");
+  const empty = emptyStaySave("aufenthalt", "baeckerei");
+  assert.equal(empty.wallet, 0);
+  const bakery = fundStaySaveForPlace(empty, de, "baeckerei");
+  assert.ok(bakery.added >= 700, `day-1 bakery top-up ${bakery.added}`);
+  assert.equal(bakery.save.wallet, bakery.added);
+  const again = fundStaySaveForPlace(bakery.save, de, "baeckerei");
+  assert.equal(again.added, 0);
+  const jumped = jumpStayToDay(empty, de, 1);
+  assert.ok(jumped.wallet >= 700, `jump-to-day 1 wallet ${jumped.wallet}`);
+  const grocer = fundStaySaveForPlace(emptyStaySave("aufenthalt", "laden"), de, "laden");
+  assert.ok(grocer.save.wallet >= 1200);
 });

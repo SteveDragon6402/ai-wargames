@@ -167,12 +167,12 @@ function deutschFromSave(raw: unknown): DeutschStatus {
     completed: save.day,
     canContinue,
     detail: canContinue && pending
-      ? `Tag ${pending.day} · zwischengespeichert`
+      ? `Day ${pending.day} · mid-day save`
       : save.day >= DEUTSCH_MAX_DAY
-        ? `${DEUTSCH_MAX_DAY} Tage fertig`
+        ? `${DEUTSCH_MAX_DAY} days complete`
         : save.day > 0
-          ? `${save.day} / ${DEUTSCH_MAX_DAY} · weiter Tag ${dayNum}`
-          : `7 Tage · Die Querschrift`,
+          ? `${save.day} / ${DEUTSCH_MAX_DAY} · next Day ${dayNum}`
+          : `7 days · Die Querschrift`,
   };
 }
 

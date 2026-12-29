@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { anthropicClient, createMessage, textOf, toolUses } from "@/lib/anthropic";
 import { staySpokenAudio } from "./looks";
 import { spellStayMoney } from "./money";
+import { guardStayNpcLine, npcRetryHint } from "./npc-language";
 import { stayPack } from "./packs";
 import { npcBringBackBlock, talkSlotFromRole } from "./repetition";
 import type { StayPack, StayPerson, StayPlace, StayTrackId } from "./types";
@@ -256,7 +257,13 @@ ${gesture ? `\nGuest gesture: ${gesture}` : ""}`;
       const reply = (content: string) => toolResults.push({ type: "tool_result", tool_use_id: call.id, content });
       if (call.name === "speak") {
         const rawLine = typeof input.line === "string" ? input.line.trim().slice(0, 600) : "";
-        const line = sanitizeStaySickLine(pack, role, spellStayMoney(rawLine, pack.languageCode));
+        const cleaned = sanitizeStaySickLine(pack, role, spellStayMoney(rawLine, pack.languageCode));
+        const guarded = guardStayNpcLine(pack, cleaned);
+        if (cleaned && !guarded.ok && round < 4) {
+          reply(npcRetryHint(pack));
+          continue;
+        }
+        const line = guarded.line || cleaned;
         const audio = staySpokenAudio(
           line,
           typeof input.audio === "string" ? spellStayMoney(input.audio.trim().slice(0, 700), pack.languageCode) : line,
@@ -321,9 +328,18 @@ ${gesture ? `\nGuest gesture: ${gesture}` : ""}`;
 
     if (spoke && spokenTurns.length) break;
     if (!calls.length && assistantText) {
-      const line = sanitizeStaySickLine(pack, role, spellStayMoney(assistantText.slice(0, 600), pack.languageCode));
-      spokenTurns.push({ speakerId: person.id, line, audio: line });
-      break;
+      const cleaned = sanitizeStaySickLine(pack, role, spellStayMoney(assistantText.slice(0, 600), pack.languageCode));
+      const guarded = guardStayNpcLine(pack, cleaned);
+      if (guarded.ok || round >= 4) {
+        const line = guarded.line || cleaned;
+        spokenTurns.push({ speakerId: person.id, line, audio: line });
+        break;
+      }
+      messages.push({
+        role: "user",
+        content: npcRetryHint(pack),
+      });
+      continue;
     }
     if (toolResults.length) {
       messages.push({ role: "user", content: toolResults });

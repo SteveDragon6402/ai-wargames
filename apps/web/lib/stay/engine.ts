@@ -1,5 +1,6 @@
 import { scoreStayVocabRecall } from "./answers";
 import { isTargetUtterance } from "./looks";
+import { neededForPlace, topUpWallet } from "./money";
 import type { StayBringBackMiss } from "./types";
 import { entryFor, playDay, setEntry } from "./save";
 import type { StayDayTemplate, StayExamKind, StayPack, StaySave, StayVocabItem } from "./types";
@@ -23,11 +24,20 @@ export function unlockPlaces(pack: StayPack, day: number): string[] {
   return [...templateFor(pack, day).unlockedPlaces];
 }
 
+export function fundStaySaveForPlace(save: StaySave, pack: StayPack, placeId: string, recipeTotal = 0): { save: StaySave; added: number } {
+  const kind = pack.places.find((place) => place.id === placeId)?.kind ?? "cafe";
+  const topped = topUpWallet(save.wallet, neededForPlace(kind, recipeTotal));
+  if (!topped.added) return { save, added: 0 };
+  return { save: { ...save, wallet: topped.wallet }, added: topped.added };
+}
+
 /** Admin jump: stay play-day is save.day + 1 (days already finished). */
 export function jumpStayToDay(save: StaySave, pack: StayPack, playDayNumber: number): StaySave {
   const day = Math.max(1, Math.min(STAY_MAX_DAY, Math.round(playDayNumber)));
+  const errandId = templateFor(pack, day).errandPlaceId;
+  const funded = fundStaySaveForPlace(save, pack, errandId);
   return {
-    ...save,
+    ...funded.save,
     day: day - 1,
     placed: true,
     placementDay: Math.min(Math.max(1, save.placementDay || 1), day),

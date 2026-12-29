@@ -113,3 +113,16 @@ export function neededForPlace(kind: string, recipeTotal = 0): number {
   if (kind === "cinema" || kind === "sport") return 1200;
   return 800;
 }
+
+export function fundStayWallet(wallet: number, placeKind: string, recipeTotal = 0): { wallet: number; added: number } {
+  return topUpWallet(wallet, neededForPlace(placeKind, recipeTotal));
+}
+
+export function isPaidStayKind(kind: string | undefined): boolean {
+  return Boolean(
+    kind &&
+      ["cafe", "bakery", "grocer", "market", "pharmacy", "restaurant", "formal", "cinema", "sport", "park", "friends"].includes(
+        kind,
+      ),
+  );
+}
