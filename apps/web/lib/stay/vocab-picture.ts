@@ -308,27 +308,27 @@ export const VOCAB_PICTURE_SLUG_BY_ID: Record<string, string> = {
   "es_28_greetings_9": "stay", // estancia — stay
   "es_28_greetings_10": "town", // pueblo — town
   "es_28_greetings_11": "friend", // amigo — friend
-  "de_1_greetings_1": "hello", // hallo — hello
-  "de_1_greetings_2": "good-morning", // guten Morgen — good morning
-  "de_1_greetings_3": "thank-you", // danke — thank you
-  "de_1_greetings_4": "please", // bitte — please
-  "de_1_greetings_5": "you-formal", // Sie — you (formal)
+  "de_1_greetings_1": "hello-rhine", // hallo — hello
+  "de_1_greetings_2": "good-morning-rhine", // guten Morgen — good morning
+  "de_1_greetings_3": "thank-you-rhine", // danke — thank you
+  "de_1_greetings_4": "please-rhine", // bitte — please
+  "de_1_greetings_5": "you-formal-rhine", // Sie — you (formal)
   "de_1_greetings_6": "to-be-called", // heißen — to be called
-  "de_1_greetings_7": "nice-to-meet-you", // Freut mich — nice to meet you
-  "de_1_greetings_8": "guest", // Gast — guest
+  "de_1_greetings_7": "nice-to-meet-you-rhine", // Freut mich — nice to meet you
+  "de_1_greetings_8": "guest-rhine", // Gast — guest
   "de_1_greetings_9": "market", // Markt — market
-  "de_1_greetings_10": "bakery", // Bäckerei — bakery
-  "de_2_town_1": "where", // wo — where
-  "de_2_town_2": "street", // Straße — street
-  "de_2_town_3": "house", // Haus — house
+  "de_1_greetings_10": "bakery-rhine", // Bäckerei — bakery
+  "de_2_town_1": "where-rhine", // wo — where
+  "de_2_town_2": "street-rhine", // Straße — street
+  "de_2_town_3": "house-rhine", // Haus — house
   "de_2_town_4": "castle", // Burg — castle
-  "de_2_town_5": "left", // links — left
-  "de_2_town_6": "right", // rechts — right
-  "de_2_town_7": "here", // hier — here
-  "de_2_town_8": "there", // dort — there
-  "de_2_town_9": "village", // Dorf — village
+  "de_2_town_5": "left-rhine", // links — left
+  "de_2_town_6": "right-rhine", // rechts — right
+  "de_2_town_7": "here-rhine", // hier — here
+  "de_2_town_8": "there-rhine", // dort — there
+  "de_2_town_9": "village-rhine", // Dorf — village
   "de_2_town_10": "map", // Karte — map
-  "de_2_town_11": "square", // Platz — square / place
+  "de_2_town_11": "square-rhine", // Platz — square / place
   "de_3_bakery_1": "roll", // Brötchen — roll
   "de_3_bakery_2": "pretzel-stick", // Laugenstange — pretzel stick
   "de_3_bakery_3": "milky-coffee", // Milchkaffee — milky coffee
@@ -362,7 +362,7 @@ export const VOCAB_PICTURE_SLUG_BY_ID: Record<string, string> = {
   "de_5_food_9": "bag", // Tüte — bag
   "de_5_food_10": "cream", // Sahne — cream
   "de_5_food_11": "flour", // Mehl — flour
-  "de_6_leisure_1": "park", // Park — park
+  "de_6_leisure_1": "park-rhine", // Park — park
   "de_6_leisure_2": "walk", // Spaziergang — walk
   "de_6_leisure_3": "to-go", // gehen — to go
   "de_6_leisure_4": "bench", // Bank — bench
@@ -373,7 +373,7 @@ export const VOCAB_PICTURE_SLUG_BY_ID: Record<string, string> = {
   "de_6_leisure_9": "view", // Aussicht — view
   "de_6_leisure_10": "bridge", // Brücke — bridge
   "de_6_leisure_11": "boat", // Schiff — boat
-  "de_7_self_1": "you-familiar", // du — you (familiar)
+  "de_7_self_1": "you-familiar-rhine", // du — you (familiar)
   "de_7_self_2": "to-speak", // sprechen — to speak
   "de_7_self_3": "german", // Deutsch — German
   "de_7_self_4": "a-little", // bisschen — a little
@@ -513,7 +513,7 @@ export const VOCAB_PICTURE_SLUG_BY_ID: Record<string, string> = {
   "de_19_leisure_6": "cinema", // Kino — cinema
   "de_19_leisure_7": "football", // Fußball — football
   "de_19_leisure_8": "wine-room", // Weinstube — wine room
-  "de_19_leisure_9": "park", // Park — park
+  "de_19_leisure_9": "park-rhine", // Park — park
   "de_19_leisure_10": "then", // dann — then
   "de_19_leisure_11": "now", // jetzt — now
   "de_20_leisure_1": "inclination", // Lust — inclination
@@ -595,7 +595,7 @@ export const VOCAB_PICTURE_SLUG_BY_ID: Record<string, string> = {
   "de_26_food_11": "to-taste", // schmecken — to taste
   "de_27_greetings_1": "goodbye", // Auf Wiedersehen — goodbye
   "de_27_greetings_2": "bye", // Tschüss — bye
-  "de_27_greetings_3": "everything", // alles — everything
+  "de_27_greetings_3": "everything-rhine", // alles — everything
   "de_27_greetings_4": "trip", // Reise — trip
   "de_27_greetings_5": "soon", // bald — soon
   "de_27_greetings_6": "day", // Tag — day
@@ -604,14 +604,14 @@ export const VOCAB_PICTURE_SLUG_BY_ID: Record<string, string> = {
   "de_27_greetings_9": "door", // Tür — door
   "de_27_greetings_10": "to-write", // schreiben — to write
   "de_27_greetings_11": "again", // wieder — again
-  "de_28_greetings_1": "everything", // alles — everything
+  "de_28_greetings_1": "everything-rhine", // alles — everything
   "de_28_greetings_2": "always", // immer — always
   "de_28_greetings_3": "never", // nie — never
   "de_28_greetings_4": "last", // letzte — last
   "de_28_greetings_5": "first", // erste — first
   "de_28_greetings_6": "month", // Monat — month
   "de_28_greetings_7": "stay", // Aufenthalt — stay
-  "de_28_greetings_8": "village", // Dorf — village
+  "de_28_greetings_8": "village-rhine", // Dorf — village
   "de_28_greetings_9": "friend", // Freund — friend
   "de_28_greetings_10": "friend", // Freundin — friend (f)
   "de_28_greetings_11": "still-another", // noch — still / another

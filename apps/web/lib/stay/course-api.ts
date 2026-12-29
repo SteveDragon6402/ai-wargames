@@ -22,6 +22,7 @@ import { grammarWithReview } from "./repetition";
 import { loadStaySave, persistStaySave } from "./load";
 import { stayPack } from "./packs";
 import { entryFor, playDay } from "./save";
+import { TRACK_META } from "@/lib/tracks";
 import type { StayBringBackMiss, StayExamKind, StayTrackId } from "./types";
 
 export async function stayToday(track: StayTrackId, userId: string, timezone: string) {
@@ -33,7 +34,7 @@ export async function stayToday(track: StayTrackId, userId: string, timezone: st
   const introWords = newVocabForDay(pack, day);
   const next = nextHref(pack, save);
   return NextResponse.json({
-    pack: { id: pack.id, label: pack.label, town: pack.town, language: pack.language },
+    pack: { id: pack.id, label: pack.label, town: pack.town, language: TRACK_META[track].language },
     day,
     maxDay: 28,
     save,

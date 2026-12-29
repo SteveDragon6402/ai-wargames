@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { StayHelpOverrides, StayHelpRequest } from "@/lib/stay/help";
+import { stayChipPicture } from "@/lib/stay/item-pictures";
 import { formatEuro } from "@/lib/stay/money";
 import type { StayCatalogItem, StayPack, StayPerson, StayRecipe, StaySceneKind, StayTurn, StayUtensil } from "@/lib/stay/types";
 import { StayArt } from "./StayArt";
@@ -25,14 +26,13 @@ function catalogHelp(items: StayCatalogItem[]) {
 }
 
 function ItemChip({ item, onClick }: { item: StayCatalogItem; onClick?: () => void }) {
+  const picture = stayChipPicture(item);
   return (
     <button type="button" className="stay-item" onClick={onClick}>
-      {item.image ? (
+      {picture ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.image} alt="" className="mr-1" />
-      ) : (
-        <span className="mr-1">{item.icon}</span>
-      )}
+        <img src={picture} alt="" className="mr-1" />
+      ) : null}
       {item.native}
       <span className="ml-2 text-xs font-normal text-[#8b5e34]">{formatEuro(item.price)}</span>
     </button>
@@ -146,7 +146,15 @@ export function StayCounterShop({
         {counter.length ? (
           counter.map((row) => (
             <span key={row.id} className="rounded-lg bg-[#fbf7ee] px-2 py-1 text-sm font-semibold text-[#231b12]">
-              {byId[row.id]?.icon} {row.qty}× {byId[row.id]?.native}
+              {stayChipPicture(byId[row.id] ?? { id: row.id }) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={stayChipPicture(byId[row.id] ?? { id: row.id })}
+                  alt=""
+                  className="mr-1 inline-block h-6 w-6 rounded object-cover"
+                />
+              ) : null}
+              {row.qty}× {byId[row.id]?.native}
             </span>
           ))
         ) : (
@@ -310,7 +318,15 @@ export function StayGrocer({
         {basket.length ? (
           basket.map((row) => (
             <span key={row.id} className="rounded-lg bg-[#fbf7ee] px-2 py-1 text-sm font-semibold text-[#231b12]">
-              {byId[row.id]?.icon} {row.qty}× {byId[row.id]?.native}
+              {stayChipPicture(byId[row.id] ?? { id: row.id }) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={stayChipPicture(byId[row.id] ?? { id: row.id })}
+                  alt=""
+                  className="mr-1 inline-block h-6 w-6 rounded object-cover"
+                />
+              ) : null}
+              {row.qty}× {byId[row.id]?.native}
             </span>
           ))
         ) : (
@@ -390,12 +406,12 @@ export function StayKitchen({
   const tray = done
     ? []
     : [
-        { id: current.item, native: current.itemNative, icon: current.resultIcon, image: pack.catalog.find((c) => c.id === current.item)?.image },
+        { id: current.item, native: current.itemNative, image: stayChipPicture({ id: current.item, image: pack.catalog.find((c) => c.id === current.item)?.image }) },
         ...recipe.lines
           .filter((line) => line.itemId !== current.item)
           .map((line) => {
             const item = pack.catalog.find((c) => c.id === line.itemId);
-            return { id: line.itemId, native: item?.native ?? line.itemId, icon: item?.icon ?? "•", image: item?.image };
+            return { id: line.itemId, native: item?.native ?? line.itemId, image: stayChipPicture({ id: line.itemId, image: item?.image }) };
           }),
       ];
 
@@ -419,9 +435,7 @@ export function StayKitchen({
               {item.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={item.image} alt="" className="mr-1 inline-block" />
-              ) : (
-                <span className="mr-1">{item.icon}</span>
-              )}{" "}
+              ) : null}{" "}
               {item.native}
             </button>
           ))}

@@ -7,7 +7,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Language Games",
-  description: "Le Séjour (French) and Tourist Mode — Georgia — interactive language immersion",
+  description:
+    "Interactive language immersion: French Le Séjour, Spanish La Estancia, beginner Georgian, Leipzig Die Querschrift, and Rhine German Der Aufenthalt",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16" },

@@ -103,7 +103,7 @@ const ESPANOL_PACK: StayPack = {
     villageNeedSpeech: "Say something in Spanish in town before this day can count.",
   },
   npcLanguageRule:
-    "Speak only Spanish in the spoken line. Short everyday Andalusian-town Spanish. Food is tostada, tapas, gazpacho, jamón, aceite de oliva — never baguette, croissant, or French shop names. No English in the bubble except Doña Carmen may offer one English gloss if the guest is stuck after two Spanish tries. Use usted with the host and shopkeepers; tú only if the guest uses tú with a young friend. Prices in spoken euros, never digits.",
+    "Speak ONLY Spanish in the spoken line — everyday Andalusian-town Spanish. Never German, never French, never English in the bubble (Doña Carmen may offer one English gloss only if the guest is stuck after two Spanish tries). Affirmation is sí, vale, or ya — never German Ja. Never bitte, danke, Guten, Brötchen, or other German words. Food is tostada, tapas, gazpacho, jamón, aceite de oliva — never baguette, croissant, or French shop names. Use usted with the host and shopkeepers; tú only if the guest uses tú with a young friend. Prices in spoken euros, never digits.",
 };
 
 const AUFENTHALT_PACK: StayPack = {
@@ -155,7 +155,7 @@ const AUFENTHALT_PACK: StayPack = {
     villageNeedSpeech: "Say something in German in town before this day can count.",
   },
   npcLanguageRule:
-    "Speak only Standarddeutsch in the spoken line. Short everyday Rhine-village German. Food is Brötchen, Wurst, Kartoffelsuppe, Abendbrot, Riesling — never baguette, tapas, gazpacho, or French shop names. No dialect word-forms. No English in the bubble except Frau Keller may offer one English gloss if the guest is stuck after two German tries. Use Sie with the host and shopkeepers; du only if the guest uses du with a young friend. Prices in spoken euros, never digits.",
+    "Speak ONLY Standarddeutsch in the spoken line — everyday Rhine-village German. Never Spanish, never French, never English in the bubble (Frau Keller may offer one English gloss only if the guest is stuck after two German tries). Affirmation is ja or gut — never vale, hola, or gracias. Never tapas, gazpacho, jamón, or other Spanish words. Food is Brötchen, Wurst, Kartoffelsuppe, Abendbrot, Riesling — never baguette, tapas, gazpacho, or French shop names. No dialect word-forms. Use Sie with the host and shopkeepers; du only if the guest uses du with a young friend. Prices in spoken euros, never digits.",
 };
 
 const PACKS: Record<StayTrackId, StayPack> = {

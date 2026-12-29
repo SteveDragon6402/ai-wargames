@@ -19,10 +19,18 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function endSession(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   await destroySession(token);
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(SESSION_COOKIE);
   return res;
+}
+
+export async function POST(req: NextRequest) {
+  return endSession(req);
+}
+
+export async function DELETE(req: NextRequest) {
+  return endSession(req);
 }

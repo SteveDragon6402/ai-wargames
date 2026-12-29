@@ -52,7 +52,43 @@ const COMMON_ENGLISH = new Set([
   "for",
   "with",
   "on",
+  "remember",
+  "match",
+  "coffee",
+  "good",
+  "morning",
 ]);
+
+/** Fused preposition+article forms that should count as the target language, not English. */
+const CONTRACTIONS = new Set([
+  "del",
+  "al",
+  "dela",
+  "zum",
+  "zur",
+  "im",
+  "am",
+  "vom",
+  "beim",
+  "ins",
+  "ans",
+  "aufs",
+  "durchs",
+  "fuers",
+  "furs",
+  "ums",
+  "vors",
+  "hinterm",
+]);
+
+function isTargetToken(token: string, stemSet: Set<string>): boolean {
+  if (stemSet.has(token) || CONTRACTIONS.has(token)) return true;
+  const parts = token.split(/[-']/);
+  if (parts.length > 1 && parts.every((part) => part.length > 0 && (stemSet.has(part) || CONTRACTIONS.has(part)))) {
+    return true;
+  }
+  return false;
+}
 
 export function looksTargetLanguage(text: string, stems: readonly string[]): boolean {
   const tokens = normalizeLatinAnswer(text)
@@ -60,15 +96,21 @@ export function looksTargetLanguage(text: string, stems: readonly string[]): boo
     .filter((word) => word.length > 0);
   if (tokens.length === 0) return false;
   const stemSet = new Set(stems.map((s) => normalizeLatinAnswer(s)).filter(Boolean));
-  let hits = 0;
-  let english = 0;
+  let distinctive = 0;
+  let overlap = 0;
+  let englishOnly = 0;
   for (const token of tokens) {
-    if (stemSet.has(token)) hits += 1;
-    if (COMMON_ENGLISH.has(token)) english += 1;
+    const target = isTargetToken(token, stemSet);
+    const english = COMMON_ENGLISH.has(token);
+    if (target && english) overlap += 1;
+    else if (target) distinctive += 1;
+    else if (english) englishOnly += 1;
   }
-  if (hits >= 1 && hits >= english) return true;
-  if (tokens.length === 1 && hits === 1) return true;
-  return hits >= 2;
+  if (distinctive === 0 && englishOnly > 0) return false;
+  if (distinctive >= 1 && distinctive >= englishOnly) return true;
+  if (tokens.length === 1 && (distinctive === 1 || (overlap === 1 && englishOnly === 0))) return true;
+  if (distinctive + overlap >= 2 && distinctive + overlap > englishOnly) return true;
+  return distinctive >= 2;
 }
 
 export function isTargetUtterance(text: string, stems: readonly string[]): boolean {

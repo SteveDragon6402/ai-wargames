@@ -13,11 +13,25 @@ test("Spanish detector accepts café talk and rejects English", () => {
   assert.equal(isSpanishUtterance("thanks"), false);
 });
 
+test("Spanish detector accepts ordinary sentences with me/del/al and not plain English", () => {
+  assert.equal(isSpanishUtterance("Me acuerdo del partido."), true);
+  assert.equal(looksSpanish("Voy al parque."), true);
+  assert.equal(looksSpanish("Quisiera un café con leche, por favor."), true);
+  assert.equal(looksSpanish("I remember the match."), false);
+  assert.equal(looksSpanish("Me too thanks"), false);
+});
+
 test("German detector accepts bakery talk and rejects English", () => {
   assert.equal(looksGerman("Guten Morgen, ein Brötchen bitte"), true);
   assert.equal(isGermanUtterance("Ich möchte Kaffee"), true);
   assert.equal(looksGerman("Hello, a coffee please"), false);
   assert.equal(isGermanUtterance("thanks"), false);
+});
+
+test("German detector accepts contractions zum/im and not plain English", () => {
+  assert.equal(looksGerman("Ich gehe zum Laden."), true);
+  assert.equal(looksGerman("Der Kaffee ist im Haus."), true);
+  assert.equal(looksGerman("I am going to the shop."), false);
 });
 
 test("looksTargetLanguage needs stems, not leftover French", () => {
