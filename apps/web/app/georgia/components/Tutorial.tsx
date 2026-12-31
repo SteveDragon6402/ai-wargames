@@ -8,8 +8,16 @@ import type { GestureId } from "@/app/epicerie/lib/gerard";
  * Opening tutorial (French arrival pattern compressed): how the game works + a tiny practice.
  * Min practice: one gesture or one typed latin line before continue.
  */
-export function Tutorial({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState(0);
+export function Tutorial({
+  onDone,
+  initialStep = 0,
+  onStep,
+}: {
+  onDone: () => void;
+  initialStep?: number;
+  onStep?: (step: number) => void;
+}) {
+  const [step, setStep] = useState(() => Math.max(0, Math.min(2, initialStep)));
   const [typed, setTyped] = useState("");
   const [practiced, setPracticed] = useState(false);
   const [gestureNote, setGestureNote] = useState<string | null>(null);
@@ -81,7 +89,15 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
 
       <div className="mt-6 flex flex-wrap gap-2">
         {step < steps.length - 1 ? (
-          <button type="button" className="ga-button ga-button-primary" onClick={() => setStep((n) => n + 1)}>
+          <button
+            type="button"
+            className="ga-button ga-button-primary"
+            onClick={() => {
+              const next = step + 1;
+              setStep(next);
+              onStep?.(next);
+            }}
+          >
             Next →
           </button>
         ) : (
@@ -95,7 +111,15 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
           </button>
         )}
         {step > 0 ? (
-          <button type="button" className="ga-button" onClick={() => setStep((n) => n - 1)}>
+          <button
+            type="button"
+            className="ga-button"
+            onClick={() => {
+              const next = Math.max(0, step - 1);
+              setStep(next);
+              onStep?.(next);
+            }}
+          >
             Back
           </button>
         ) : null}

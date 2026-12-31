@@ -130,6 +130,67 @@ test("new-day order is words, host, grammar, outing, cards; old grammar-first sa
   assert.equal(nextHref(pack, legacy).href, pack.villageHref, "existing grammar-done saves skip the new words step");
 });
 
+test("hub Start follows inProgress mid-stage work, not only done timestamps", () => {
+  const pack = stayPack("espanol");
+  const intro = markVocabIntroDone(emptyStaySave("espanol", "cafe"), 1);
+  const midHost = {
+    ...intro,
+    inProgress: {
+      day: 1,
+      phase: "village_place" as const,
+      villagePhase: "morning" as const,
+      placeId: "host",
+      history: [{ who: "them" as const, text: "Buenos días" }],
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  assert.equal(nextHref(pack, midHost).href, pack.villageHref);
+
+  const midArrival = {
+    ...intro,
+    inProgress: {
+      day: 1,
+      phase: "village_host" as const,
+      villagePhase: "arrival" as const,
+      placeId: null,
+      history: [{ who: "you" as const, text: "Hola, me llamo Ana" }],
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  assert.equal(nextHref(pack, midArrival).href, pack.villageHref);
+  assert.match(nextHref(pack, midArrival).detail, /host|conversation/i);
+
+  const midWords = {
+    ...emptyStaySave("espanol", "cafe"),
+    inProgress: {
+      day: 1,
+      phase: "words" as const,
+      placeId: null,
+      history: [],
+      cardIdx: 3,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  assert.equal(nextHref(pack, midWords).href, pack.wordsHref);
+
+  const afterHost = markHostDone(intro, 1, pack, ["Hola, me llamo Ana"]);
+  assert.equal("error" in afterHost, false);
+  if ("error" in afterHost) return;
+  const midGrammar = {
+    ...afterHost,
+    inProgress: {
+      day: 1,
+      phase: "grammar" as const,
+      placeId: null,
+      history: [],
+      grammarStep: "practice" as const,
+      grammarExIdx: 2,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  assert.equal(nextHref(pack, midGrammar).href, pack.grammarHref);
+});
+
 test("opening vocab is that day's new words only", () => {
   for (const track of ["espanol", "aufenthalt"] as const) {
     const pack = stayPack(track);

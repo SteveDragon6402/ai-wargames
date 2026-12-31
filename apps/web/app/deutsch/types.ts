@@ -225,5 +225,7 @@ export interface DeutschInProgress {
    * Cleared only after the player dismisses Continue.
    */
   pendingReview?: DeutschPendingReview | null;
+  /** True while the office mini-map is open; false in a room. Absent on older saves. */
+  officePlan?: boolean;
   updatedAt: string;
 }

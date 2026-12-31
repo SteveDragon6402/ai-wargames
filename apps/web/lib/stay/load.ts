@@ -1,6 +1,6 @@
 import { getGameSave, saveGameState } from "@/lib/db";
 import { stayPack } from "./packs";
-import { emptyStaySave, parseStaySave } from "./save";
+import { emptyStaySave, mergeStaySaves, parseStaySave } from "./save";
 import type { StaySave, StayTrackId } from "./types";
 
 export function firstPlaceId(track: StayTrackId): string {
@@ -19,5 +19,7 @@ export async function persistStaySave(
   details: Record<string, unknown> | undefined,
   userId?: string,
 ): Promise<{ updatedAt: string }> {
-  return saveGameState(track, save, event, details, userId);
+  const existing = await loadStaySave(track, userId);
+  const next = event.endsWith("_reset") ? save : mergeStaySaves(existing, save);
+  return saveGameState(track, next, event, details, userId);
 }

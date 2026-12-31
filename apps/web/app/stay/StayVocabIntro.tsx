@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
+import { postStayLessonSave, withLessonProgress } from "@/lib/stay/lesson-progress";
 import { stayPack } from "@/lib/stay/packs";
 import { persistStayLocal } from "@/lib/stay/save";
-import type { StayTrackId, StayVocabItem } from "@/lib/stay/types";
+import type { StaySave, StayTrackId, StayVocabItem } from "@/lib/stay/types";
 import { vocabPictureSrc } from "@/lib/stay/vocab-picture";
 
 export function StayVocabIntro({ track }: { track: StayTrackId }) {
@@ -15,6 +16,7 @@ export function StayVocabIntro({ track }: { track: StayTrackId }) {
   const [idx, setIdx] = useState(0);
   const [finishing, setFinishing] = useState(false);
   const [heard, setHeard] = useState(false);
+  const saveRef = useRef<StaySave | null>(null);
 
   useEffect(() => {
     fetch(`/api/stay/${track}/words`)
@@ -28,9 +30,26 @@ export function StayVocabIntro({ track }: { track: StayTrackId }) {
       .then((data) => {
         if (data?.items) setItems(data.items as StayVocabItem[]);
         if (data?.day) setDay(data.day);
+        if (data?.save) {
+          saveRef.current = data.save as StaySave;
+          const pending = (data.save as StaySave).inProgress;
+          const playDay = typeof data.day === "number" ? data.day : pending?.day;
+          if (pending?.phase === "words" && pending.day === playDay && typeof pending.cardIdx === "number") {
+            const max = Array.isArray(data.items) ? Math.max(0, data.items.length - 1) : pending.cardIdx;
+            setIdx(Math.min(pending.cardIdx, max));
+          }
+        }
       })
       .finally(() => setLoading(false));
   }, [track]);
+
+  function persistIdx(nextIdx: number) {
+    const base = saveRef.current;
+    if (!base) return;
+    const next = withLessonProgress(base, { day, phase: "words", cardIdx: nextIdx });
+    saveRef.current = next;
+    postStayLessonSave(track, next, `${track}_words_progress`);
+  }
 
   const item = items[idx];
   const total = items.length || 1;
@@ -120,8 +139,11 @@ export function StayVocabIntro({ track }: { track: StayTrackId }) {
           className="mt-3 min-h-14 w-full rounded-2xl bg-[#231b12] text-lg font-bold text-[#fbf7ee]"
           onClick={() => {
             setHeard(false);
-            if (idx + 1 < items.length) setIdx((n) => n + 1);
-            else void finish();
+            if (idx + 1 < items.length) {
+              const nextIdx = idx + 1;
+              setIdx(nextIdx);
+              persistIdx(nextIdx);
+            } else void finish();
           }}
         >
           {idx + 1 < items.length ? "Next word" : pack.chrome.hostCta}

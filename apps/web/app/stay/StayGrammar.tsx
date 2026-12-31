@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
 import { latinAnswerIsAlmost, latinAnswersMatch, promptWithoutGiveaway, shuffleTiles } from "@/lib/stay/answers";
+import { postStayLessonSave, withLessonProgress } from "@/lib/stay/lesson-progress";
 import { stayPack } from "@/lib/stay/packs";
 import { persistStayLocal } from "@/lib/stay/save";
-import type { StayGrammarExercise, StayGrammarLesson, StayTrackId } from "@/lib/stay/types";
+import type { StayGrammarExercise, StayGrammarLesson, StaySave, StayTrackId } from "@/lib/stay/types";
 
 type Verdict = { correct: boolean; almost: boolean; explanation: string };
 
@@ -23,6 +24,7 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
   const [result, setResult] = useState<null | { passed: boolean; scorePercent: number }>(null);
   const [nextStep, setNextStep] = useState<{ href: string; cta: string } | null>(null);
   const answersRef = useRef<Record<string, string>>({});
+  const saveRef = useRef<StaySave | null>(null);
 
   useEffect(() => {
     fetch(`/api/stay/${track}/today`)
@@ -36,9 +38,31 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
       .then((data) => {
         if (data?.lesson) setLesson(data.lesson as StayGrammarLesson);
         if (data?.day) setDay(data.day);
+        if (data?.save) {
+          saveRef.current = data.save as StaySave;
+          const pending = (data.save as StaySave).inProgress;
+          const playDay = typeof data.day === "number" ? data.day : pending?.day;
+          if (pending?.phase === "grammar" && pending.day === playDay) {
+            if (pending.grammarStep === "study" || pending.grammarStep === "practice") setStep(pending.grammarStep);
+            if (typeof pending.grammarExIdx === "number") {
+              const max = Array.isArray((data.lesson as StayGrammarLesson | undefined)?.exercises)
+                ? Math.max(0, (data.lesson as StayGrammarLesson).exercises.length - 1)
+                : pending.grammarExIdx;
+              setExIdx(Math.min(pending.grammarExIdx, max));
+            }
+          }
+        }
       })
       .finally(() => setLoading(false));
   }, [track]);
+
+  function persistGrammar(patch: { grammarStep?: "study" | "practice"; grammarExIdx?: number }) {
+    const base = saveRef.current;
+    if (!base) return;
+    const next = withLessonProgress(base, { day, phase: "grammar", ...patch });
+    saveRef.current = next;
+    postStayLessonSave(track, next, `${track}_grammar_progress`);
+  }
 
   const exercise: StayGrammarExercise | undefined = lesson?.exercises[exIdx];
   const tiles = useMemo(() => {
@@ -85,7 +109,9 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
   function nextEx() {
     if (!lesson) return;
     if (exIdx + 1 < lesson.exercises.length) {
-      setExIdx((i) => i + 1);
+      const nextIdx = exIdx + 1;
+      setExIdx(nextIdx);
+      persistGrammar({ grammarStep: "practice", grammarExIdx: nextIdx });
     } else {
       void finish();
     }
@@ -133,7 +159,10 @@ export function StayGrammar({ track }: { track: StayTrackId }) {
             <button
               type="button"
               className="min-h-12 w-full rounded-xl bg-[#231b12] font-bold text-[#fbf7ee]"
-              onClick={() => setStep("practice")}
+              onClick={() => {
+                setStep("practice");
+                persistGrammar({ grammarStep: "practice", grammarExIdx: 0 });
+              }}
             >
               Practice
             </button>

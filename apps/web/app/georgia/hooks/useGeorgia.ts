@@ -182,7 +182,7 @@ export function useGeorgia() {
   );
 
   const markTutorialDone = useCallback(async () => {
-    const next: GeorgiaSave = { ...saveRef.current, tutorialDone: true };
+    const next: GeorgiaSave = { ...saveRef.current, tutorialDone: true, inProgress: null };
     await commit(next, "georgia_tutorial_done");
   }, [commit]);
 

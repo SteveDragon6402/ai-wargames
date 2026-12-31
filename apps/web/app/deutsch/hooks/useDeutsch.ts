@@ -170,6 +170,7 @@ export function useDeutsch() {
         editorReview: partial.editorReview !== undefined ? partial.editorReview : prev?.editorReview,
         pendingReview:
           partial.pendingReview !== undefined ? partial.pendingReview : prev?.pendingReview,
+        officePlan: partial.officePlan !== undefined ? partial.officePlan : prev?.officePlan,
         updatedAt: new Date().toISOString(),
       };
       const next = { ...cur, inProgress: snap };
@@ -395,7 +396,7 @@ export function useDeutsch() {
       next.unlockedPlaces.length !== cur.unlockedPlaces.length ||
       next.unlockedPeople.length !== cur.unlockedPeople.length;
     syncInProgress(
-      { phase: "explore", placeId: "office", officeRoomId: "open_desk", history: [] },
+      { phase: "explore", placeId: "office", officeRoomId: "open_desk", history: [], officePlan: true },
       next,
       unlockChanged ? "deutsch_day_unlocks" : "deutsch_progress",
     );
@@ -414,7 +415,7 @@ export function useDeutsch() {
       setOfficeRoomId(room);
       setPlaceId("office");
       setPhase("explore");
-      syncInProgress({ phase: "explore", placeId: "office", officeRoomId: room });
+      syncInProgress({ phase: "explore", placeId: "office", officeRoomId: room, officePlan: false });
     },
     [phase, save.unlockedOfficeRooms, syncInProgress],
   );
@@ -426,7 +427,7 @@ export function useDeutsch() {
       setPlaceId(place);
       setPhase("explore");
       setSheet("none");
-      syncInProgress({ phase: "explore", placeId: place });
+      syncInProgress({ phase: "explore", placeId: place, officePlan: place === "office" });
     },
     [phase, save.unlockedPlaces, syncInProgress],
   );
@@ -1419,6 +1420,9 @@ export function useDeutsch() {
     maxDay: DEUTSCH_MAX_DAY,
     startDay,
     enterExplore,
+    setExploreMap: (open: boolean) => {
+      syncInProgress({ phase: "explore", officePlan: open });
+    },
     finishTutorial,
     travelOffice,
     travelCity,

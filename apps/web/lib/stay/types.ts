@@ -9,6 +9,7 @@ export type StayExamKind = "w1" | "w2" | "w3" | "w4";
 export type StayPhase =
   | "hub"
   | "placement"
+  | "words"
   | "grammar"
   | "village_host"
   | "village_place"
@@ -405,6 +406,19 @@ export interface StayInProgress {
   placeId: string | null;
   history: StayTurn[];
   updatedAt: string;
+  /** Vocab intro / evening flashcards — current card in the deck. */
+  cardIdx?: number;
+  quizIdx?: number;
+  vocabStage?: "flashcards" | "recall";
+  /** Grammar overlay — study vs practice, plus exercise index. */
+  grammarStep?: "study" | "practice";
+  grammarExIdx?: number;
+  /** In-progress weekly paper answers keyed by item id. */
+  examAnswers?: Record<string, string>;
+  examKind?: StayExamKind;
+  /** Cafe / restaurant counter rows (grocer uses save.basket). */
+  counter?: { id: string; qty: number }[];
+  paidCents?: number;
 }
 
 export interface StayAssessment {

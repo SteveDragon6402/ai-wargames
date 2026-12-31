@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseDeutschSave } from "@/app/deutsch/lib/save";
 import { emptyGeorgiaSave } from "@/app/georgia/lib/save";
-import { emptyStaySave, parseStaySave, preferStaySave, AUFENTHALT_SAVE_KEY, ESPANOL_SAVE_KEY } from "./save";
+import { emptyStaySave, mergeStaySaves, parseStaySave, preferStaySave, AUFENTHALT_SAVE_KEY, ESPANOL_SAVE_KEY } from "./save";
 
 test("stay save keys are isolated from french, georgia, and deutsch", () => {
   assert.equal(ESPANOL_SAVE_KEY, "espanol:v1");
@@ -117,4 +117,195 @@ test("stay save round-trips 0–4 skills, skipped lessons and errors", () => {
   assert.equal(parsed!.lessonsSkipped[0], "es_d1_saludos_ser");
   assert.equal(parsed!.errors[0].correct, "yo soy Ana");
   assert.equal(parsed!.gaps[0].id, "es_d2_estar");
+});
+
+test("old stay saves without lesson indexes still parse", () => {
+  const raw = {
+    ...emptyStaySave("espanol", "cafe"),
+    inProgress: {
+      day: 1,
+      phase: "village_place",
+      placeId: "cafe",
+      history: [{ who: "them", text: "Hola" }],
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  const parsed = parseStaySave(raw, "espanol");
+  assert.ok(parsed?.inProgress);
+  assert.equal(parsed!.inProgress!.cardIdx, undefined);
+  assert.equal(parsed!.inProgress!.history.length, 1);
+});
+
+test("in-progress lesson indexes and exam answers round-trip", () => {
+  const raw = {
+    ...emptyStaySave("aufenthalt", "baeckerei"),
+    inProgress: {
+      day: 1,
+      phase: "words",
+      placeId: null,
+      history: [],
+      cardIdx: 4,
+      quizIdx: 1,
+      vocabStage: "flashcards",
+      grammarStep: "practice",
+      grammarExIdx: 2,
+      examAnswers: { de_w1_l1: "Brötchen" },
+      examKind: "w1",
+      counter: [{ id: "kaffee", qty: 2 }],
+      paidCents: 250,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  const parsed = parseStaySave(raw, "aufenthalt");
+  assert.equal(parsed?.inProgress?.phase, "words");
+  assert.equal(parsed!.inProgress!.cardIdx, 4);
+  assert.equal(parsed!.inProgress!.grammarExIdx, 2);
+  assert.equal(parsed!.inProgress!.examAnswers?.de_w1_l1, "Brötchen");
+  assert.equal(parsed!.inProgress!.counter?.[0]?.id, "kaffee");
+});
+
+test("mergeStaySaves keeps later conversation when a stale persist omits inProgress", () => {
+  const base = {
+    ...emptyStaySave("espanol", "cafe"),
+    inProgress: {
+      day: 1,
+      phase: "village_place" as const,
+      villagePhase: "morning" as const,
+      placeId: "host",
+      history: [
+        { who: "them" as const, text: "Hola" },
+        { who: "you" as const, text: "Hola, soy Ana" },
+        { who: "them" as const, text: "Encantada" },
+      ],
+      updatedAt: "2026-01-01T00:01:00.000Z",
+    },
+  };
+  const stale = {
+    ...emptyStaySave("espanol", "cafe"),
+    address: "hello" as const,
+    inProgress: null,
+  };
+  const merged = mergeStaySaves(base, stale);
+  assert.equal(merged.address, "hello");
+  assert.equal(merged.inProgress?.history.length, 3);
+  assert.equal(merged.inProgress?.history[1]?.text, "Hola, soy Ana");
+});
+
+test("mergeStaySaves does not un-place or drop day stamps from a stale persist", () => {
+  const base = {
+    ...emptyStaySave("espanol", "cafe"),
+    placed: true,
+    placementDay: 1,
+    day: 0,
+    days: {
+      "1": {
+        vocabIntroDoneAt: "2026-01-01T00:01:00.000Z",
+        hostDoneAt: "2026-01-01T00:02:00.000Z",
+        grammarDoneAt: null,
+        villageDoneAt: null,
+        vocabDoneAt: null,
+        examDoneAt: null,
+        completedAt: null,
+      },
+    },
+    inProgress: {
+      day: 1,
+      phase: "grammar" as const,
+      placeId: null,
+      history: [],
+      grammarStep: "practice" as const,
+      grammarExIdx: 1,
+      updatedAt: "2026-01-01T00:03:00.000Z",
+    },
+  };
+  const stale = {
+    ...emptyStaySave("espanol", "cafe"),
+    placed: false,
+    inProgress: {
+      day: 1,
+      phase: "words" as const,
+      placeId: null,
+      history: [],
+      cardIdx: 2,
+      updatedAt: "2026-01-01T00:00:30.000Z",
+    },
+  };
+  const merged = mergeStaySaves(base, stale);
+  assert.equal(merged.placed, true);
+  assert.equal(merged.days["1"]?.vocabIntroDoneAt, "2026-01-01T00:01:00.000Z");
+  assert.equal(merged.days["1"]?.hostDoneAt, "2026-01-01T00:02:00.000Z");
+  assert.equal(merged.inProgress?.phase, "grammar");
+  assert.equal(merged.inProgress?.grammarExIdx, 1);
+});
+
+test("mergeStaySaves drops inProgress once that stage is marked done", () => {
+  const base = {
+    ...emptyStaySave("espanol", "cafe"),
+    inProgress: {
+      day: 1,
+      phase: "words" as const,
+      placeId: null,
+      history: [],
+      cardIdx: 3,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+  const done = {
+    ...emptyStaySave("espanol", "cafe"),
+    days: {
+      "1": {
+        vocabIntroDoneAt: "2026-01-01T00:02:00.000Z",
+        grammarDoneAt: null,
+        villageDoneAt: null,
+        vocabDoneAt: null,
+        examDoneAt: null,
+        completedAt: null,
+        hostDoneAt: null,
+      },
+    },
+    inProgress: null,
+  };
+  const merged = mergeStaySaves(base, done);
+  assert.equal(merged.inProgress, null);
+});
+
+test("mergeStaySaves prefers the next stage over a completed shop snapshot", () => {
+  const grocer = {
+    ...emptyStaySave("aufenthalt", "baeckerei"),
+    inProgress: {
+      day: 1,
+      phase: "village_place" as const,
+      villagePhase: "grocer" as const,
+      placeId: "laden",
+      history: [{ who: "you" as const, text: "Wurst, bitte." }],
+      counter: [{ id: "wurst", qty: 1 }],
+      updatedAt: "2026-01-01T00:04:00.000Z",
+    },
+  };
+  const cards = {
+    ...emptyStaySave("aufenthalt", "baeckerei"),
+    days: {
+      "1": {
+        vocabIntroDoneAt: "2026-01-01T00:01:00.000Z",
+        hostDoneAt: "2026-01-01T00:02:00.000Z",
+        grammarDoneAt: "2026-01-01T00:03:00.000Z",
+        villageDoneAt: "2026-01-01T00:04:00.000Z",
+        vocabDoneAt: null,
+        examDoneAt: null,
+        completedAt: null,
+      },
+    },
+    inProgress: {
+      day: 1,
+      phase: "vocab" as const,
+      placeId: null,
+      history: [],
+      cardIdx: 2,
+      vocabStage: "flashcards" as const,
+      updatedAt: "2026-01-01T00:04:00.000Z",
+    },
+  };
+  const merged = mergeStaySaves(grocer, cards);
+  assert.equal(merged.inProgress?.phase, "vocab");
+  assert.equal(merged.inProgress?.cardIdx, 2);
 });

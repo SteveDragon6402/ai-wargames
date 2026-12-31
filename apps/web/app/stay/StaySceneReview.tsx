@@ -359,7 +359,7 @@ export function StaySceneReview({
     };
   }, [data]);
 
-  const canContinue = data !== null && !pending && sawBottom;
+  const canContinue = data !== null;
   const glossBy = new Map((data?.glosses ?? []).map((gloss) => [gloss.index, gloss.en]));
   const noteBy = new Map((data?.yours ?? []).map((item) => [item.index, item]));
   const ratingEntries = Object.entries(data?.ratings ?? {}) as [StaySkill, number][];

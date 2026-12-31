@@ -153,7 +153,41 @@ export function parseDeutschInProgress(raw: unknown): DeutschInProgress | null {
           }
         : undefined,
     pendingReview: parsePendingReview(item.pendingReview),
+    officePlan: typeof item.officePlan === "boolean" ? item.officePlan : undefined,
     updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
+  };
+}
+
+function pickDeutschInProgress(
+  base: DeutschSave,
+  incoming: DeutschSave,
+): DeutschInProgress | null {
+  const a = incoming.inProgress ?? null;
+  const b = base.inProgress ?? null;
+  if (!a && b) {
+    if (incoming.day > base.day) return null;
+    return b;
+  }
+  if (a && !b) return a;
+  if (!a && !b) return null;
+  if (a!.phase === b!.phase && a!.history.length !== b!.history.length) {
+    return a!.history.length >= b!.history.length ? a : b;
+  }
+  const aTs = Date.parse(a!.updatedAt || "") || 0;
+  const bTs = Date.parse(b!.updatedAt || "") || 0;
+  if (aTs !== bTs) return aTs >= bTs ? a : b;
+  const depth = (p: DeutschInProgress) =>
+    p.history.length + (p.draftText?.length ?? 0) + (p.officePlan ? 1 : 0);
+  return depth(a!) >= depth(b!) ? a : b;
+}
+
+export function mergeDeutschSaves(base: DeutschSave, incoming: DeutschSave): DeutschSave {
+  return {
+    ...base,
+    ...incoming,
+    inProgress: pickDeutschInProgress(base, incoming),
+    flags: incoming.flags.length >= base.flags.length ? incoming.flags : base.flags,
+    writings: incoming.writings.length >= base.writings.length ? incoming.writings : base.writings,
   };
 }
 

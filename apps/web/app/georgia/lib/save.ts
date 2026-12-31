@@ -98,6 +98,8 @@ export interface GeorgiaInProgress {
   reviewLines: GeorgiaSavedReviewLine[];
   reviewPhrases: { latin: string; en: string; ka?: string }[];
   checkpointScore?: string | null;
+  /** Opening tutorial card index (0–2). Absent on older saves. */
+  tutorialStep?: number;
   updatedAt: string;
 }
 
@@ -277,7 +279,41 @@ export function parseGeorgiaInProgress(raw: unknown): GeorgiaInProgress | null {
     reviewLines,
     reviewPhrases,
     checkpointScore: typeof item.checkpointScore === "string" ? item.checkpointScore.slice(0, 120) : null,
+    tutorialStep:
+      Number.isInteger(item.tutorialStep) && (item.tutorialStep as number) >= 0
+        ? Math.min(8, item.tutorialStep as number)
+        : undefined,
     updatedAt: typeof item.updatedAt === "string" && item.updatedAt ? item.updatedAt : new Date(0).toISOString(),
+  };
+}
+
+function pickGeorgiaInProgress(
+  base: GeorgiaSave,
+  incoming: GeorgiaSave,
+): GeorgiaInProgress | null {
+  const a = incoming.inProgress ?? null;
+  const b = base.inProgress ?? null;
+  if (!a && b) {
+    if (incoming.tutorialDone && b.phase === "tutorial") return null;
+    if (incoming.day > base.day) return null;
+    return b;
+  }
+  if (a && !b) return a;
+  if (!a && !b) return null;
+  const aTs = Date.parse(a!.updatedAt || "") || 0;
+  const bTs = Date.parse(b!.updatedAt || "") || 0;
+  if (aTs !== bTs) return aTs >= bTs ? a : b;
+  const depth = (p: GeorgiaInProgress) =>
+    p.history.length + p.sceneIndex + (p.tutorialStep ?? 0) + p.goalsDone.length;
+  return depth(a!) >= depth(b!) ? a : b;
+}
+
+export function mergeGeorgiaSaves(base: GeorgiaSave, incoming: GeorgiaSave): GeorgiaSave {
+  return {
+    ...base,
+    ...incoming,
+    inProgress: pickGeorgiaInProgress(base, incoming),
+    phrases: incoming.phrases.length >= base.phrases.length ? incoming.phrases : base.phrases,
   };
 }
 
