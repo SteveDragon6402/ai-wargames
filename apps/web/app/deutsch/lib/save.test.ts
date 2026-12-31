@@ -61,6 +61,31 @@ test("parseDeutschInProgress keeps mid-conversation resume", () => {
   assert.equal(parseDeutschInProgress({ day: 0, phase: "hub" }), null);
 });
 
+test("parseDeutschInProgress keeps officePlan for map resume", () => {
+  const snap = parseDeutschInProgress({
+    day: 1,
+    phase: "explore",
+    placeId: "office",
+    officeRoomId: "open_desk",
+    officePlan: true,
+    history: [],
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  assert.ok(snap);
+  assert.equal(snap!.officePlan, true);
+  const room = parseDeutschInProgress({
+    day: 1,
+    phase: "explore",
+    placeId: "office",
+    officeRoomId: "konferenz",
+    officePlan: false,
+    history: [],
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  assert.equal(room?.officePlan, false);
+  assert.equal(room?.officeRoomId, "konferenz");
+});
+
 test("parseDeutschInProgress keeps pending leave-review for resume", () => {
   const snap = parseDeutschInProgress({
     day: 1,

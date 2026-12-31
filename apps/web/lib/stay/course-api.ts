@@ -116,6 +116,7 @@ export async function stayWordsGet(track: StayTrackId, userId: string) {
     hostId: pack.hostId,
     chrome: pack.chrome,
     language: pack.language,
+    save,
   });
 }
 
@@ -154,7 +155,7 @@ export async function stayVocabGet(track: StayTrackId, userId: string) {
       day,
     });
   }
-  return NextResponse.json({ locked: false, items: vocabForDay(pack, day, save), day });
+  return NextResponse.json({ locked: false, items: vocabForDay(pack, day, save), day, save });
 }
 
 export async function stayVocabPost(
@@ -197,7 +198,7 @@ export async function stayExamGet(track: StayTrackId, userId: string, kindRaw: s
     return NextResponse.json({ error: "Finish the day's lesson, outing, and cards first." }, { status: 403 });
   }
   const items = selectExamItems(pack, kind);
-  return NextResponse.json({ kind, week: kind ? Number(kind.slice(1)) : null, day, items });
+  return NextResponse.json({ kind, week: kind ? Number(kind.slice(1)) : null, day, items, save });
 }
 
 export async function stayExamPost(

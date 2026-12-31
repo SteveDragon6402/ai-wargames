@@ -145,7 +145,7 @@ export function markGrammarDone(save: StaySave, day: number, note?: string): Sta
   const teacherNotes = note
     ? [...save.teacherNotes, note.slice(0, 240)].slice(-40)
     : save.teacherNotes;
-  return { ...setEntry(save, day, entry), teacherNotes };
+  return { ...setEntry(save, day, entry), teacherNotes, inProgress: null };
 }
 
 function spokeInStay(save: StaySave, pack: StayPack, playerLines: string[]): boolean {
@@ -158,7 +158,7 @@ function spokeInStay(save: StaySave, pack: StayPack, playerLines: string[]): boo
 export function markVocabIntroDone(save: StaySave, day: number): StaySave {
   const now = new Date().toISOString();
   const current = entryFor(save, day);
-  return setEntry(save, day, { ...current, vocabIntroDoneAt: current.vocabIntroDoneAt ?? now });
+  return { ...setEntry(save, day, { ...current, vocabIntroDoneAt: current.vocabIntroDoneAt ?? now }), inProgress: null };
 }
 
 export function markHostDone(save: StaySave, day: number, pack: StayPack, playerLines: string[]): StaySave | { error: string; status: 409 } {
@@ -175,7 +175,7 @@ export function markHostDone(save: StaySave, day: number, pack: StayPack, player
     unlocked: [...new Set([...save.unlocked, ...unlockPlaces(pack, day)])],
     playerLines: [...save.playerLines, ...playerLines].slice(-40),
   };
-  return setEntry(next, day, { ...current, hostDoneAt: current.hostDoneAt ?? now });
+  return { ...setEntry(next, day, { ...current, hostDoneAt: current.hostDoneAt ?? now }), inProgress: null };
 }
 
 export function markVillageDone(save: StaySave, day: number, pack: StayPack, playerLines: string[]): StaySave | { error: string; status: 409 } {
@@ -193,11 +193,14 @@ export function markVillageDone(save: StaySave, day: number, pack: StayPack, pla
     unlocked: [...new Set([...save.unlocked, ...unlockPlaces(pack, day)])],
     playerLines: [...save.playerLines, ...playerLines].slice(-40),
   };
-  return setEntry(next, day, {
-    ...current,
-    hostDoneAt: current.hostDoneAt ?? now,
-    villageDoneAt: current.villageDoneAt ?? now,
-  });
+  return {
+    ...setEntry(next, day, {
+      ...current,
+      hostDoneAt: current.hostDoneAt ?? now,
+      villageDoneAt: current.villageDoneAt ?? now,
+    }),
+    inProgress: null,
+  };
 }
 
 export function recordBringBackMisses(save: StaySave, missed: StayBringBackMiss[], usedNatives: string[]): StaySave {
@@ -259,10 +262,71 @@ export function hostDone(entry: { hostDoneAt?: string | null; villageDoneAt?: st
   return Boolean(entry.hostDoneAt || entry.villageDoneAt);
 }
 
+function hrefForInProgress(
+  pack: StayPack,
+  save: StaySave,
+  pending: NonNullable<StaySave["inProgress"]>,
+  day: number,
+  entry: ReturnType<typeof entryFor>,
+): { href: string; cta: string; detail: string } | null {
+  switch (pending.phase) {
+    case "placement":
+      if (!save.placed) {
+        return { href: pack.placementHref, cta: pack.chrome.placement, detail: "Sit the placement before day one." };
+      }
+      return null;
+    case "words":
+      if (!introDone(entry)) {
+        return { href: pack.wordsHref, cta: pack.chrome.wordsCta, detail: "Pick up the word cards where you left off." };
+      }
+      return null;
+    case "village_host":
+      if (!hostDone(entry)) {
+        return { href: pack.villageHref, cta: pack.chrome.hostCta, detail: "Back with the host — the conversation is saved." };
+      }
+      return null;
+    case "village_place":
+      if (!hostDone(entry)) {
+        return { href: pack.villageHref, cta: pack.chrome.hostCta, detail: "Back with the host — the conversation is saved." };
+      }
+      if (!entry.villageDoneAt) {
+        return { href: pack.villageHref, cta: pack.chrome.villageCta, detail: "The outing is still open. Pick up in town." };
+      }
+      return null;
+    case "grammar":
+      if (!entry.grammarDoneAt) {
+        return { href: pack.grammarHref, cta: pack.chrome.grammarCta, detail: "Grammar — continue the lesson." };
+      }
+      return null;
+    case "vocab":
+      if (entry.villageDoneAt && !entry.vocabDoneAt) {
+        return { href: pack.vocabHref, cta: pack.chrome.vocabCta, detail: "Evening cards — continue the deck." };
+      }
+      return null;
+    case "exam":
+      if (examKindForDay(pack, day) && !entry.examDoneAt) {
+        const week = examKindForDay(pack, day)!.slice(1);
+        return {
+          href: `${pack.examHref}?kind=${examKindForDay(pack, day)}`,
+          cta: pack.chrome.examCta,
+          detail: `Week ${week} paper — answers you already marked are saved.`,
+        };
+      }
+      return null;
+    default:
+      return null;
+  }
+}
+
 export function nextHref(pack: StayPack, save: StaySave): { href: string; cta: string; detail: string } {
   const day = playDay(save);
   const entry = entryFor(save, day);
   const examKind = examKindForDay(pack, day);
+  const pending = save.inProgress;
+  if (pending && pending.day === day) {
+    const mid = hrefForInProgress(pack, save, pending, day, entry);
+    if (mid) return mid;
+  }
   if (!introDone(entry)) {
     return { href: pack.wordsHref, cta: pack.chrome.wordsCta, detail: "New words for today, then breakfast with the host." };
   }

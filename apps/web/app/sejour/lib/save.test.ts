@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { addBookPage, addPhrase, emptySave, movePhrase, offerPlaces, parseSave, recordAssessment, recordStudy, recordVisit } from "./save";
+import { addBookPage, addPhrase, emptySave, mergeSejourSaves, movePhrase, offerPlaces, parseSave, recordAssessment, recordStudy, recordVisit } from "./save";
 
 describe("the phrasebook", () => {
   it("keeps a French line and refuses one that is not French", () => {
@@ -74,5 +74,38 @@ describe("the homestay save", () => {
     assert.equal(parsed?.readText, true);
     assert.equal(parsed?.gaps[0]?.id, "w3d17_questions_est_ce_que");
     assert.equal(parseSave({ ...emptySave(), listening: true })?.listeningMode, "on");
+  });
+
+  it("keeps optional inProgress on new saves and still loads old saves without it", () => {
+    const old = parseSave({ version: 2, day: 0, address: "madame" });
+    assert.equal(old?.inProgress ?? null, null);
+    const withProgress = parseSave({
+      ...emptySave(),
+      address: "madame",
+      inProgress: {
+        day: 1,
+        phase: "arrival",
+        history: [
+          { who: "them", text: "Bonjour" },
+          { who: "you", text: "Bonjour, je m'appelle Ana" },
+        ],
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    });
+    assert.equal(withProgress?.inProgress?.phase, "arrival");
+    assert.equal(withProgress?.inProgress?.history.length, 2);
+    const merged = mergeSejourSaves(withProgress!, { ...emptySave(), address: "madame", inProgress: null });
+    assert.equal(merged.inProgress?.history.length, 2);
+    const openingOverwrite = mergeSejourSaves(withProgress!, {
+      ...emptySave(),
+      address: "madame",
+      inProgress: {
+        day: 1,
+        phase: "arrival",
+        history: [{ who: "them", text: "Bonjour" }],
+        updatedAt: "2026-01-01T00:05:00.000Z",
+      },
+    });
+    assert.equal(openingOverwrite.inProgress?.history.length, 2);
   });
 });

@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
 import { scoreStayVocabRecall } from "@/lib/stay/answers";
+import { postStayLessonSave, withLessonProgress } from "@/lib/stay/lesson-progress";
 import { stayPack } from "@/lib/stay/packs";
 import { persistStayLocal } from "@/lib/stay/save";
 import { examKindForDay } from "@/lib/stay/engine";
-import type { StayTrackId, StayVocabItem } from "@/lib/stay/types";
+import type { StaySave, StayTrackId, StayVocabItem } from "@/lib/stay/types";
 import { vocabPictureSrc } from "@/lib/stay/vocab-picture";
 
 export function StayVocab({ track }: { track: StayTrackId }) {
@@ -23,6 +24,7 @@ export function StayVocab({ track }: { track: StayTrackId }) {
   const [feedback, setFeedback] = useState<null | { correct: boolean; expected: string }>(null);
   const [done, setDone] = useState<{ streak: number; examReady: boolean } | null>(null);
   const answersRef = useRef<{ itemId: string; typed: string }[]>([]);
+  const saveRef = useRef<StaySave | null>(null);
 
   useEffect(() => {
     fetch(`/api/stay/${track}/vocab`)
@@ -37,9 +39,28 @@ export function StayVocab({ track }: { track: StayTrackId }) {
         if (data?.locked) setLock(data.reason || "Finish grammar and the town outing first.");
         if (data?.items) setItems(data.items);
         if (data?.day) setDay(data.day);
+        if (data?.save) {
+          saveRef.current = data.save as StaySave;
+          const pending = (data.save as StaySave).inProgress;
+          const playDay = typeof data.day === "number" ? data.day : pending?.day;
+          if (pending?.phase === "vocab" && pending.day === playDay) {
+            const max = Array.isArray(data.items) ? Math.max(0, data.items.length - 1) : 0;
+            if (typeof pending.cardIdx === "number") setCardIdx(Math.min(pending.cardIdx, max));
+            if (typeof pending.quizIdx === "number") setQuizIdx(Math.min(pending.quizIdx, max));
+            if (pending.vocabStage === "flashcards" || pending.vocabStage === "recall") setStage(pending.vocabStage);
+          }
+        }
       })
       .finally(() => setLoading(false));
   }, [track]);
+
+  function persistVocab(patch: { cardIdx?: number; quizIdx?: number; vocabStage?: "flashcards" | "recall" }) {
+    const base = saveRef.current;
+    if (!base) return;
+    const next = withLessonProgress(base, { day, phase: "vocab", ...patch });
+    saveRef.current = next;
+    postStayLessonSave(track, next, `${track}_vocab_progress`);
+  }
 
   if (loading) {
     return (
@@ -110,10 +131,13 @@ export function StayVocab({ track }: { track: StayTrackId }) {
               className="mt-4 min-h-12 w-full rounded-xl bg-[#231b12] font-bold text-[#fbf7ee]"
               onClick={() => {
                 if (cardIdx + 1 < items.length) {
-                  setCardIdx((i) => i + 1);
+                  const nextIdx = cardIdx + 1;
+                  setCardIdx(nextIdx);
                   setFlipped(false);
+                  persistVocab({ cardIdx: nextIdx, vocabStage: "flashcards" });
                 } else {
                   setStage("recall");
+                  persistVocab({ vocabStage: "recall", quizIdx: 0 });
                 }
               }}
             >
@@ -151,8 +175,11 @@ export function StayVocab({ track }: { track: StayTrackId }) {
                   onClick={() => {
                     setFeedback(null);
                     setTyped("");
-                    if (quizIdx + 1 < items.length) setQuizIdx((i) => i + 1);
-                    else void finish();
+                    if (quizIdx + 1 < items.length) {
+                      const nextIdx = quizIdx + 1;
+                      setQuizIdx(nextIdx);
+                      persistVocab({ quizIdx: nextIdx, vocabStage: "recall" });
+                    } else void finish();
                   }}
                 >
                   {feedback.correct ? "Right — continue" : `It was ${feedback.expected}`}

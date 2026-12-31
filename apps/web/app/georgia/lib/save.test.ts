@@ -90,6 +90,27 @@ test("parseGeorgiaInProgress keeps mid-day conversation for resume", () => {
   assert.equal(parseGeorgiaInProgress({ day: 0, phase: "roleplay" }), null);
 });
 
+test("parseGeorgiaInProgress keeps tutorialStep for resume", () => {
+  const snap = parseGeorgiaInProgress({
+    day: 1,
+    phase: "tutorial",
+    sceneIndex: 0,
+    afterReview: "flashcards",
+    history: [],
+    roleplayGoalsDone: [],
+    roleplayPhrases: [],
+    goalsDone: [],
+    misses: [],
+    reviewLines: [],
+    reviewPhrases: [],
+    tutorialStep: 2,
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  assert.ok(snap);
+  assert.equal(snap!.phase, "tutorial");
+  assert.equal(snap!.tutorialStep, 2);
+});
+
 test("preferGeorgiaSave keeps fresher mid-day progress over same completed day", () => {
   const local = parseGeorgiaSave({
     version: 1,

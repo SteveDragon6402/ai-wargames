@@ -13,6 +13,7 @@ import {
   addStayPhrase,
   emptyStaySave,
   loadStayLocal,
+  mergeStaySaves,
   persistStayLocal,
   preferStaySave,
 } from "@/lib/stay/save";
@@ -34,6 +35,8 @@ import { StayWallet } from "./StayWallet";
 
 type Phase = StayVillagePhase;
 
+const HOSTISH_PHASES: StayVillagePhase[] = ["arrival", "morning", "family", "sick"];
+
 function sceneForKind(pack: StayPack, kind: Phase, errandId: string): StayVillagePhase {
   const place = placeById(pack, errandId);
   if (!place) return kind;
@@ -52,7 +55,12 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
   const [save, setSave] = useState<StaySave | null>(null);
   const [day, setDay] = useState(1);
-  const [phase, setPhase] = useState<Phase>("morning");
+  const [phase, setPhaseState] = useState<Phase>("arrival");
+  const phaseRef = useRef<Phase>("arrival");
+  const setPhase = (next: Phase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  };
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [history, setHistory] = useState<StayTurn[]>([]);
   const [recipe, setRecipe] = useState<StayRecipe | null>(null);
@@ -80,20 +88,24 @@ export function StayVillage({ track }: { track: StayTrackId }) {
   const [afterOuting, setAfterOuting] = useState(false);
   const afterReview = useRef<() => void>(() => {});
   const unlockedAtScene = useRef<string[]>([]);
+  const saveRef = useRef<StaySave | null>(null);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => {
     setPortalReady(true);
   }, []);
 
-  const persist = useCallback(
+    const persist = useCallback(
     async (next: StaySave, event: string) => {
-      const gated = applyGates(next, pack);
-      setSave(gated);
-      persistStayLocal(track, gated);
+      const isReset = event.endsWith("_reset");
+      const base = saveRef.current ?? next;
+      const merged = applyGates(isReset ? next : mergeStaySaves(base, next), pack);
+      saveRef.current = merged;
+      setSave(merged);
+      persistStayLocal(track, merged);
       await fetch("/api/save", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ game: track, save: gated, event }),
+        body: JSON.stringify({ game: track, save: merged, event }),
       }).catch(() => {});
     },
     [pack, track],
@@ -149,7 +161,18 @@ export function StayVillage({ track }: { track: StayTrackId }) {
             setWalkKind(sceneForKind(pack, "walk", pending.placeId ?? ""));
           }
           if (pending.villagePhase === "friends" && pending.history.length) setFriendsFormDone(true);
-          if (hostFinished && pending.villagePhase !== "morning" && pending.villagePhase !== "arrival" && pending.villagePhase !== "family" && pending.villagePhase !== "sick") {
+          const midShop =
+            pending.counter?.length ||
+            (pending.history.length > 0 &&
+              (pending.villagePhase === "cafe" ||
+                pending.villagePhase === "bakery" ||
+                pending.villagePhase === "grocer" ||
+                pending.villagePhase === "market" ||
+                pending.villagePhase === "pharmacy" ||
+                pending.villagePhase === "restaurant"));
+          if (midShop) {
+            setSetupOpen(false);
+          } else if (hostFinished && pending.villagePhase !== "morning" && pending.villagePhase !== "arrival" && pending.villagePhase !== "family" && pending.villagePhase !== "sick") {
             setSetupOpen(true);
           }
           if (pending.placeId && pending.villagePhase !== "morning" && pending.villagePhase !== "arrival" && pending.villagePhase !== "family" && pending.villagePhase !== "kitchen" && pending.villagePhase !== "homemeal") {
@@ -170,6 +193,7 @@ export function StayVillage({ track }: { track: StayTrackId }) {
         } else {
           setAfterOuting(true);
         }
+        saveRef.current = nextSave;
         setSave(nextSave);
         if (nextSave.wallet !== merged.wallet) {
           void persist(nextSave, `${track}_cash`);
@@ -177,8 +201,10 @@ export function StayVillage({ track }: { track: StayTrackId }) {
       } catch {
         if (cancelled) return;
         const fallback = loadStayLocal(track) ?? emptyStaySave(track, pack.places[0].id);
+        const gated = applyGates(fallback, pack);
         setDay(Math.min(28, fallback.day + 1));
-        setSave(applyGates(fallback, pack));
+        saveRef.current = gated;
+        setSave(gated);
       }
     }
     void load();
@@ -218,23 +244,47 @@ export function StayVillage({ track }: { track: StayTrackId }) {
 
   function onHistory(nextHist: StayTurn[]) {
     setHistory(nextHist);
-    if (!save) return;
+    const curr = saveRef.current ?? save;
+    if (!curr) return;
     const playerLines = nextHist.filter((t) => t.who === "you").map((t) => t.text);
     void persist(
       {
-        ...save,
-        playerLines: [...save.playerLines, ...playerLines].slice(-40),
-        memories: placeId ? { ...save.memories, [place?.npcId ?? host.id]: nextHist.slice(-40) } : save.memories,
+        ...curr,
+        playerLines: [...curr.playerLines, ...playerLines].slice(-40),
+        memories: placeId ? { ...curr.memories, [place?.npcId ?? host.id]: nextHist.slice(-40) } : curr.memories,
         inProgress: {
           day,
-          phase: "village_place",
-          villagePhase: phase,
+          phase: HOSTISH_PHASES.includes(phaseRef.current) ? "village_host" : "village_place",
+          villagePhase: phaseRef.current,
           placeId,
           history: nextHist,
+          counter: curr.inProgress?.counter,
+          paidCents: curr.inProgress?.paidCents,
           updatedAt: new Date().toISOString(),
         },
       },
       `${track}_talk`,
+    );
+  }
+
+  function persistCounter(counter: { id: string; qty: number }[]) {
+    const curr = saveRef.current ?? save;
+    if (!curr) return;
+    void persist(
+      {
+        ...curr,
+        inProgress: {
+          day,
+          phase: HOSTISH_PHASES.includes(phaseRef.current) ? "village_host" : "village_place",
+          villagePhase: phaseRef.current,
+          placeId,
+          history: curr.inProgress?.history ?? history,
+          counter,
+          paidCents: curr.inProgress?.paidCents,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      `${track}_counter`,
     );
   }
 
@@ -713,7 +763,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                     className={`min-h-11 rounded-xl px-4 font-semibold ${
                       save.address === value ? "bg-[#231b12] text-[#fbf7ee]" : "border border-[#3c2d1e]/25"
                     }`}
-                    onClick={() => void persist({ ...save, address: value satisfies StayAddress }, `${track}_address`)}
+                    onClick={() =>
+                      void persist({ ...(saveRef.current ?? save), address: value satisfies StayAddress }, `${track}_address`)
+                    }
                   >
                     {label}
                   </button>
@@ -724,11 +776,29 @@ export function StayVillage({ track }: { track: StayTrackId }) {
                   type="button"
                   className="min-h-11 rounded-xl bg-[#231b12] px-4 font-bold text-[#fbf7ee]"
                   onClick={() => {
-                    const nextAddress = save.address ?? "hello";
-                    void persist({ ...save, address: nextAddress }, `${track}_address`);
+                    const curr = saveRef.current ?? save;
+                    const nextAddress = curr.address ?? "hello";
+                    void persist({ ...curr, address: nextAddress }, `${track}_address`);
                     showReview("host", () => {
                       setHistory([]);
                       setPhase("morning");
+                      const latest = saveRef.current ?? curr;
+                      if (latest) {
+                        void persist(
+                          {
+                            ...latest,
+                            inProgress: {
+                              day,
+                              phase: "village_host",
+                              villagePhase: "morning",
+                              placeId: null,
+                              history: [],
+                              updatedAt: new Date().toISOString(),
+                            },
+                          },
+                          `${track}_morning`,
+                        );
+                      }
                     });
                   }}
                 >
@@ -991,6 +1061,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
 
       {!hideTalk && phase === "restaurant" ? (
         <StayCounterShop
+          initialCounter={save.inProgress?.counter}
+          initialPaidCents={save.inProgress?.paidCents}
+          onCounter={persistCounter}
           pack={pack}
           sceneKind={place?.sceneKind ?? (pack.id === "espanol" ? "tapas" : "gasthaus")}
           label={place?.label ?? "Meal"}
@@ -1018,6 +1091,9 @@ export function StayVillage({ track }: { track: StayTrackId }) {
 
       {!hideTalk && (phase === "cafe" || phase === "bakery" || phase === "pharmacy") ? (
         <StayCounterShop
+          initialCounter={save.inProgress?.counter}
+          initialPaidCents={save.inProgress?.paidCents}
+          onCounter={persistCounter}
           pack={pack}
           sceneKind={phase === "cafe" ? "cafe" : phase === "bakery" ? "bakery" : "pharmacy"}
           label={place?.label ?? phase}
@@ -1062,7 +1138,27 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           wallet={save.wallet}
           cashNote={cashNote}
           onPay={pay}
-          onBasket={(basket) => void persist({ ...save, basket }, `${track}_basket`)}
+          initialBasket={save.inProgress?.counter?.length ? save.inProgress.counter : save.basket}
+          onBasket={(basket) => {
+            const curr = saveRef.current ?? save;
+            void persist(
+              {
+                ...curr,
+                basket,
+                inProgress: {
+                  day,
+                  phase: "village_place",
+                  villagePhase: phaseRef.current,
+                  placeId,
+                  history: curr.inProgress?.history ?? history,
+                  counter: basket,
+                  paidCents: curr.inProgress?.paidCents,
+                  updatedAt: new Date().toISOString(),
+                },
+              },
+              `${track}_basket`,
+            );
+          }}
           actions={doneAction}
           onTopUp={topUpFromHelp}
           onHelpOverrides={applyVillageOverrides}
@@ -1089,7 +1185,27 @@ export function StayVillage({ track }: { track: StayTrackId }) {
           wallet={save.wallet}
           cashNote={cashNote}
           onPay={pay}
-          onBasket={(basket) => void persist({ ...save, basket }, `${track}_basket`)}
+          initialBasket={save.inProgress?.counter?.length ? save.inProgress.counter : save.basket}
+          onBasket={(basket) => {
+            const curr = saveRef.current ?? save;
+            void persist(
+              {
+                ...curr,
+                basket,
+                inProgress: {
+                  day,
+                  phase: "village_place",
+                  villagePhase: phaseRef.current,
+                  placeId,
+                  history: curr.inProgress?.history ?? history,
+                  counter: basket,
+                  paidCents: curr.inProgress?.paidCents,
+                  updatedAt: new Date().toISOString(),
+                },
+              },
+              `${track}_basket`,
+            );
+          }}
           actions={doneAction}
           onTopUp={topUpFromHelp}
           onHelpOverrides={applyVillageOverrides}

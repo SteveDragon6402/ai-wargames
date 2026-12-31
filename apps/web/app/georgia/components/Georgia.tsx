@@ -93,6 +93,7 @@ export function Georgia() {
   const [roleplayGoalsDone, setRoleplayGoalsDone] = useState<string[]>([]);
   const [roleplayPhrases, setRoleplayPhrases] = useState<{ ka: string; latin: string; en: string }[]>([]);
   const [resumeReady, setResumeReady] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(0);
   const resumedOnce = useRef(false);
   const offerSkipDay1 = canSkipDay1(stay.save, activeDay);
   const offerSkipLesson = day === 1 && canSkipDay1Lesson(stay.save, activeDay, phase);
@@ -120,6 +121,7 @@ export function Georgia() {
       setRoleplayHistory(toTalkTurns(snap.history));
       setRoleplayGoalsDone(snap.roleplayGoalsDone);
       setRoleplayPhrases(snap.roleplayPhrases);
+      if (typeof snap.tutorialStep === "number") setTutorialStep(snap.tutorialStep);
       setPhase(snap.phase);
     }
     setResumeReady(true);
@@ -143,11 +145,13 @@ export function Georgia() {
       reviewLines: GeorgiaReviewLine[];
       reviewPhrases: { latin: string; en: string; ka?: string }[];
       checkpointScore: string | null;
+      tutorialStep: number;
     }> = {},
   ): Omit<GeorgiaInProgress, "updatedAt"> {
     return {
       day: overrides.day ?? (activeDay ?? stay.currentDay),
       phase: nextPhase,
+      tutorialStep: overrides.tutorialStep ?? tutorialStep,
       sceneIndex: overrides.sceneIndex ?? sceneIndex,
       afterReview: overrides.afterReview ?? afterReview,
       history: toSavedTurns(overrides.history ?? roleplayHistory),
@@ -447,6 +451,11 @@ export function Georgia() {
             </button>
           </div>
           <Tutorial
+            initialStep={tutorialStep}
+            onStep={(s) => {
+              setTutorialStep(s);
+              persistPhase("tutorial", { tutorialStep: s }, "georgia_tutorial");
+            }}
             onDone={() => {
               void stay.markTutorialDone().then(() => goPhase("open"));
             }}

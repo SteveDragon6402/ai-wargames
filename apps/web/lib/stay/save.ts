@@ -28,6 +28,7 @@ export const AUFENTHALT_SAVE_KEY = "aufenthalt:v1";
 const PHASES: StayPhase[] = [
   "hub",
   "placement",
+  "words",
   "grammar",
   "village_host",
   "village_place",
@@ -191,6 +192,21 @@ function parseVocab(raw: unknown): StayVocabProgress | null {
   };
 }
 
+function parseNonNegInt(value: unknown, max: number): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return undefined;
+  return Math.min(max, value);
+}
+
+function parseExamAnswers(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>).slice(0, 48)) {
+    if (typeof value !== "string") continue;
+    out[key.slice(0, 64)] = value.slice(0, 4000);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function parseInProgress(raw: unknown): StayInProgress | null {
   if (!raw || typeof raw !== "object") return null;
   const item = raw as Partial<StayInProgress>;
@@ -201,6 +217,8 @@ function parseInProgress(raw: unknown): StayInProgress | null {
   const history = Array.isArray(item.history)
     ? item.history.map(parseTurn).filter((t): t is StayTurn => Boolean(t)).slice(-80)
     : [];
+  const vocabStage = item.vocabStage === "flashcards" || item.vocabStage === "recall" ? item.vocabStage : undefined;
+  const grammarStep = item.grammarStep === "study" || item.grammarStep === "practice" ? item.grammarStep : undefined;
   return {
     day: item.day as number,
     phase: item.phase,
@@ -208,6 +226,136 @@ function parseInProgress(raw: unknown): StayInProgress | null {
     placeId: typeof item.placeId === "string" && item.placeId ? item.placeId.slice(0, 32) : null,
     history,
     updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
+    cardIdx: parseNonNegInt(item.cardIdx, 200),
+    quizIdx: parseNonNegInt(item.quizIdx, 200),
+    vocabStage,
+    grammarStep,
+    grammarExIdx: parseNonNegInt(item.grammarExIdx, 80),
+    examAnswers: parseExamAnswers(item.examAnswers),
+    examKind: isStayExamKind(item.examKind) ? item.examKind : undefined,
+    counter: Array.isArray(item.counter) ? parseBasket(item.counter) : undefined,
+    paidCents: parseNonNegInt(item.paidCents, 100_000),
+  };
+}
+
+const HOSTISH_VILLAGE: StayVillagePhase[] = ["arrival", "morning", "family", "sick"];
+
+function incomingCompletedInProgress(incoming: StaySave, progress: StayInProgress): boolean {
+  const entry = entryFor(incoming, progress.day);
+  switch (progress.phase) {
+    case "placement":
+      return incoming.placed === true;
+    case "words":
+      return Boolean(entry?.vocabIntroDoneAt || entry?.grammarDoneAt);
+    case "grammar":
+      return Boolean(entry?.grammarDoneAt);
+    case "vocab":
+      return Boolean(entry?.vocabDoneAt);
+    case "exam":
+      return Boolean(entry?.examDoneAt);
+    case "village_host":
+      return Boolean(entry?.hostDoneAt || entry?.villageDoneAt);
+    case "village_place": {
+      const hostish = !progress.villagePhase || HOSTISH_VILLAGE.includes(progress.villagePhase);
+      if (hostish) return Boolean(entry?.hostDoneAt || entry?.villageDoneAt);
+      return Boolean(entry?.villageDoneAt);
+    }
+    default:
+      return false;
+  }
+}
+
+function mergeMemories(
+  base: Record<string, StayTurn[]>,
+  incoming: Record<string, StayTurn[]>,
+): Record<string, StayTurn[]> {
+  const out: Record<string, StayTurn[]> = { ...base };
+  for (const [id, turns] of Object.entries(incoming)) {
+    const prev = out[id] ?? [];
+    out[id] = turns.length >= prev.length ? turns : prev;
+  }
+  return out;
+}
+
+function pickStayInProgress(base: StaySave, incoming: StaySave): StayInProgress | null {
+  const a = incoming.inProgress ?? null;
+  const b = base.inProgress ?? null;
+  const aLive = a && !incomingCompletedInProgress(incoming, a) ? a : null;
+  const bLive = b && !incomingCompletedInProgress(incoming, b) ? b : null;
+  if (!aLive) return bLive;
+  if (!bLive) return aLive;
+  const aTs = Date.parse(aLive.updatedAt || "") || 0;
+  const bTs = Date.parse(bLive.updatedAt || "") || 0;
+  if (aTs !== bTs) return aTs >= bTs ? aLive : bLive;
+  const depth = (p: StayInProgress) =>
+    p.history.length +
+    (p.cardIdx ?? 0) +
+    (p.quizIdx ?? 0) +
+    (p.grammarExIdx ?? 0) +
+    (p.counter?.length ?? 0) +
+    Object.keys(p.examAnswers ?? {}).length;
+  return depth(aLive) >= depth(bLive) ? aLive : bLive;
+}
+
+function pickStamp(incoming: string | null | undefined, base: string | null | undefined): string | null {
+  if (incoming) return incoming;
+  return base ?? null;
+}
+
+function mergeDayEntries(
+  base: Record<string, StayDayEntry>,
+  incoming: Record<string, StayDayEntry>,
+): Record<string, StayDayEntry> {
+  const out: Record<string, StayDayEntry> = { ...base };
+  const keys = new Set([...Object.keys(base), ...Object.keys(incoming)]);
+  for (const key of keys) {
+    const a = incoming[key];
+    const b = base[key];
+    if (!a) continue;
+    if (!b) {
+      out[key] = a;
+      continue;
+    }
+    out[key] = {
+      grammarDoneAt: pickStamp(a.grammarDoneAt, b.grammarDoneAt),
+      villageDoneAt: pickStamp(a.villageDoneAt, b.villageDoneAt),
+      vocabDoneAt: pickStamp(a.vocabDoneAt, b.vocabDoneAt),
+      examDoneAt: pickStamp(a.examDoneAt, b.examDoneAt),
+      completedAt: pickStamp(a.completedAt, b.completedAt),
+      vocabIntroDoneAt: pickStamp(a.vocabIntroDoneAt, b.vocabIntroDoneAt),
+      hostDoneAt: pickStamp(a.hostDoneAt, b.hostDoneAt),
+    };
+  }
+  return out;
+}
+
+/**
+ * Overlay a persist onto the latest known save so a stale POST (address picker,
+ * Go upstairs, basket) cannot wipe conversation history or mid-stage indexes.
+ */
+export function mergeStaySaves(base: StaySave, incoming: StaySave): StaySave {
+  if (base.track !== incoming.track) return incoming;
+  const inProgress = pickStayInProgress(base, incoming);
+  const basePay = Date.parse(base.lastPay?.at ?? "") || 0;
+  const incomingPay = Date.parse(incoming.lastPay?.at ?? "") || 0;
+  const wallet = incomingPay > basePay ? incoming.wallet : basePay > incomingPay ? base.wallet : incoming.wallet;
+  const basket =
+    incomingPay > basePay || (incoming.basket?.length ?? 0) > 0 ? incoming.basket : base.basket?.length ? base.basket : incoming.basket;
+  return {
+    ...base,
+    ...incoming,
+    day: Math.max(base.day, incoming.day),
+    placed: Boolean(base.placed || incoming.placed),
+    placementDay: Math.max(base.placementDay || 1, incoming.placementDay || 1),
+    address: incoming.address ?? base.address,
+    days: mergeDayEntries(base.days, incoming.days),
+    inProgress,
+    memories: mergeMemories(base.memories, incoming.memories),
+    playerLines: incoming.playerLines.length >= base.playerLines.length ? incoming.playerLines : base.playerLines,
+    phrases: incoming.phrases.length >= base.phrases.length ? incoming.phrases : base.phrases,
+    assessments: incoming.assessments.length >= base.assessments.length ? incoming.assessments : base.assessments,
+    wallet,
+    basket,
   };
 }
 

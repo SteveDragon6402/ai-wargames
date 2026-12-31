@@ -22,6 +22,7 @@ import {
   type Gap,
   type PendingInvite,
   type Save,
+  type SejourInProgress,
 } from "../lib/save";
 import { stopHearing, type TalkTurn } from "../lib/voice";
 import { pendingEvent } from "../world/events";
@@ -58,6 +59,36 @@ export type Phase =
   | "review";
 
 type AfterReview = "morning" | "grammar" | "walk" | "event_sick" | "event_family" | "homemeal" | "cooking" | "next-friend" | "vocab" | "night";
+
+const SEJOUR_PHASES: Phase[] = [
+  "arrival",
+  "morning",
+  "lesson",
+  "walk",
+  "boulangerie",
+  "shop",
+  "supermarche",
+  "cooking",
+  "homemeal",
+  "meal",
+  "signup",
+  "friends",
+  "outing",
+  "event_family",
+  "event_sick",
+  "vocab",
+  "review",
+];
+
+function isSejourPhase(value: string): value is Phase {
+  return (SEJOUR_PHASES as string[]).includes(value);
+}
+
+function phaseFromSave(stay: Save): Phase {
+  const ip = stay.inProgress;
+  if (ip?.phase && isSejourPhase(ip.phase)) return ip.phase;
+  return stay.address || stay.day > 0 ? "morning" : "arrival";
+}
 
 function loadFromLocalStorage(): Save {
   if (typeof window === "undefined") return emptySave();
@@ -134,7 +165,7 @@ export function useSejour() {
   useEffect(() => {
     const stay = syncOfferedWithUnlocked(loadFromLocalStorage());
     setSave(stay);
-    setPhase(stay.address || stay.day > 0 ? "morning" : "arrival");
+    setPhase(phaseFromSave(stay));
     setLoaded(true);
 
     fetch("/api/save?game=sejour")
@@ -143,15 +174,19 @@ export function useSejour() {
         if (data?.save) {
           const remote = parseSave(data.save);
           if (remote) {
+            const remoteHist = remote.inProgress?.history.length ?? 0;
+            const localHist = stay.inProgress?.history.length ?? 0;
             if (
               !stay.address ||
               remote.day > stay.day ||
               remote.assessments.length > stay.assessments.length ||
-              remote.phrases.length > stay.phrases.length
+              remote.phrases.length > stay.phrases.length ||
+              remoteHist > localHist ||
+              (remote.inProgress && !stay.inProgress)
             ) {
               const synced = syncOfferedWithUnlocked(remote);
               setSave(synced);
-              setPhase(synced.address || synced.day > 0 ? "morning" : "arrival");
+              setPhase(phaseFromSave(synced));
             }
           }
         }
@@ -305,6 +340,32 @@ export function useSejour() {
   }, []);
 
   /** Real-time check when the player speaks with Madame Rousseau so introducing yourself unlocks the first gate right away. */
+  const snapshotProgress = useCallback((nextPhase: Phase, history: TalkTurn[], placeId?: string) => {
+    setSave((curr) => {
+      const inProgress: SejourInProgress = {
+        day: curr.day + 1,
+        phase: nextPhase,
+        history: history
+          .filter((t) => t.who === "you" || t.who === "them")
+          .map((t) => ({ who: t.who as "you" | "them", text: t.text.slice(0, 400) }))
+          .slice(-80),
+        placeId,
+        updatedAt: new Date().toISOString(),
+      };
+      const prev = curr.inProgress;
+      if (
+        prev &&
+        prev.phase === inProgress.phase &&
+        prev.history.length === inProgress.history.length &&
+        prev.history.at(-1)?.text === inProgress.history.at(-1)?.text
+      ) {
+        return curr;
+      }
+      if (prev && prev.history.length > inProgress.history.length) return curr;
+      return { ...curr, inProgress };
+    });
+  }, []);
+
   const observeLiveConversation = useCallback((scene: SceneId, history: TalkTurn[], suggestedPlaces: PlaceId[]) => {
     const playerLines = history.filter((t) => t.who === "you").map((t) => t.text);
     const liveRatings = baselineRatingsFromLines(scene, playerLines, {});
@@ -345,7 +406,7 @@ export function useSejour() {
           const labels = passedNow.flatMap((g) => g.unlocks.map((u) => (isPlace(u) ? PLACE_INFO[u].label : g.label)));
           setNewUnlocks([...new Set(labels)]);
         }
-        return next;
+        return { ...next, inProgress: null };
       });
       if (history.some((t) => t.who === "you")) {
         setReviewLines(history.map((t) => ({ role: t.who === "you" ? "you" : "gerard", text: t.text })));
@@ -983,6 +1044,8 @@ export function useSejour() {
   return {
     save,
     loaded,
+    saveReady,
+    snapshotProgress,
     phase,
     setPhase,
     targetPlace,

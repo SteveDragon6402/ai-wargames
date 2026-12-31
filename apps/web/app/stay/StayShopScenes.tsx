@@ -62,6 +62,9 @@ export function StayCounterShop({
   onTopUp,
   onHelpOverrides,
   onRestart,
+  initialCounter,
+  initialPaidCents,
+  onCounter,
 }: {
   pack: StayPack;
   sceneKind: StaySceneKind;
@@ -85,19 +88,31 @@ export function StayCounterShop({
   onTopUp?: (cents: number) => void;
   onHelpOverrides?: (overrides: StayHelpOverrides) => void;
   onRestart?: (archivedTurns: StayTurn[]) => void;
+  initialCounter?: { id: string; qty: number }[];
+  initialPaidCents?: number;
+  onCounter?: (items: { id: string; qty: number }[]) => void;
 }) {
-  const [counter, setCounter] = useState<{ id: string; qty: number }[]>([]);
-  const [paidCents, setPaidCents] = useState(0);
+  const [counter, setCounter] = useState<{ id: string; qty: number }[]>(() => initialCounter ?? []);
+  const [paidCents, setPaidCents] = useState(initialPaidCents ?? 0);
+  const onCounterRef = useRef(onCounter);
+  onCounterRef.current = onCounter;
+  function setCounterAndPersist(next: { id: string; qty: number }[] | ((curr: { id: string; qty: number }[]) => { id: string; qty: number }[])) {
+    setCounter((curr) => {
+      const resolved = typeof next === "function" ? next(curr) : next;
+      onCounterRef.current?.(resolved);
+      return resolved;
+    });
+  }
   const byId = useMemo(() => Object.fromEntries(items.map((item) => [item.id, item])), [items]);
   const total = counter.reduce((sum, row) => sum + (byId[row.id]?.price ?? 0) * row.qty, 0);
   const remainingDue = Math.max(0, total - paidCents);
 
   function applyOverrides(overrides: StayHelpOverrides) {
-    if (overrides.setCounter) setCounter(overrides.setCounter.filter((row) => byId[row.id]));
+    if (overrides.setCounter) setCounterAndPersist(overrides.setCounter.filter((row) => byId[row.id]));
     if (overrides.topUpCents) onTopUp?.(overrides.topUpCents);
     if (overrides.markPaid) {
       setPaidCents(total);
-      setCounter([]);
+      setCounterAndPersist([]);
     }
     onHelpOverrides?.(overrides);
   }
@@ -115,9 +130,9 @@ export function StayCounterShop({
   };
 
   function applyShop(event: StayTalkShopEvent) {
-    if (event.counterSet) setCounter(event.counterSet.filter((row) => byId[row.id]));
+    if (event.counterSet) setCounterAndPersist(event.counterSet.filter((row) => byId[row.id]));
     if (event.served?.length) {
-      setCounter((curr) => {
+      setCounterAndPersist((curr) => {
         const next = [...curr];
         for (const id of event.served ?? []) {
           const found = next.find((row) => row.id === id);
@@ -128,7 +143,7 @@ export function StayCounterShop({
       });
     }
     if (event.putBack?.length) {
-      setCounter((curr) => curr.filter((row) => !event.putBack?.includes(row.id)));
+      setCounterAndPersist((curr) => curr.filter((row) => !event.putBack?.includes(row.id)));
     }
     onShop(event);
   }
@@ -173,7 +188,7 @@ export function StayCounterShop({
               )
             ) {
               setPaidCents(total);
-              setCounter([]);
+              setCounterAndPersist([]);
             }
           }}
         >
@@ -232,9 +247,11 @@ export function StayGrocer({
   onTopUp?: (cents: number) => void;
   onHelpOverrides?: (overrides: StayHelpOverrides) => void;
   onRestart?: (archivedTurns: StayTurn[]) => void;
+  initialBasket?: { id: string; qty: number }[];
+  initialPaidCents?: number;
 }) {
-  const [basket, setBasket] = useState<{ id: string; qty: number }[]>([]);
-  const [paidCents, setPaidCents] = useState(0);
+  const [basket, setBasket] = useState<{ id: string; qty: number }[]>(() => rest.initialBasket ?? []);
+  const [paidCents, setPaidCents] = useState(rest.initialPaidCents ?? 0);
   const skipBasket = useRef(true);
   const onBasketRef = useRef(rest.onBasket);
   onBasketRef.current = rest.onBasket;

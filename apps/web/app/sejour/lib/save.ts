@@ -99,6 +99,16 @@ export interface Save {
   errand: string;
   /** French lines the day's reviews flagged for another pass. */
   drill: { fr: string; en: string }[];
+  /** Mid-conversation resume — absent on older saves. */
+  inProgress?: SejourInProgress | null;
+}
+
+export interface SejourInProgress {
+  day: number;
+  phase: string;
+  history: MemoryTurn[];
+  placeId?: string;
+  updatedAt: string;
 }
 
 export function emptySave(): Save {
@@ -133,6 +143,67 @@ export function emptySave(): Save {
     teacherUnlocked: ["boulangerie"],
     errand: "",
     drill: [],
+    inProgress: null,
+  };
+}
+
+function parseSejourTurn(raw: unknown): MemoryTurn | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<MemoryTurn>;
+  if (item.who !== "you" && item.who !== "them") return null;
+  if (typeof item.text !== "string" || !item.text.trim()) return null;
+  return { who: item.who, text: item.text.slice(0, 400) };
+}
+
+export function parseSejourInProgress(raw: unknown): SejourInProgress | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<SejourInProgress>;
+  if (!Number.isInteger(item.day) || (item.day as number) < 0) return null;
+  if (typeof item.phase !== "string" || !item.phase.trim()) return null;
+  const history = Array.isArray(item.history)
+    ? item.history.map(parseSejourTurn).filter((t): t is MemoryTurn => Boolean(t)).slice(-80)
+    : [];
+  return {
+    day: item.day as number,
+    phase: item.phase.trim().slice(0, 32),
+    history,
+    placeId: typeof item.placeId === "string" && item.placeId ? item.placeId.slice(0, 32) : undefined,
+    updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
+  };
+}
+
+function pickSejourInProgress(
+  base: SejourInProgress | null | undefined,
+  incoming: SejourInProgress | null | undefined,
+  incomingDay: number,
+  baseDay: number,
+): SejourInProgress | null {
+  const a = incoming ?? null;
+  const b = base ?? null;
+  if (!a && b) {
+    if (incomingDay > baseDay) return null;
+    return b;
+  }
+  if (a && !b) return a;
+  if (!a && !b) return null;
+  if (a!.history.length !== b!.history.length) {
+    return a!.history.length >= b!.history.length ? a : b;
+  }
+  const aTs = Date.parse(a!.updatedAt || "") || 0;
+  const bTs = Date.parse(b!.updatedAt || "") || 0;
+  if (aTs !== bTs) return aTs >= bTs ? a : b;
+  return a;
+}
+
+/** Overlay a persist so a stale POST cannot drop mid-conversation history. */
+export function mergeSejourSaves(base: Save, incoming: Save): Save {
+  return {
+    ...base,
+    ...incoming,
+    inProgress: pickSejourInProgress(base.inProgress, incoming.inProgress, incoming.day, base.day),
+    memories: { ...base.memories, ...incoming.memories },
+    phrases: incoming.phrases.length >= base.phrases.length ? incoming.phrases : base.phrases,
+    assessments: incoming.assessments.length >= base.assessments.length ? incoming.assessments : base.assessments,
   };
 }
 
@@ -329,6 +400,7 @@ export function parseSave(raw: unknown): Save | null {
     formProfile,
     teacherUnlocked,
     errand: typeof value.errand === "string" ? value.errand.slice(0, 40) : "",
+    inProgress: parseSejourInProgress(value.inProgress),
     drill: Array.isArray(value.drill)
       ? value.drill
           .filter((item): item is { fr?: unknown; en?: unknown } => Boolean(item) && typeof item === "object")

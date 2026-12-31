@@ -1,21 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hearStay } from "@/lib/stay/hear";
 import { shuffleTiles } from "@/lib/stay/answers";
+import { postStayLessonSave, withLessonProgress } from "@/lib/stay/lesson-progress";
 import { stayPack } from "@/lib/stay/packs";
 import { persistStayLocal } from "@/lib/stay/save";
-import { isStayExamKind, type StayExamItem, type StayExamKind, type StayTrackId } from "@/lib/stay/types";
+import { isStayExamKind, type StayExamItem, type StayExamKind, type StaySave, type StayTrackId } from "@/lib/stay/types";
 
 export function StayExam({ track }: { track: StayTrackId }) {
   const pack = stayPack(track);
   const [items, setItems] = useState<StayExamItem[]>([]);
   const [kind, setKind] = useState<StayExamKind>("w1");
+  const [day, setDay] = useState(1);
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState<{ scorePercent: number; passed: boolean } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const saveRef = useRef<StaySave | null>(null);
+  const persistTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -36,9 +40,26 @@ export function StayExam({ track }: { track: StayTrackId }) {
       .then((data) => {
         if (data?.items) setItems(data.items);
         if (isStayExamKind(data?.kind)) setKind(data.kind);
+        if (typeof data?.day === "number") setDay(data.day);
+        if (data?.save) {
+          saveRef.current = data.save as StaySave;
+          const pending = (data.save as StaySave).inProgress;
+          if (pending?.phase === "exam" && pending.examAnswers) setAnswers(pending.examAnswers);
+        }
       })
       .finally(() => setLoading(false));
   }, [track]);
+
+  function persistAnswers(nextAnswers: Record<string, string>) {
+    const base = saveRef.current;
+    if (!base) return;
+    const next = withLessonProgress(base, { day, phase: "exam", examKind: kind, examAnswers: nextAnswers });
+    saveRef.current = next;
+    if (persistTimer.current) window.clearTimeout(persistTimer.current);
+    persistTimer.current = window.setTimeout(() => {
+      postStayLessonSave(track, next, `${track}_exam_progress`);
+    }, 250) as unknown as number;
+  }
 
   if (loading) {
     return (
@@ -128,7 +149,12 @@ export function StayExam({ track }: { track: StayTrackId }) {
                       type="radio"
                       name={item.id}
                       value={opt}
-                      onChange={() => setAnswers((a) => ({ ...a, [item.id]: opt }))}
+                      checked={answers[item.id] === opt}
+                      onChange={() => {
+                        const next = { ...answers, [item.id]: opt };
+                        setAnswers(next);
+                        persistAnswers(next);
+                      }}
                     />
                     {opt}
                   </label>
@@ -137,7 +163,12 @@ export function StayExam({ track }: { track: StayTrackId }) {
             ) : (
               <textarea
                 className="mt-3 min-h-24 w-full rounded-xl border border-[#3c2d1e]/20 p-3"
-                onChange={(e) => setAnswers((a) => ({ ...a, [item.id]: e.target.value }))}
+                value={answers[item.id] ?? ""}
+                onChange={(e) => {
+                  const next = { ...answers, [item.id]: e.target.value };
+                  setAnswers(next);
+                  persistAnswers(next);
+                }}
               />
             )}
           </fieldset>

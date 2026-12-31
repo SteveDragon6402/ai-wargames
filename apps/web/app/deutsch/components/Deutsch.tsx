@@ -137,6 +137,7 @@ export function Deutsch() {
   const [smsDraft, setSmsDraft] = useState("");
   const [smsBusy, setSmsBusy] = useState(false);
   const [officePlan, setOfficePlan] = useState(true);
+  const officePlanRestored = useRef(false);
   const [taskFocus, setTaskFocus] = useState<string | null>(null);
   // Single sheet owner = useDeutsch (HUD Karte / openMapSheet must flip the same state).
   const sheet = g.sheet as SheetKind;
@@ -144,6 +145,13 @@ export function Deutsch() {
 
   draftRef.current = draft;
   draft2Ref.current = draft2;
+
+  useEffect(() => {
+    if (!g.loaded || officePlanRestored.current) return;
+    if (g.phase !== "explore") return;
+    officePlanRestored.current = true;
+    setOfficePlan(g.save.inProgress?.officePlan !== false);
+  }, [g.loaded, g.phase, g.save.inProgress?.officePlan]);
 
   const saveWritingDraft = g.saveWritingDraft;
   const writingPhase = g.phase === "writing";
@@ -811,7 +819,10 @@ export function Deutsch() {
               {g.placeId === "office" && !officePlan ? (
                 <button
                   type="button"
-                  onClick={() => setOfficePlan(true)}
+                  onClick={() => {
+                    setOfficePlan(true);
+                    g.setExploreMap(true);
+                  }}
                   className="min-h-12 rounded-xl border border-[#e8d5b0]/40 bg-[#1a1612]/70 px-4 py-3 font-semibold backdrop-blur-md"
                 >
                   Zum Büroplan

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { spokenForDay } from "@/app/course/content/spoken";
 import { eurosInWords } from "@/app/epicerie/lib/money-words";
 import { sumCoins } from "@/app/epicerie/lib/shop";
@@ -54,13 +54,32 @@ const CAMILLE_PARTICIPANT: Participant = {
 export function Sejour() {
   const stay = useSejour();
   const [hostTurns, setHostTurns] = useState<TalkTurn[]>([]);
+  const [hostTurnsReady, setHostTurnsReady] = useState(false);
+  const hostRestored = useRef(false);
+
+  const snapshotProgress = stay.snapshotProgress;
+  useEffect(() => {
+    if (!stay.saveReady) return;
+    if (!hostRestored.current) {
+      const ip = stay.save.inProgress;
+      if (ip?.history?.length) {
+        setHostTurns(ip.history.map((t) => ({ who: t.who, text: t.text })));
+      }
+      hostRestored.current = true;
+      setHostTurnsReady(true);
+      return;
+    }
+    if (stay.phase === "arrival" || stay.phase === "morning") {
+      snapshotProgress(stay.phase, hostTurns);
+    }
+  }, [stay.saveReady, stay.save.inProgress, hostTurns, stay.phase, snapshotProgress]);
   const [lessonTurns, setLessonTurns] = useState<TalkTurn[]>([]);
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const [lastInvitedOuting, setLastInvitedOuting] = useState<OutingId | null>(null);
   const [friendTurns, setFriendTurns] = useState<TalkTurn[]>([]);
   const [mentioned, setMentioned] = useState<PlaceId[]>([]);
 
-  if (!stay.loaded) return <p className="sj-wrap">The house is waking up.</p>;
+  if (!stay.loaded || !stay.saveReady || !hostTurnsReady) return <p className="sj-wrap">The house is waking up.</p>;
 
   const day = stay.save.day + 1;
   const knownIds = stay.save.met;
